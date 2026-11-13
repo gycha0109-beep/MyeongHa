@@ -1,3 +1,43 @@
+## 2026-11-13 Gate 1 / Phase 8-A — 21개 단일 SQL 바이트 불일치의 지문 기반 처분 진전
+
+- 보호된 격리 복구 [#43372543611](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43372543611)의 비식별 SQL 지문 및 그 실행에서 체크아웃한 exact main `ccf52e1132f9afb6b956ebb399dc380154719d74`의 저장소 파일을 독립적으로 대조했다. **단일 statement bytes 불일치 21개 중 9개는 원본 statement SHA-256과 저장소 파일 앞부분 SHA-256이 정확히 동일**하고, 저장소 쪽에 2바이트 `;` + LF가 추가된 사실을 확인. 나머지 **12개는 제한된 형식 변환 검사에서 원인을 확인하지 못했다**.
+- [21개 버전별 분류 및 검사 한계](./POSTGRES_COMMON_VERSION_MIGRATION_SINGLE_STATEMENT_FINGERPRINT_TRIAGE_20261113.json)를 증거로 보존한다. 9개를 기존 byte-exact 13개에 합산하지 않으며, 원본 파일 동등성·SQL 의미·역사적 실행 인과·현재 객체/권한 동등성으로 승격하지 않는다. 154개 다중 statement 구성 보류 및 12개 원문 NULL은 별도로 유지한다.
+- **남은 Phase 8-A:** 단일 미확정 12개와 다중 SQL 154개의 source framing/실제 SQL 영향 처분, 현재 schema·owner·role·GRANT·RLS 및 Provider ledger target 복구 검증. 기존 원격 전용 41개/신규 A4 조사 재활용. P0 #1887 OPEN, `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`; Production 변경·migration repair 없음.
+
+## 2026-11-13 Gate 1 / Phase 8-A — 공통 SQL 원문 200개 실제 비교 성공 (후속 처분 미완료)
+
+- [실제 격리 복구 #43372543611](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43372543611) SUCCESS, exact main `ccf52e1132f9afb6b956ebb399dc380154719d74`, source run `43174606843`, artifact `14012916977` (ZIP SHA-256 `1aa91ac0b1273263b1452f4c6a26da724c8dea99003260fe4381d2ea9860f078`).
+- 원장 242개 / 저장소 276개 / 공통 200개 / 원격 전용 42개 / 저장소 전용 76개. **단일 원문 바이트 일치 13개, 단일 바이트 불일치 21개, 다중 SQL framing 보류 148개, 다중 SQL 재구성 일치·원문 증명 보류 6개, 원문 누락 12개.** 총 187개 byte-exact 미입증. 전체 분류와 각 지문은 [실제 비식별 증거](POSTGRES_COMMON_VERSION_MIGRATION_BODY_PARITY_REAL_PROOF_20261113.json) 참조.
+- 다음은 21개 단일 불일치와 154개 다중 statement의 실제 근거별 처분 및 원문 없는 12개 위험 보류. 자동 정규화로 동등 판정하거나 SQL을 재실행·repair하지 않는다. 이전 source-only 41개 처분과 신규 A4 권한 실측 재활용.
+- 아직 Provider ledger 대상 복원·전체 스키마/권한·Hosted Auth/Storage·개인정보·전체 RPO/RTO는 미입증. `NOT_ACCEPTED` / `drReady=false` / `serviceResumptionAllowed=false` / #1887 OPEN / `ROADMAP_COMPLETE=false`. 아래 '실측 대기'는 이 실행 이전의 역사 기록.
+
+## 2026-11-13 Gate 1 / Phase 8-A — 공통 원장 버전 200개 SQL raw-byte 대조 경로 구현 (실측 대기)
+
+- PR #3267 필수 통합 CI [#43354735084](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43354735084) SUCCESS·보호된 main 병합, 신규 원격 전용 A4 버전 `20261109071019`의 현재 전용 역할·5개 열 SELECT 권한 실측 기록 완료. 기존 원격 버전 242/저장소 276/공통 200, 원격 전용 42·저장소 전용 76의 당시 비교는 별도 실증으로 보존한다.
+- **다음 승인 범위 내 구현:** 기존 원장 봉인·복호화·정확한 main 버전 대조를 재활용해 공통 200개 버전의 SQL *저장 원문*과 저장소 파일 bytes를 대조하는 격리 검증 도구를 추가했다. 단일 statement만 raw-byte equality로 인정한다. NULL, 부분 NULL, 다중 statement의 재구성, 동일 버전에서 이름 상이, raw bytes 불일치를 구분하며 원문 SQL·작성자·개인정보를 아티팩트에 출력하지 않는다.
+- 이 기능은 기존 수동 격리 복구의 `verify_provider_migration_source=true`인 경우에만 추가된다. `sourcePacketSha256`, 원장 frontier와 repository HEAD가 맞지 않으면 거부한다. 합성 테스트 3개·Node/Bash 문법 확인 완료. **보호된 main에 병합한 뒤 실측하기 전에는 본문 일치 건수를 새로 확정하거나 DR 게이트를 승격하지 않는다.** 세부 설계 [공통 버전 SQL 본문 비교](POSTGRES_COMMON_VERSION_MIGRATION_BODY_PARITY_20261113.md).
+- 이 작업은 roadmap 8-A의 적용된 SQL 출처 정합성 근거만 보강한다. Source SQL 일부 일치가 역사적 실행 인과관계, 전체 객체 DDL/ACL parity, 실제 Provider ledger 복원, Hosted Auth/Storage 및 개인정보 연속성이나 RPO/RTO 달성을 보장하지 않는다. 원본 이력 덮어쓰기·재적용 없음. `NOT_ACCEPTED`·`drReady=false`·`serviceResumptionAllowed=false`, #1887 OPEN 유지.
+
+## 2026-11-13 Gate 1 / Phase 8-A — 신규 원격 전용 A4 20261109071019의 현재 객체·권한 효과 점검
+
+- PR [#3261](https://github.com/gycha0109-beep/MyeongHa/pull/3261) 필수 통합 CI [#43351167715](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43351167715) SUCCESS 및 병합. 정확한 원장·main 버전 차이는 **242 / 276 / 공통 200 / 원격 전용 42 / 저장소 전용 76**이며, 신규 원격 전용은 `20261109071019` 단 1개.
+- **실제 Production SELECT-only 점검**: source 원장 이름 `admin_a4_reading_ai_cost_binding_reader_rls_off_managed_v1_20261109`; 원문 statement **1개·5,512바이트·SHA-256 `974840e6f7ef77717983ed2baec7e2f08712b9ea2048456f2f907f06388992e8`**. SQL은 dedicated 비밀번호 없는 LOGIN 역할 생성, `public` USAGE, `public.reading_execution_attempts`의 5개 열 SELECT만 부여하며 새 RLS 정책·Worker credential을 설치하지 않는다.
+- 같은 날 현재 DB에서 dedicated 역할 존재·LOGIN=true·password NULL·NOINHERIT/NOBYPASSRLS 등 제한, 관리자 멤버십 1개(`supabase_admin` grantor → `postgres` 수신, ADMIN=true/INHERIT=false/SET=false), 테이블 13개 열 중 `external_request_ref,id,reading_id,state,subject_id` 다섯 열만 SELECT 가능, 추가 열·테이블 전체 SELECT·INSERT/UPDATE/DELETE 불가, `public` USAGE=true 확인. 테이블 RLS OFF이고 정책 정의 2개가 존재한다(비활성). 현재 역할·직접 ACL은 source SQL의 선언된 목표와 부합한다.
+- [재실행 가능한 읽기 전용 관측 SQL](../../scripts/operations/production-admin-a4-reader-current-readonly.sql)과 [비식별 실측 증거](POSTGRES_A4_READER_REMOTE_ONLY_MIGRATION_EFFECT_20261113.json)를 보존했다. 기존 [41개 역사적 처분표](POSTGRES_REMOTE_ONLY_MIGRATION_DISPOSITION_20261107.json)의 내용은 변경하지 않고, 최신 reconciliation 항목에 신규 1개 적용 목적과 현 상태만 기록했다.
+- **수용 경계:** 원장 `created_by` 값의 존재는 과거 실행자 인증 증명이 아니며, 현재 객체/ACL 일치는 과거 SQL 인과관계·정확한 snapshot·전체 Provider 원장 대상 복원·실제 Hosted 재해복구·Worker binding·독립 개인정보·전체 RPO/RTO를 입증하지 않는다. 기존 12개 NULL 원문 SQL도 미해결. `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, P0 #1887 OPEN.
+
+## 2026-11-13 Gate 1 / Phase 8-A — 정확한 본원 원장 242개와 main 버전 정합성 실측
+
+- PR [#3259](https://github.com/gycha0109-beep/MyeongHa/pull/3259)의 필수 통합 CI SUCCESS 후 main 병합. 실제 보호 main [#43350336600](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43350336600) SUCCESS (백업 source [#43174606843](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43174606843)). 동일 원장 복호화·SHA/catalog 지문을 다시 확인한 뒤 exact checked-out `main` SHA `9a5f903d8c3498a18363286000525f8114671b9e`의 파일 버전과 대조: Production 원장 **242**, 저장소 파일 **276**, 공통 200, 원격 전용 **42**, 저장소 전용 **76**.
+- 기존 2026-11-07 처분표의 원격 전용 **41개 모두 보존**; 이후 새 원격 전용 버전은 `20261109071019` **1개**. 정확한 버전 일치 상태의 이름 불일치 0개, 동일 이름·다른 버전 쌍 `20261029012948` ↔ `20261029012000`은 계속 별도로 표시. SQL body NULL 12개, 원격 원장의 원문 적용 SQL 동등성 및 대상 migration ledger 복구 미증명.
+- 원본 [41개 처분표](POSTGRES_REMOTE_ONLY_MIGRATION_DISPOSITION_20261107.json)의 역사적 항목은 그대로 두고 새 `currentFrontierReconciliation`에 실측 범위를 추가했다. [전체 실제 증거](POSTGRES_SEALED_PROVIDER_MIGRATION_FILE_LINEAGE_PROOF_20261113.json)에는 42개 원격 전용·76개 저장소 전용 버전 ID가 포함되어 있으며, SQL 본문·작성자·개인정보는 없다.
+- Phase 8-A 다음 미완료 항목은 신규 원격 전용 `20261109071019`의 *적용 SQL·현재 객체/권한 효과*를 원본과 독립적으로 검증하는 것(실행자 인증 및 기존 누락 12개 SQL 본문은 검증 불가능 상태로 별도 HOLD). **원본 기록 자동 수정, SQL 재실행, Hosted DR 수용 승격 금지.** `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, P0 #1887 OPEN.
+
+## 2026-11-13 Gate 1 / Phase 8-A·8-B — direct role replay observed in isolation
+
+- PR [#3255](https://github.com/gycha0109-beep/MyeongHa/pull/3255) merged. Protected main [#43343813577](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43343813577) actual disposable PG17 restore and sealed-source verification SUCCESS. The guarded independent proof confirms source cross-boundary role edges **48**, executed isolated replay **48**, observed target edges **48**, and directly observed grant options/grantor attribution match. The source filtered roles.sql still excludes all 48; this is a staged disposable replay, **not** a portable Provider/Hosted restore guarantee. [Exact evidence](POSTGRES_ISOLATED_PROVIDER_ROLE_REPLAY_REAL_PROOF_20261113.json).
+- Previously proven same-run source ledger decryption remains valid (242 history entries / 12 NULL statement bodies). Target Provider migration ledger was not restored. No new Hosted DR target or Production writes were performed. Full application/Provider equivalence and Auth/Storage/privacy/RPO/RTO remain Phase 8-A through 8-D blockers; #1887 OPEN, `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`. The approved roadmap's scope does not change.
+
 ## 2026-11-12 Gate 1 Phase 8-A/8-B: actual paired Provider source decryption proof
 
 - [PR #3251](https://github.com/gycha0109-beep/MyeongHa/pull/3251) merged. Protected main isolated restore [#43179685582](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43179685582) SUCCESS using same-run backup and encrypted Provider history from source backup [#43174606843](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43174606843). **Actual decryption and SHA/full original statement-history fingerprint verification pass** for 242 versions and frontier `20261109071019`; historical SQL bodies are missing for 12 entries.

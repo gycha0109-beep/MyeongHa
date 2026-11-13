@@ -1,3 +1,57 @@
+### 2026-11-13 KST — Gate 1 / Phase 8-A: 단일 statement 21개 불일치 지문 추가 대조
+
+- **실제 조사:** 격리 복구 [#43372543611](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43372543611) 산출물의 원본 SQL SHA-256/길이와 같은 실행의 exact main `ccf52e1132f9afb6b956ebb399dc380154719d74`의 저장소 SQL 원문 파일 지문 비교. **9개(`0130`, `0160`, `0195`, `0221`, `0271`, `0800`, `0961`, `0981`, `1380`)는 source SQL statement가 repo 파일에서 마지막 semicolon+LF 2바이트를 제외한 내용과 SHA-256까지 정확히 일치**. 나머지 12개(`1580`, `1590`, `1600`, `1610`, `1620`, `1630`, `1640`, `1650`, `1670`, `1680`, `1690`, `1710`)는 bounded format fingerprint 검사로 미확정.
+- **독립 증거:** [21개 비식별 버전별 해시 조사 결과](POSTGRES_COMMON_VERSION_MIGRATION_SINGLE_STATEMENT_FINGERPRINT_TRIAGE_20261113.json) 및 앞선 [200개 본문 전수 실증](POSTGRES_COMMON_VERSION_MIGRATION_BODY_PARITY_REAL_PROOF_20261113.json). 추가 9개는 파일 바이트 완전 일치가 아니므로 13개 byte-exact 집계 변경 없음. 실제 SQL 의미/현재 객체·권한 동등성은 계속 미입증. 원본 12개 NULL 및 다중 SQL 154개 framing 보류도 유지한다.
+- **다음:** 기존 DB 객체/권한 비교 증거를 연결하여 9개 framing 대응의 영향 범위를 정확히 처분하고, 남은 12개 단일 mismatch 및 154개 multi-statement 정합성 조사. 원본 SQL 복구·재실행, 운영 migration repair, Hosted 생성, canary 실행 없음. `NOT_ACCEPTED` / `drReady=false` / `serviceResumptionAllowed=false`, P0 #1887 OPEN / `ROADMAP_COMPLETE=false`.
+
+Watchtower-Track: ops
+
+### 2026-11-13 KST — Phase 8-A: 공통 마이그레이션 본문 원장 실제 전수 비교
+
+- **완료 근거:** protected main 격리 복구 [#43372543611](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43372543611) SUCCESS / source backup `43174606843` / exact main `ccf52e1132f9afb6b956ebb399dc380154719d74`. 결과 artifact `14012916977` (ZIP SHA-256 `1aa91ac0b1273263b1452f4c6a26da724c8dea99003260fe4381d2ea9860f078`); 본문 원본 결과 JSON SHA-256 `42be852ab426edc70e89cc0b018e88594bfa341b29f323ebb4816a7a1c05b005`.
+- **실측 분류:** source 242 / repo 276 / common 200 / remote-only 42 / repo-only 76. byte-exact single **13**, single source/repo bytes differ **21**, multi framing unproven **148**, multi reconstructed match yet source original unproven **6**, source SQL absent **12**. **187개 미입증이 곧 SQL 의미 불일치 187개를 뜻하지는 않는다.**
+- **증거:** [187개 비일치·보류 버전과 해시를 포함한 비식별 증거](POSTGRES_COMMON_VERSION_MIGRATION_BODY_PARITY_REAL_PROOF_20261113.json). 과거 구현 당시 '실측 대기' 단락은 역사적 상태다. 원본 SQL·실행자·시크릿 미출력.
+- **남은 일:** 21개 single bytes differ, 154개 multi-framing의 실제 근거별 처분, 12개 NULL 원문의 위험 보류; 전체 Provider schema/role/ownership/RLS·Hosted Auth/Storage·privacy·RPO/RTO 실증. 원격 전용 기존 41개와 A4 ACL 관측은 재사용하며 재조사 반복 없음. Production SQL/migration/replay/privacy canary/Hosted 생성 없음.
+- 상태 `NOT_ACCEPTED` / `drReady=false` / `serviceResumptionAllowed=false` / #1887 OPEN / `ROADMAP_COMPLETE=false`.
+
+Watchtower-Track: ops
+
+### 2026-11-13 KST — Gate 1 / Phase 8-A: 공통 버전 원장 SQL 본문 raw-byte 대조 구현 (실측 대기)
+
+- **선행 완료:** PR [#3267](https://github.com/gycha0109-beep/MyeongHa/pull/3267) 필수 통합 CI [#43354735084](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43354735084) SUCCESS·merge `a9b920e697746542b441f7ba143d431bfa6e978c`. 원격 버전 242/저장소 파일 276/공통 200/원격-only 42/저장소-only 76 및 신규 A4 현재 권한 효과 처분 기존 근거 재사용.
+- **이번 구현:** 수동 보호 격리 복구 `verify_provider_migration_source=true`에서 복호화·SHA 검증된 원본 원장과 정확한 main SQL 파일을 **동일 버전 기준 raw bytes**로 대조하는 `scripts/operations/assess-sealed-common-migration-body-parity.mjs` 추가. 단일 statement만 완전 byte equality 인정, 원문 누락·다중 statement framing·이름 상이·본문 불일치는 구분하고 버전/해시/길이만 산출. 비공개 SQL·작업자·개인정보 미출력. 합성 테스트 3개 및 Bash/Node 문법 검증 PASS.
+- **실측 경계:** 코드는 기존 격리 워크플로에 연결했으나, 새 PR의 통합 CI·병합 전에는 실제 200개 SQL 본문 일치 개수는 미확정이다. 이전 버전 ID 대조 SUCCESS가 원문 SQL byte parity를 입증한 것으로 취급하지 않는다. 관련 [설계와 수용 범위](POSTGRES_COMMON_VERSION_MIGRATION_BODY_PARITY_20261113.md).
+- **운영 게이트:** Production SQL/DDL, migration repair·replay, 시크릿/Hosted 유료 생성 및 synthetic privacy canary 없음. `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, P0 #1887 OPEN.
+
+Watchtower-Track: ops
+
+### 2026-11-13 KST — Gate 1 / Phase 8-A: 신규 A4 원격 전용 SQL·현재 역할/권한 대조
+
+- **상태:** [PR #3261](https://github.com/gycha0109-beep/MyeongHa/pull/3261) 필수 통합 검사 [#43351167715](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43351167715) SUCCESS, 병합 `e3c5185ed3df1b7bf883c3babc2ec4d2f3b5c09b`. 현재 source ledger 242개 / frontier `20261109071019` / 저장소 파일 276개 / 원격-only 42개·repo-only 76개.
+- **원본 적용 기록 SELECT-only:** source-only `20261109071019`, 이름 `admin_a4_reading_ai_cost_binding_reader_rls_off_managed_v1_20261109`, SQL 1 statement 5,512 bytes, SHA256 `974840e6f7ef77717983ed2baec7e2f08712b9ea2048456f2f907f06388992e8`; `created_by` metadata 있음, rollback/idempotency 없음. 원본 SQL을 공개하거나 실행하지 않음.
+- **현재 객체·직접 ACL 실측:** `myeongha_reading_ai_cost_binding_reader_v1`은 LOGIN 가능하지만 password NULL, NOINHERIT/비관리자 권한 제한. `public.reading_execution_attempts` 13개 열 중 정확히 `external_request_ref,id,reading_id,state,subject_id` 5개만 SELECT 가능; table-wide SELECT 및 INSERT/UPDATE/DELETE 없음. `public` USAGE=true, 관리자 role membership 1개(ADMIN=true, INHERIT=false, SET=false), 테이블 RLS OFF·정책 정의 2개. 해당 SQL이 선언한 현재 role/schema/column-ACL 목표 상태에 부합함. [읽기전용 SQL](../../scripts/operations/production-admin-a4-reader-current-readonly.sql) 및 [비식별 증거](POSTGRES_A4_READER_REMOTE_ONLY_MIGRATION_EFFECT_20261113.json) 저장.
+- **차단 유지:** 2026-11-07 기존 원격-only 41개 기록 불변; 새 1개에는 현재 object/ACL 효과 관측만 덧붙임. SQL 실행 원인·과거 실행자 인증, snapshot 동일성, Provider history target/Hosted 복원, 실제 Worker credential·binding, 독립 개인정보·RPO/RTO 미입증. Production DB 변경·권한 부여·마이그레이션 재적용·유료 DR·privacy canary 없음. `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, #1887 OPEN.
+
+Watchtower-Track: ops
+
+### 2026-11-13 KST — Gate 1 / Phase 8-A: 봉인 원장 242개 vs 정확한 main 파일 버전 전수 실측
+
+- **병합·실증:** PR [#3259](https://github.com/gycha0109-beep/MyeongHa/pull/3259) 필수 통합 CI [#43347035879](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43347035879) SUCCESS / merge `78f53d3fe6a2749795b4219254b3494f94c763ce`. 최신 보호 main 격리 복구 [#43350336600](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43350336600) SUCCESS / workflow commit `9a5f903d8c3498a18363286000525f8114671b9e`. 원본 source backup #43174606843, artifact #14003143450 / ZIP SHA-256 `b481bedef267b2edba757ad826d66f316e74c2580cd76da5b790aa3ef7f6e667`.
+- **원본·현재 저장소 버전 실측:** 원본 242개 / 저장소 migration 파일 276개 / 공통 버전 200개 / Production에만 있는 버전 **42개** / 저장소에만 있는 버전 **76개**. 기존 11/07 원격 전용 41개 모두 여전히 원격 전용이고, 새로운 원격 전용 `20261109071019` 1개를 확인. 12개 null statement, 원본 전체 catalog SHA `91f24b544486d2cd9af2ef8694278c80e9a2a40a7e93a3aeedf14250d08e3a47` 유지. 타 버전에서 동일 이름인 migration `20261029012948`↔`20261029012000` 1쌍은 identity 불일치로 보존.
+- **처분 근거:** 구 41개 버전 및 당시 SQL/영향 기록은 역사적 관측으로 유지하고 [기존 처분표](POSTGRES_REMOTE_ONLY_MIGRATION_DISPOSITION_20261107.json)에 현재 frontier 대조 항목만 추가. 새 [전체 실측 파일](POSTGRES_SEALED_PROVIDER_MIGRATION_FILE_LINEAGE_PROOF_20261113.json)에서 누락 ID 확인 가능. 신규 `20261109071019`의 실제 적용 SQL·현재 객체 영향 및 provenance는 아직 미처분.
+- **차단:** source 원장 봉인·복호화와 이름/버전 비교는 실제 Supabase migration ledger 대상 복원 또는 현재 DDL·ACL parity의 대체물이 아니다. 추가 Production 쓰기 없음, Hosted DR/개인정보 canary/유료 생성 없음. `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, #1887 OPEN.
+
+Watchtower-Track: ops
+
+### 2026-11-13 KST — Gate 1 / Phase 8-A·8-B: disposable Provider role replay 실측 SUCCESS
+
+- **선행 코드 병합:** PR #3252·#3255 필수 통합 CI 성공 및 보호된 `main` 병합. 역할 증거 검증 구현을 기존 수동 격리 복구에 결합했고, 개인 정보나 원문 SQL을 아티팩트에 공개하지 않음.
+- **실제 실행:** [#43343813577](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43343813577) SUCCESS, source backup #43174606843, 백업·원장 동일 실행 출처. 증거 artifact #14000940857, ZIP SHA-256 `009f41101fd0fa388266141ffb181c587a6c3e1e93a6232bc5e985e20f5f8654`. 원본 앱→외부 역할 멤버십 48개 / 격리 GRANT 재현 48개 / 대상 관측 48개, 권한 옵션 및 grantor 일치. `directRoleMembershipTargetRehearsalProven=true`.
+- **남은 정합성 차단:** filtered `roles.sql`의 경계 멤버십 48개 제외는 변함없다. Source 원장 242개 복호화 검증 성공이나 NULL statement 12개, target 원장 미복원. 원본 catalog가 dump와 단일 MVCC 스냅샷인지는 미증명. Provider 소유권·상속 유효 접근권한, Hosted Auth/Storage·독립 개인정보 연속성·전체 RPO/RTO 미증명. `NOT_ACCEPTED`, `drReady=false`, `serviceResumptionAllowed=false`, #1887 OPEN. 상세 [POSTGRES_ISOLATED_PROVIDER_ROLE_REPLAY_REAL_PROOF_20261113.json](POSTGRES_ISOLATED_PROVIDER_ROLE_REPLAY_REAL_PROOF_20261113.json).
+- **Production 영향:** 읽기/수동 격리 검증만 수행. Production SQL·권한·Secret 변경, 유료 Hosted provisioning, 개인정보 canary 없음.
+
+Watchtower-Track: ops
+
 ### 2026-11-12 KST — Gate 1 / Phase 8-A·8-B: 원장 복호화 실증 성공, 복원 정합성 HOLD
 
 - **실제 보호 main 격리 실행:** 원본 source capture [#43174606843](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43174606843) 및 원장 복호화 포함 격리 복구 [#43179685582](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43179685582) 모두 SUCCESS. PR #3251 병합 `073c26063eccc5b5adbe146d8c09f1c0e8f29b72`. 동일 백업 실행의 원장 ciphertext SHA `4a9c94ed42896d623a1cb519376601d7bf02851fc0eb9258c63cb8a44aff1054`, 원본 packet SHA `e5a2285acc6f44c29f981d3f9c1d2567d5794b845ec3217ee2869243482af686`, 242개 version / frontier `20261109071019` / catalog SHA `91f24b544486d2cd9af2ef8694278c80e9a2a40a7e93a3aeedf14250d08e3a47`를 **실제 복호화 후 재검증**. 원장 SQL 누락 12개·created_by 존재 46개 유지. 원본 SQL·작성자·개인정보를 공개 artifact에 포함하지 않음.
