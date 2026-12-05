@@ -32,7 +32,24 @@ assert.deepEqual(inspect(mock),[]);
 for(const phrase of ['다만','검증용','판정 유보','근거 부족','판단하지 않습니다','E13']){
  const bad=structuredClone(mock);bad.sections[0].paragraphs[0]+=' '+phrase;assert.ok(inspect(bad).includes('overview:editorial_policy'));
 }
-console.log(JSON.stringify({offlineChecks:'pass',reservationUSD:reserve,chapters:q.chapters.length,calls:1}));
+const coveragePatterns={
+ overview:[/편관|갑목/u,/편인|병화/u],
+ natal:[/갑/u,/병/u,/무|비견/u,/통근|지장간|뿌리/u],
+ strengths:[/준비|수용/u,/통관|생조|목극토/u],
+ interactions:[/갑목|목극토|목생화/u,/병화|화생토/u,/무토|토/u],
+ dayun:[/신미/u,/2023/u,/2033/u],
+ period:[/기해/u,/경자/u,/12월\s*7일|12[.-]0?7/u],
+ guidance:[/준비|수용/u,/책임|보존|축적|관리/u]
+};
+function checkCoverage(v){
+ return v.sections.flatMap(s=>coveragePatterns[s.id].map((pattern,i)=>pattern.test(s.paragraphs.join('\n'))?null:s.id+':concept_'+(i+1)).filter(Boolean));
+}
+assert.ok(checkCoverage(mock).length>0);
+const rich=structuredClone(mock);
+const words={overview:'편관 병화',natal:'갑 병 무토 지장간',strengths:'준비 통관',interactions:'갑목 병화 무토',dayun:'신미 2023 2033',period:'기해 경자 12월 7일',guidance:'준비 책임'};
+for(const s of rich.sections)s.paragraphs[0]+=' '+words[s.id];
+assert.deepEqual(checkCoverage(rich),[]);
+console.log(JSON.stringify({offlineChecks:'pass',reservationUSD:reserve,chapters:q.chapters.length,calls:1,conceptCoverageGate:true}));
 if(!process.argv.includes('--live'))process.exit(0);
 assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.equal(process.env.GITHUB_REF,'refs/heads/main');
@@ -66,7 +83,7 @@ try{
   if(![f,f+'json'].includes(lines[0])||lines.at(-1)!==f){log({kind:'review',accepted:false,failures:['invalid_json'],semanticReview:'pending',cost});process.exitCode=1;throw Error('JSON_HOLD')}
   value=JSON.parse(lines.slice(1,-1).join('\n'));normalized=true;
  }
- const failures=inspect(value);
+ const failures=inspect(value);if(failures.length===0)failures.push(...checkCoverage(value));
  log({kind:'review',accepted:failures.length===0,failures,normalized,semanticReview:'pending',cost});
  console.log(JSON.stringify({calls:1,editorialFormatPass:failures.length===0,failures,normalized,cost}));
  if(failures.length)process.exitCode=1;
