@@ -177,6 +177,18 @@ const log=(entry)=>{fs.writeSync(fd,JSON.stringify(entry)+'\n');fs.fsyncSync(fd)
 const headers={Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'};
 let baselineKeyUsage=null;
 
+function extractText(value) {
+  if (typeof value==='string') return value;
+  if (Array.isArray(value)) {
+    const parts=value.map((part)=>typeof part==='string'?part:(part&&typeof part.text==='string'?part.text:(part&&typeof part.content==='string'?part.content:''))).filter(Boolean);
+    return parts.length?parts.join('\n'):null;
+  }
+  if (value&&typeof value==='object') {
+    for (const key of ['text','content','output_text']) if (typeof value[key]==='string') return value[key];
+    if (Array.isArray(value.parts)) return extractText(value.parts);
+  }
+  return null;
+}
 function parseJson(content) {
   try { return JSON.parse(content); }
   catch {
@@ -193,8 +205,8 @@ async function callModel(character,stage,system,user,maxTokens,temperature,reser
     method:'POST',redirect:'error',signal:AbortSignal.timeout(180000),headers,
     body:JSON.stringify({
       model,messages:[{role:'system',content:system},{role:'user',content:user}],
-      max_tokens:maxTokens,temperature,stream:false,usage:{include:true},response_format:{type:'json_object'},
-      provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}
+      max_tokens:maxTokens,temperature,stream:false,usage:{include:true},response_format:{type:'json_object'},reasoning:{enabled:false},
+      provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:true,require_parameters:true,data_collection:'deny',zdr:true}
     })
   });
   if (!response.ok) {
@@ -203,9 +215,10 @@ async function callModel(character,stage,system,user,maxTokens,temperature,reser
   }
   const payload=await response.json();
   const choice=payload.choices?.[0];
-  const content=choice?.message?.content;
+  const rawContent=choice?.message?.content;
+  const content=extractText(rawContent);
   const cost=payload.usage?.cost;
-  log({kind:'api-response-meta',character,stage,model:payload.model,provider:payload.provider,requestId:payload.id,finishReason:choice?.finish_reason,usage:payload.usage,cost,contentType:typeof content,contentLength:typeof content==='string'?content.length:null,contentPreview:typeof content==='string'?content.slice(0,700):null,elapsedMs:Date.now()-started});
+  log({kind:'api-response-meta',character,stage,model:payload.model,provider:payload.provider,requestId:payload.id,finishReason:choice?.finish_reason,usage:payload.usage,cost,contentType:typeof rawContent,contentKeys:rawContent&&typeof rawContent==='object'?Object.keys(rawContent):null,contentLength:typeof content==='string'?content.length:null,contentPreview:typeof content==='string'?content.slice(0,700):null,elapsedMs:Date.now()-started});
   if (payload.model!==model) throw new Error(stage+'_MODEL_MISMATCH:'+String(payload.model));
   if (typeof content!=='string'||!content.trim()) throw new Error(stage+'_EMPTY_CONTENT');
   if (choice.finish_reason!=='stop') {
