@@ -324,7 +324,7 @@ try {
       const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
       const brief=parseJson(stage1.content);
       const briefFailures=validateBriefs(c,brief);
-      log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\\n'+c.stage1User),content:brief,failures:briefFailures});
+      log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
       if (briefFailures.length) {
         characterFailures.push({character:c.character,stage:'interpretation',failures:briefFailures});
         log({kind:'character-quality-hold',character:c.character,stage:'interpretation',failures:briefFailures});
@@ -349,8 +349,8 @@ try {
         if (manuscript.sections[i] && typeof manuscript.sections[i]==='object') manuscript.sections[i].evidenceIds=c.chapters[i][1].split(' ');
       }
       const failures=validateManuscript(c,manuscript);
-      const body=manuscript.sections.map((s)=>s.title+'\\n'+s.paragraphs.join('\\n')).join('\\n\\n');
-      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
+      const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
+      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
       if (failures.length) {
         characterFailures.push({character:c.character,stage:'manuscript',failures});
         log({kind:'character-quality-hold',character:c.character,stage:'manuscript',failures});
