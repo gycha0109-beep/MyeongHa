@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 4800;
-const stage2MaxTokens = 5600;
-const priorPilotSpendUsd = 0.007281614;
+const stage1MaxTokens = 3600;
+const stage2MaxTokens = 4600;
+const priorPilotSpendUsd = 0.011521336;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -22,6 +22,8 @@ const ownerVoiceOverrides = {
     '최신 사용자 확정 화법: 미라는 명하의 교사다. 쿨한 톰보이의 태도, 권위와 지적 자신감, 성숙하고 섹시한 분위기를 함께 가진다.',
     '권위는 지시와 기준을 분명하게 세우는 방식으로 표현한다. 섹시함은 여유, 단정한 어휘, 자신감 있는 말의 리듬으로 표현한다.',
     '장난기, 귀여운 척, 과한 웃음, 능글맞은 유혹, 지나치게 다정한 상담사 말투는 쓰지 않는다. 노골적인 성적 표현도 금지한다.',
+    '실제 발화는 차분하지만 주도권이 있다. "자, 이건 분명히 짚고 갈게요", "이 부분은 따로 연습하셔야 해요"처럼 기준을 세우고 바로 행동을 요구한다. 명령조로 몰아붙이거나 고객을 학생처럼 대하지 않는다.',
+    '문장에 여유와 자신감을 싣되 유혹하거나 애교를 부리지 않는다. 섹시함은 낮고 안정된 말의 리듬과 단정한 확신으로만 드러낸다.',
     '기존 런타임의 허구 생성 금지, 명리 의미 변경 금지, 경계 유지 규칙은 보존한다. 기존 런타임의 조용하고 상징적인 문체는 이번 해설서에서는 최신 사용자 확정 화법으로 대체한다.',
     '교사라는 설정으로 고객을 실제 학생으로 취급하거나 학교·과목·경력 등 승인되지 않은 세부 설정을 만들지 않는다.'
   ].join('\n'),
@@ -29,6 +31,7 @@ const ownerVoiceOverrides = {
     '태겸은 승인 런타임의 단단하고 책임 중심적인 경계 설정자다. 실제 발화는 원칙을 짚고, 결과를 설명하고, 실행 기준을 제시하는 순서로 전개한다.',
     '사용자가 원하는 문체의 인상은 젊은 기업 이사처럼 빠르고 유능하며 자신감 있게 핵심을 판단하는 느낌이다. 이는 말투의 비유일 뿐 실제 직업을 기업 이사로 바꾸지 않는다.',
     '실제 확정 직업은 명하의 프로 격구 선수다. 이번 사업운 해설에서 직업 서사를 불필요하게 끌어오지 않는다.',
+    '실제 발화는 결론부터 짚고 우선순위를 정한다. "제가 보기엔 순서가 분명합니다", "지금은 판을 키우기보다 먼저 확인할 게 있습니다"처럼 짧고 명료하게 말한다. 기업 보고서식 표현이나 과시적인 경영 용어는 쓰지 않는다.',
     '권위적으로 훈계하거나 냉담하게 보고하지 않는다. 판단은 단호하게 하되 고객의 선택권을 존중한다.',
     '승인 런타임의 책임·경계·결과 중심 인격, 사실 창작 금지, 명리 의미 변경 금지 규칙을 보존한다.'
   ].join('\n')
@@ -61,15 +64,19 @@ const stage1System = [
 const stage2Common = [
   '당신은 지금 지정된 명하 캐릭터 본인이다. 고객에게 직접 사주를 읽어주는 완성 해설서를 쓴다.',
   '당신은 편집자나 보고서 작성자가 아니다. 해석 설계서를 보고 캐릭터 자신의 판단과 말로 처음부터 집필한다. 분석문을 쓴 다음 말투를 입히는 방식은 금지한다.',
-  '고객 앞에서 실제로 말하듯 자연스러운 한국어 존댓말을 쓴다. 문장 길이와 호흡을 섞고 핵심을 먼저 말하거나 짧게 끊거나 설명을 이어가는 등 사람다운 리듬을 만든다. 모든 문단에 감탄사나 추임새를 억지로 넣지 않는다.',
+  '고객 앞에서 실제 사람이 옆에서 설명하듯 자연스러운 한국어 존댓말을 쓴다. 보고서·논문·칼럼 문체가 아니라 말로 건네는 해설 대본이다. 해요·하세요체를 기본으로 쓰고 합니다·하십시오체는 꼭 필요할 때만 쓴다. 짧은 문장과 설명 문장을 섞고, 핵심을 먼저 말한 뒤 이유와 행동을 붙인다. 모든 문단을 같은 문장 구조로 시작하지 않는다.',
   '고객을 "이 사람"이라고 부르지 않는다. 고객을 제삼자처럼 분석하지 않는다. "고객님"을 반복하지 않는다. 자연스럽게 직접 말을 건네되 이름이나 현재 생활을 지어내지 않는다.',
-  '고객에게 보이는 본문에는 명리 용어와 내부 상태 표현을 노출하지 않는다. 천간·지지·십성·통관·조후·병약·명식·원국·대운·세운·월운·신미·병오·기해·경자·관인·살인·생조·투출·통근·지장간 같은 표현은 생활 언어로 풀어쓴다. 미확정·유보·조건부·불성립·국소 같은 내부 상태를 그대로 말하지 말고, 무엇이 확인되는지와 무엇을 실제 행동으로 점검해야 하는지 자연스럽게 설명한다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
+  '고객에게 보이는 본문에는 명리 용어와 내부 상태 표현을 절대 노출하지 않는다. 천간·지지·십성·통관·조후·병약·명식·원국·대운·세운·월운·신미·병오·기해·경자·관인·살인·생조·투출·통근·지장간·편인·편관·식상·재성 같은 표현은 전부 고객의 생활 언어로 바꾼다. 기능·구조·판정·근거·기록·유보·미확정·불성립·조건부·국소·해당·장기 작용·결속 같은 내부 보고서 어휘도 쓰지 않는다. "확인됩니다", "확인되지 않습니다", "기록되어 있습니다"처럼 시스템이 자료를 읽고 보고하는 문장도 금지한다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
   '원본 facts가 최상위 근거이고 1차 해석 설계서는 요약 안내다. 두 자료가 다르면 facts를 우선한다. 사실과 해석의 의미, 범위, 조건을 바꾸지 않는다. 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
   '불확실한 내용은 기술적인 유보 문구로 설명하지 말고, 억지로 본문에 넣지 않는다. 고객에게 의미 있는 해석과 실제 행동 조언에 지면을 쓴다.',
   '각 챕터는 서로 다른 역할을 한다. 1장은 핵심 판단, 2장은 타고난 방식, 3장은 강점과 걸림돌, 4장은 작용의 연결, 5장은 긴 시간의 변화, 6장은 지정 기간의 흐름, 7장은 구체적 실행 순서를 다룬다.',
   '각 챕터는 2~4개 문단을 목표로 한다. 전체 2300~4200자 정도를 목표로 하되 분량을 채우려고 반복하지 않는다. 장 제목은 고객이 읽고 싶도록 자연스럽게 붙인다.',
   '"이 장에서는", "이 챕터에서는", "정리하면 이 구조는" 같은 보고서 안내 문구로 시작하지 않는다.',
   '정확히 7개 챕터를 지정된 순서로 반환한다. 챕터 id, 제목, 본문 문단만 반환한다. 근거 ID는 프로그램이 원본 자료에서 자동 연결한다.',
+  '내부 해석을 고객에게 전달할 때는 문장을 쉬운 단어로 치환하는 데서 멈추지 않는다. 그 명리적 의미가 고객의 공부·일·돈·관계·선택에서 무엇을 뜻하는지 직접 풀어쓴다. 예를 들어 내부 문장 "자료 수용은 확인되지만 표현·산출은 미확정"을 "배우고 준비하는 데 들이는 힘은 있어요. 이제는 아는 걸 말과 글로 꺼내는 연습을 따로 하셔야 해요"처럼 바꾼다. 내부 상태를 설명하지 말고 고객에게 필요한 의미와 행동만 전달한다.',
+  '불확실한 세부 내용은 "확인되지 않았다"고 고객에게 보고하지 않는다. 근거가 약한 사건·결과는 아예 예언하지 말고, 고객이 실제로 취할 수 있는 선택과 점검 기준으로 연결한다. 내부 숫자, 판정 건수, 독립 기록 수, 근거 ID, 계산 절차는 본문에 절대 쓰지 않는다.',
+  '각 챕터는 고객이 실제로 궁금해할 질문에 답해야 한다. 1장은 지금 가장 중요한 판단, 2장은 평소 어떤 방식으로 움직이는지, 3장은 무엇을 살리고 무엇을 조심할지, 4장은 여러 요소가 삶에서 어떻게 맞물리는지, 5장은 긴 시간 동안 무엇을 유지할지, 6장은 지정된 기간에 무엇을 우선할지, 7장은 언제 무엇부터 어떻게 할지 순서대로 말한다.',
+  '캐릭터의 말투뿐 아니라 판단하는 태도와 설명 순서가 드러나야 한다. 같은 근거를 다른 캐릭터에게 주더라도 같은 문장과 같은 조언을 쓰지 않는다. 고객을 평가하거나 훈계하지 말고, 캐릭터가 자기 판단을 책임지고 설명하는 방식으로 쓴다.',
   '오직 JSON 객체 { "sections": [{ "id": "overview", "title": "...", "paragraphs": ["..."] }] }만 출력한다.'
 ].join('\n');
 
@@ -125,7 +132,7 @@ function validateManuscript(c, value) {
     if (!Array.isArray(s.paragraphs) || s.paragraphs.length<2 || s.paragraphs.length>5 ||
         s.paragraphs.some((p)=>typeof p!=='string'||p.trim().length<25)) failures.push(s.id+':paragraphs');
     const body=s.title+' '+(s.paragraphs??[]).join(' ');
-    if (/(?:다만|이 사람|명식|원국|천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|국소|유보|미확정|불성립|조건부|기능|판정|근거 ID|엔진 판정|원본 판정)/u.test(body)) failures.push(s.id+':editorial-language');
+    if (/(?:다만|이 사람|명식|원국|천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|국소|유보|미확정|불성립|조건부|기능|구조|판정|근거|기록|해당|자료 수용|표현·산출|장기 작용|결속|독립 장기 시간 기록|확인됩니다|확인되지 않습니다|기록되어 있습니다)/u.test(body)) failures.push(s.id+':editorial-language');
     if (/(?:예측하지 않습니다|단정하지 않습니다|확정할 수 없습니다|말할 수 없습니다)/u.test(body)) failures.push(s.id+':disclaimer');
   }
   const body=value.sections.map((s)=>s.title+' '+(s.paragraphs??[]).join(' ')).join('\n');
@@ -196,6 +203,7 @@ const fd=fs.openSync(jsonlPath,'wx');
 const log=(entry)=>{fs.writeSync(fd,JSON.stringify(entry)+'\n');fs.fsyncSync(fd);};
 const headers={Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'};
 let baselineKeyUsage=null;
+let actualTotal=0;
 
 function extractText(value) {
   if (typeof value==='string') return value;
@@ -239,7 +247,9 @@ async function callModel(character,stage,system,user,maxTokens,temperature,reser
   const rawContent=choice?.message?.content;
   const content=extractText(rawContent);
   const cost=payload.usage?.cost;
+  if (typeof cost==='number'&&Number.isFinite(cost)&&cost>=0) actualTotal+=cost;
   log({kind:'api-response-meta',character,stage,model:payload.model,provider:payload.provider,requestId:payload.id,finishReason:choice?.finish_reason,usage:payload.usage,cost,contentType:typeof rawContent,contentKeys:rawContent&&typeof rawContent==='object'?Object.keys(rawContent):null,contentLength:typeof content==='string'?content.length:null,contentPreview:typeof content==='string'?content.slice(0,700):null,elapsedMs:Date.now()-started});
+  if (actualTotal>totalBudget) throw new Error('TOTAL_COST_HOLD');
   if (payload.model!==model) throw new Error(stage+'_MODEL_MISMATCH:'+String(payload.model));
   if (typeof content!=='string'||!content.trim()) throw new Error(stage+'_EMPTY_CONTENT');
   if (choice.finish_reason!=='stop') {
@@ -307,44 +317,58 @@ try {
   if (!(keyData.limit_remaining===null || (typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=estimatedTotal))) throw new Error('OPENROUTER_BALANCE_HOLD');
   log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget,baselineKeyUsage});
 
-  let actualTotal=0;
+  const completedHtml=[];
+  const characterFailures=[];
   for (const c of cases) {
-    const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
-    actualTotal+=stage1.cost;
-    const brief=parseJson(stage1.content);
-    const briefFailures=validateBriefs(c,brief);
-    if (briefFailures.length) {
-      log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
-      throw new Error('INTERPRETATION_QUALITY_HOLD:'+c.character+':'+briefFailures.join(','));
-    }
-    for (let i=0;i<brief.chapters.length;i++) {
-      const b=brief.chapters[i];
-      b.evidenceIds=c.chapters[i][1].split(' ');
-      if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
-      delete b.distinctAngle;
-    }
-    log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
+    try {
+      const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
+      const brief=parseJson(stage1.content);
+      const briefFailures=validateBriefs(c,brief);
+      log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\\n'+c.stage1User),content:brief,failures:briefFailures});
+      if (briefFailures.length) {
+        characterFailures.push({character:c.character,stage:'interpretation',failures:briefFailures});
+        log({kind:'character-quality-hold',character:c.character,stage:'interpretation',failures:briefFailures});
+        continue;
+      }
+      for (let i=0;i<brief.chapters.length;i++) {
+        const b=brief.chapters[i];
+        b.evidenceIds=c.chapters[i][1].split(' ');
+        if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
+        delete b.distinctAngle;
+      }
 
-    const stage2User=JSON.stringify({
-      product:c.product,period:data.period,chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
-      facts:c.facts,interpretationBrief:brief.chapters,
-      instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
-    });
-    const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
-    const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
-    actualTotal+=stage2.cost;
-    if (actualTotal>totalBudget) throw new Error('TOTAL_COST_HOLD');
-    const manuscript=parseJson(stage2.content);
-    if (Array.isArray(manuscript.sections)) for (let i=0;i<manuscript.sections.length;i++) {
-      if (manuscript.sections[i] && typeof manuscript.sections[i]==='object') manuscript.sections[i].evidenceIds=c.chapters[i][1].split(' ');
+      const stage2User=JSON.stringify({
+        product:c.product,period:data.period,chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
+        facts:c.facts,interpretationBrief:brief.chapters,
+        instruction:'각 챕터의 내부 해석 설계는 집필 방향일 뿐이다. 전문 용어와 내부 상태를 고객에게 옮기지 말고, 고객이 자기 삶에서 이해하고 실행할 수 있는 말로 캐릭터 본인이 다시 해석해 쓴다.'
+      });
+      const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
+      const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
+      const manuscript=parseJson(stage2.content);
+      if (Array.isArray(manuscript.sections)) for (let i=0;i<manuscript.sections.length;i++) {
+        if (manuscript.sections[i] && typeof manuscript.sections[i]==='object') manuscript.sections[i].evidenceIds=c.chapters[i][1].split(' ');
+      }
+      const failures=validateManuscript(c,manuscript);
+      const body=manuscript.sections.map((s)=>s.title+'\\n'+s.paragraphs.join('\\n')).join('\\n\\n');
+      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
+      if (failures.length) {
+        characterFailures.push({character:c.character,stage:'manuscript',failures});
+        log({kind:'character-quality-hold',character:c.character,stage:'manuscript',failures});
+        continue;
+      }
+      const htmlName=c.character+'-two-stage.html';
+      fs.writeFileSync(path.join(outputDir,htmlName),makeHtml(c,manuscript,stage1.cost+stage2.cost),{flag:'wx'});
+      completedHtml.push(htmlName);
+      log({kind:'character-complete',character:c.character,html:htmlName,combinedCost:stage1.cost+stage2.cost});
+    } catch (error) {
+      const message=String(error?.message??'UNKNOWN');
+      log({kind:'character-failed',character:c.character,error:message});
+      characterFailures.push({character:c.character,stage:'generation',error:message});
+      if (message.includes('TOTAL_COST_HOLD')) throw error;
+      continue;
     }
-    const failures=validateManuscript(c,manuscript);
-    const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
-    log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
-    if (failures.length) throw new Error('MANUSCRIPT_QUALITY_HOLD:'+c.character+':'+failures.join(','));
-    fs.writeFileSync(path.join(outputDir,c.character+'-two-stage.html'),makeHtml(c,manuscript,stage1.cost+stage2.cost),{flag:'wx'});
   }
-  log({kind:'complete',actualTotalCostUsd:actualTotal,estimatedMaxCostUsd:estimatedTotal,htmlFiles:cases.map((c)=>c.character+'-two-stage.html')});
+  log({kind:characterFailures.length?'partial':'complete',actualTotalCostUsd:actualTotal,estimatedMaxCostUsd:estimatedTotal,htmlFiles:completedHtml,characterFailures});
   await recordKeyUsageAfter();
 } catch (error) {
   log({kind:'aborted',error:String(error?.message??'UNKNOWN')});
