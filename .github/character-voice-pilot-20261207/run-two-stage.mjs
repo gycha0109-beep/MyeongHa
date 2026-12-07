@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 2600;
-const stage2MaxTokens = 3200;
-const priorPilotSpendUsd = 0.0201826362;
+const stage1MaxTokens = 1900;
+const stage2MaxTokens = 2400;
+const priorPilotSpendUsd = 0.02387548828;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -116,7 +116,7 @@ function validateBriefs(c, value) {
     if (!(typeof b.timing==='string' || b.timing===null || timingObject)) failures.push('brief:'+b.id+':timing');
     const relevantFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id));
     const briefText=['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction'].map((key)=>String(b[key]??'')).join(' ');
-    if (/(?:^|[\s,·/])(?:천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간)(?:의|은|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/])|(?:병오|신미|기해|경자)\s*세운|(?:기능|판정|근거|유보|미확정|불성립|조건부|국소|장기 작용|결속|자료 수용|표현·산출|독립 시간 기록)/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
+    if (/(?:^|[\s,·/])(?:천간|지지|십신|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|격국|억부|정관|정인|비견|겁재|정재|편재|식신|상관)(?:의|은|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/])|(?:병오|신미|기해|경자)\s*세운/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
     const timeFacts=relevantFacts.some((f)=>/\d{4}(?:[-./]|년\s*)\d{1,2}/u.test(f.text));
     if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
     if (timingObject) {
@@ -138,7 +138,7 @@ function validateManuscript(c, value) {
     if (!Array.isArray(s.paragraphs) || s.paragraphs.length<2 || s.paragraphs.length>5 ||
         s.paragraphs.some((p)=>typeof p!=='string'||p.trim().length<25)) failures.push(s.id+':paragraphs');
     const body=s.title+' '+(s.paragraphs??[]).join(' ');
-    if (/(?:다만|이 사람|명식|원국|천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|국소|유보|미확정|불성립|조건부|기능|구조|판정|근거|기록|해당|자료 수용|표현·산출|장기 작용|결속|독립 장기 시간 기록|확인됩니다|확인되지 않습니다|기록되어 있습니다)/u.test(body)) failures.push(s.id+':editorial-language');
+    if (/(?:다만|이 사람|명식|원국|천간|십신|십성|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|국소|유보|미확정|불성립|조건부|기능|판정|근거|해당|자료 수용|표현·산출|장기 작용|결속|독립 장기 시간 기록|확인됩니다|확인되지 않습니다|기록되어 있습니다|불확실|명리 구조|원국 구조|대립 구조|통관 구조|(?:^|[\s,·/])지지(?:의|는|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/]))/u.test(body)) failures.push(s.id+':editorial-language');
     if (/(?:예측하지 않습니다|단정하지 않습니다|확정할 수 없습니다|말할 수 없습니다)/u.test(body)) failures.push(s.id+':disclaimer');
   }
   const body=value.sections.map((s)=>s.title+' '+(s.paragraphs??[]).join(' ')).join('\n');
