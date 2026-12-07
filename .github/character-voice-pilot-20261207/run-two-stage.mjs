@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {generateWithoutLengthCap,inputReserve,priorSpendUsd,pilotBudgetUsd} from './uncapped-generation.mjs';
 import { CHARACTER_RUNTIME_AUTHORING_V1 } from '../../packages/character-content/src/runtime-authoring-v1.ts';
 import { editorialVersion, buildReadingPlan, interpretationSystem, writerSystem, buildVoiceContext, buildInterpretationInput, buildWriterInput } from './editorial-depth-v2.mjs';
 
@@ -9,10 +10,8 @@ const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
 const resumeStage2 = process.argv.includes('--resume-stage2');
-const stage1MaxTokens = 2200;
-const stage2MaxTokens = 2100;
-const priorPilotSpendUsd = 0.03143649028;
-const totalPilotBudgetUsd = 0.05;
+const priorPilotSpendUsd=priorSpendUsd;
+const totalPilotBudgetUsd=pilotBudgetUsd;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -27,9 +26,7 @@ function runtimeFor(id) {
 const stage1System=interpretationSystem;
 const stage2Common=writerSystem;
 
-function reserveFor(system, user, maxTokens) {
-  return (Buffer.byteLength(system) + Buffer.byteLength(user) + 2048) * 0.30 / 1e6 + maxTokens * 1.20 / 1e6;
-}
+const reserveFor=inputReserve;
 
 function prepareBrief(c,value) {
   return {chapters: value.chapters};
@@ -43,7 +40,7 @@ const cases=data.cases.map(c=>{
   const readingPlan=buildReadingPlan(c);
   const chapterSpec=readingPlan.map(({id,sourceIds,readerQuestion})=>({id,evidenceIds:sourceIds,goal:readerQuestion}));
   const stage1User=buildInterpretationInput(c,data.period,readingPlan);
-  const stage1Reserve=reserveFor(stage1System,stage1User,stage1MaxTokens);
+  const stage1Reserve=reserveFor(stage1System,stage1User);
   const stage2System=[stage2Common,'캐릭터 인격 및 발화 방향:',JSON.stringify(runtime)].join('\n\n');
   return {...c,runtime,readingPlan,chapterSpec,stage1User,stage1Reserve,stage2System};
 });
@@ -82,13 +79,13 @@ const resumedBriefs=null;
 let estimatedTotal=0;
 for (const c of cases) {
   const stage2User=makeStage2User(c,{chapters:[]});
-  estimatedTotal+=(resumeStage2?0:c.stage1Reserve)+reserveFor(c.stage2System,stage2User,stage2MaxTokens);
+  estimatedTotal+=(resumeStage2?0:c.stage1Reserve)+reserveFor(c.stage2System,stage2User);
 }
 const offline={
   status:'pass',model,editorialVersion,engineCommit:data.engineCommit,resumeStage2,stage1Skipped:resumeStage2,
   cases:cases.map((c)=>({
     character:c.character,sourceHash:c.hash,runtimeLoaded:true,
-    runtimeSpeech:c.runtime.speech,stage1MaxTokens,stage2MaxTokens,
+    runtimeSpeech:c.runtime.speech,outputTokenLimit:null,
     chapterCount:c.chapterSpec.length
   })),
   estimatedMaxCostUsd:Number(estimatedTotal.toFixed(6)),previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget
@@ -136,36 +133,11 @@ function parseJson(content) {
   }
 }
 
-async function callModel(character,stage,system,user,maxTokens,temperature,reserve) {
-  const started=Date.now();
-  const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(180000),headers,
-    body:JSON.stringify({
-      model,messages:[{role:'system',content:system},{role:'user',content:user}],
-      max_tokens:maxTokens,temperature,stream:false,usage:{include:true},response_format:{type:'json_object'},reasoning:{enabled:false},
-      provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:true,require_parameters:true,data_collection:'deny',zdr:true}
-    })
-  });
-  if (!response.ok) {
-    log({kind:'api-http-error',character,stage,status:response.status,elapsedMs:Date.now()-started});
-    throw new Error(stage+'_HTTP_'+response.status);
-  }
-  const payload=await response.json();
-  const choice=payload.choices?.[0];
-  const rawContent=choice?.message?.content;
-  const content=extractText(rawContent);
-  const cost=payload.usage?.cost;
-  if (typeof cost==='number'&&Number.isFinite(cost)&&cost>=0) actualTotal+=cost;
-  log({kind:'api-response-meta',character,stage,model:payload.model,provider:payload.provider,requestId:payload.id,finishReason:choice?.finish_reason,usage:payload.usage,cost,contentType:typeof rawContent,contentKeys:rawContent&&typeof rawContent==='object'?Object.keys(rawContent):null,contentLength:typeof content==='string'?content.length:null,contentPreview:typeof content==='string'?content.slice(0,700):null,elapsedMs:Date.now()-started});
-  if (actualTotal>totalBudget) throw new Error('TOTAL_COST_HOLD');
-  if (payload.model!==model) throw new Error(stage+'_MODEL_MISMATCH:'+String(payload.model));
-  if (typeof content!=='string'||!content.trim()) throw new Error(stage+'_EMPTY_CONTENT');
-  if (choice.finish_reason!=='stop') {
-    if (choice.finish_reason!=='length') throw new Error(stage+'_FINISH_REASON:'+String(choice.finish_reason));
-    try { parseJson(content); } catch { throw new Error(stage+'_TRUNCATED_OUTPUT'); }
-  }
-  if (typeof cost!=='number'||!Number.isFinite(cost)||cost<0||cost>reserve) throw new Error(stage+'_COST_HOLD');
-  return {content,usage:payload.usage,provider:payload.provider,requestId:payload.id,elapsedMs:Date.now()-started,cost};
+async function callModel(character,stage,system,user,temperature) {
+ const started=Date.now();
+ const result=await generateWithoutLengthCap({model,system,user,temperature,headers,budget:totalBudget-actualTotal,log:entry=>log({...entry,character,stage})});
+ actualTotal+=result.cost;
+ return {...result,elapsedMs:Date.now()-started};
 }
 function esc(value) {
   return String(value).replace(/[&<>"']/gu,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -235,15 +207,15 @@ try {
         brief=JSON.parse(JSON.stringify(resumedBriefs[c.character]));
         log({kind:'interpretation-reused',character:c.character,sourceRunId:resumeSources[c.character].runId,sourceHash:c.hash,engineCommit:data.engineCommit,chapterCount:brief.chapters.length});
       } else {
-        const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
+        const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,0.2);
         const rawBrief=parseJson(stage1.content);
         log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:rawBrief});
         brief=prepareBrief(c,rawBrief);
         stage1Cost=stage1.cost;
       }
       const stage2User=makeStage2User(c,brief);
-      const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
-      const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
+      const stage2Reserve=reserveFor(c.stage2System,stage2User);
+      const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,0.72);
       const manuscript=parseJson(stage2.content);
       if (Array.isArray(manuscript.sections)) for (const section of manuscript.sections) {
         if (section && typeof section==='object') section.evidenceIds=c.readingPlan.find(ch=>ch.id===section.id)?.sourceIds??[];
@@ -258,7 +230,7 @@ try {
       const message=String(error?.message??'UNKNOWN');
       log({kind:'character-failed',character:c.character,error:message});
       characterFailures.push({character:c.character,stage:'generation',error:message});
-      if (message.includes('TOTAL_COST_HOLD')) throw error;
+      if (/COST_|BUDGET_|STREAM_|HTTP_|fetch|abort|timeout/i.test(message)) throw error;
       continue;
     }
   }
