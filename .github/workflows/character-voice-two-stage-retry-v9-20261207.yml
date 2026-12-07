@@ -1,0 +1,76 @@
+name: Character two-stage resumed writing retry v9 20261207
+on:
+  workflow_dispatch:
+    inputs:
+      paid_approval:
+        description: Approved retry of the two synthetic character reports
+        required: true
+        type: boolean
+        default: false
+      expected_head_sha:
+        description: Exact reviewed main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: character-two-stage-retry-v9-20261207-lifetime-once
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: ${{ github.actor == 'gycha0109-beep' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.paid_approval == true && inputs.expected_head_sha == github.sha }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Enforce one approved dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/character-voice-two-stage-retry-v9-20261207.yml/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          [[ "$count" == 1 ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Download previously validated synthetic interpretation briefs
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RESUME_DIR: \${{ runner.temp }}/character-two-stage-resume
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESUME_DIR/mira" "$RESUME_DIR/taegyeom"
+          gh run download 47776235806 --repo "$GITHUB_REPOSITORY" --name character-two-stage-retry-v6-47776235806 --dir "$RESUME_DIR/mira"
+          gh run download 47777177939 --repo "$GITHUB_REPOSITORY" --name character-two-stage-retry-v8-47777177939 --dir "$RESUME_DIR/taegyeom"
+          test -s "$RESUME_DIR/mira/character-two-stage-20261207.jsonl"
+          test -s "$RESUME_DIR/taegyeom/character-two-stage-20261207.jsonl"
+      - name: Offline fixture, runtime, schema and cost checks
+        env:
+          RESUME_DIR: ${{ runner.temp }}/character-two-stage-resume
+        run: node --experimental-strip-types .github/character-voice-pilot-20261207/run-two-stage.mjs --resume-stage2
+      - name: Generate interpretation briefs and character-authored manuscripts
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MYEONGHA_APPROVAL: 'true'
+          RESUME_DIR: ${{ runner.temp }}/character-two-stage-resume
+        run: node --experimental-strip-types .github/character-voice-pilot-20261207/run-two-stage.mjs --resume-stage2 --live
+      - name: Store prompts, outputs, usage and HTML evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: character-two-stage-retry-v9-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/character-two-stage-20261207.jsonl
+            ${{ runner.temp }}/character-two-stage-html/*.html
+          if-no-files-found: warn
+          retention-days: 7
+
+
+
