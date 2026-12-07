@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {generateWithoutLengthCap,inputReserve,priorSpendUsd,pilotBudgetUsd,remainingBudgetUsd} from './uncapped-generation.mjs';
 import {CHARACTER_RUNTIME_AUTHORING_V1} from '../../packages/character-content/src/runtime-authoring-v1.ts';
 const base=new URL('./',import.meta.url);
 const source=JSON.parse(fs.readFileSync(new URL('rahyeon-source.json',base),'utf8'));
 const r=CHARACTER_RUNTIME_AUTHORING_V1.find(x=>x.characterId==='rahyeon');
 if(!r||source.syntheticOnly!==true||source.engineCommit!=='1645af4aa896337d53aab88da3ff325182b4a9e0')throw Error('SOURCE_OR_CHARACTER_MISMATCH');
 const model='deepseek/deepseek-v4.1-flash-1017';
-const prior=0.03328095828,cap=0.05,remaining=cap-prior;
+const prior=priorSpendUsd,cap=pilotBudgetUsd,remaining=remainingBudgetUsd;
 const sectionFocus={
  'domain-judgment':'결혼운의 전체 결론과 실제로 읽을 수 있는 부분부터 제시한다. 결혼 가능성의 좋고 나쁨을 억지로 정하지 않는다.',
  'natal-structure':'배우자성과 배우자궁을 구분하고, 직접 관찰된 일지와 그 안의 요소를 설명한다. 존재·성격·외모를 만들어 내지 않는다.',
@@ -44,12 +45,10 @@ const stage2System=[
 ].join('\n')+'\n'+JSON.stringify(voice);
 const compactChronology=source.frames;
 const writerInput=brief=>JSON.stringify({sections:sections.map(({id,title,focus})=>({id,title,focus})),brief,chronology:compactChronology,sourceBoundaries:source.panels.map(({chapter,state,limit})=>({chapter,state,limit}))});
-const reserve=(system,user,max)=>((Buffer.byteLength(system)+Buffer.byteLength(user)+2048)*0.30+max*1.20)/1e6;
-const cap1=2000,cap2=3400;
-const firstReserve=reserve(stage1System,stage1User,cap1);
-const emptyWriterReserve=reserve(stage2System,writerInput({chapters:[]}),cap2);
-console.log(JSON.stringify({character:'rahyeon',sections:sections.length,sourceRecords:source.sourceRecords.length,firstReserve,emptyWriterReserve,remaining,providerCalls:0}));
-if(firstReserve+emptyWriterReserve>remaining)throw Error('BUDGET_PRECHECK');
+const firstReserve=inputReserve(stage1System,stage1User);
+const emptyWriterReserve=inputReserve(stage2System,writerInput({chapters:[]}));
+console.log(JSON.stringify({character:'rahyeon',sections:sections.length,sourceRecords:source.sourceRecords.length,firstReserve,emptyWriterReserve,remaining,outputTokenLimit:null,providerCalls:0}));
+if(firstReserve+emptyWriterReserve>=remaining)throw Error('BUDGET_PRECHECK');
 if(!process.argv.includes('--live'))process.exit(0);
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_RUN_ATTEMPT!=='1'||process.env.GITHUB_ACTOR!=='gycha0109-beep'||process.env.MYEONGHA_APPROVAL!=='true'||!process.env.OPENROUTER_API_KEY)throw Error('LIVE_AUTHORITY_HOLD');
 const out=path.join(process.env.RUNNER_TEMP,'rahyeon-reading-20261208');
@@ -58,20 +57,10 @@ const logfile=path.join(out,'generation.jsonl');
 const log=x=>fs.appendFileSync(logfile,JSON.stringify(x)+'\n');
 const headers={Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'};
 let spent=0;
-async function call(stage,system,user,max_tokens,temperature){
- const reserved=reserve(system,user,max_tokens);
- if(spent+reserved>remaining)throw Error('REMAINING_BUDGET_HOLD');
- const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers,signal:AbortSignal.timeout(180000),body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:user}],max_tokens,temperature,stream:false,usage:{include:true},response_format:{type:'json_object'},reasoning:{enabled:false},provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:true,require_parameters:true,data_collection:'deny',zdr:true}})});
- if(!response.ok)throw Error(stage+'_HTTP_'+response.status);
- const p=await response.json(),choice=p.choices?.[0],cost=p.usage?.cost;
- log({kind:'api-response',stage,model:p.model,provider:p.provider,requestId:p.id,finishReason:choice?.finish_reason,usage:p.usage,content:choice?.message?.content});
- if(typeof cost!=='number'||!Number.isFinite(cost)||cost<0)throw Error('COST_UNKNOWN');
- spent+=cost;
- if(spent>remaining||cost>reserved)throw Error('COST_LIMIT');
- if(p.model!==model)throw Error('MODEL_MISMATCH');
- const content=choice?.message?.content;
- if(typeof content!=='string'||!content.trim())throw Error('EMPTY_CONTENT');
- return JSON.parse(content);
+async function call(stage,system,user,temperature){
+ const result=await generateWithoutLengthCap({model,system,user,temperature,headers,budget:remaining-spent,log:entry=>log({...entry,stage})});
+ spent+=result.cost;
+ return JSON.parse(result.content);
 }
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(manuscript){
@@ -86,9 +75,9 @@ try{
  const balance=(await k.json()).data;
  if(!(balance.limit_remaining===null||typeof balance.limit_remaining==='number'&&balance.limit_remaining>=firstReserve+emptyWriterReserve))throw Error('KEY_BALANCE_HOLD');
  log({kind:'start',runId:process.env.GITHUB_RUN_ID,archiveHash:source.archiveHash,prior,cap,firstReserve,emptyWriterReserve});
- const brief=await call('interpretation',stage1System,stage1User,cap1,.25);
+ const brief=await call('interpretation',stage1System,stage1User,.25);
  log({kind:'interpretation',content:brief});
- const manuscript=await call('writing',stage2System,writerInput(brief),cap2,.65);
+ const manuscript=await call('writing',stage2System,writerInput(brief),.65);
  log({kind:'manuscript',content:manuscript});
  fs.writeFileSync(path.join(out,'rahyeon.html'),render(manuscript),{flag:'wx'});
  const actual=manuscript.sections.map(x=>x.id);
