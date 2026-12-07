@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { CHARACTER_RUNTIME_AUTHORING_V1 } from '../../packages/character-content/src/runtime-authoring-v1.ts';
@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 3600;
-const stage2MaxTokens = 4600;
-const priorPilotSpendUsd = 0.011521336;
+const stage1MaxTokens = 2800;
+const stage2MaxTokens = 3300;
+const priorPilotSpendUsd = 0.0176016582;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -48,15 +48,17 @@ function runtimeFor(id) {
 }
 
 const stage1System = [
-  '당신은 명리 판정 자료를 일반 고객이 이해할 수 있는 개인별 해석 설계로 바꾸는 편집 분석자다.',
-  '결과는 고객에게 직접 보여주는 글이 아니다. 다음 단계의 캐릭터 집필자가 읽는 내부 해석 설계서다.',
-  '이 결과는 고객에게 보여주지 않는 내부 해석 설계서다. 전문 용어와 내부 판정 표현은 의미를 정확히 보존하기 위해 필요한 경우 사용할 수 있다. 원본 facts에 없는 심리, 과거, 사건, 능력, 성과, 타인의 행동을 만들지 않는다.',
-  '각 챕터는 서로 다른 발견을 다룬다. 같은 결론을 표현만 바꿔 반복하지 않는다.',
-  '각 챕터의 핵심 판단, 개인에게 의미하는 바, 활용할 점, 부담이나 조건, 시기 정보(근거가 있을 때만), 구체적 행동을 정리한다. 각 텍스트 필드는 1~2문장으로 간결하게 작성하고 같은 내용을 반복하지 않는다.',
-  '시기 정보는 해당 facts에 날짜나 기간이 직접 적혀 있을 때만 쓴다. 월운 경계만으로 사건이나 결과가 바뀐다고 만들지 않는다. 시기 구간이 직접 확인되면 timing을 {start,end,label} 객체로 적고 날짜는 YYYY-MM-DD 형식으로 반환한다. 실제 시간 변화가 확인되지 않으면 timing은 null로 둔다.',
-  '불성립·미확정·조건부·국소 관찰을 능력 부족, 불운, 실패 확정으로 바꾸지 않는다. 내부 판정 상태를 고객에게 전달할 필요가 없다. 해석 가능한 의미와 행동 범위를 분리한다.',
-  '다음 단계 캐릭터가 말할 문장을 대신 쓰지 않는다. 말투, 인사, 위로, 캐릭터 연기를 하지 않는다.',
-  '내부 해석 설계서에서는 전문 용어를 억지로 제거해 의미를 흐리지 않는다. 확인된 내용, 조건부 내용, 미확정 내용의 차이를 그대로 보존한다. 고객에게 보이는 자연어로 바꾸는 일은 2차 캐릭터 집필 단계에서 수행한다.',
+  '당신은 명리 엔진의 판정 자료를 고객에게 유의미한 해석으로 바꾸는 의미 설계자다.',
+  '입력 facts는 내부 기술 자료다. 출력은 기술자료가 아니라 일반 고객이 이해하는 자연스러운 생활 언어로 작성한다. 이 결과는 최종 해설서가 아니며 캐릭터 말투를 흉내 내지 않는 중립적인 해석 설계서다.',
+  '전문 명리 용어와 내부 판정 상태를 출력하지 않는다. 천간·지지·십성·편인·편관·식상·재성·통관·조후·병약·명식·원국·대운·세운·월운·신미·병오·기해·경자·관인·살인·생조·투출·통근·지장간·기능·구조·판정·근거·기록·유보·미확정·불성립·조건부·국소·장기 작용·결속·독립 시간 기록 같은 표현을 사용하지 않는다.',
+  '각 facts의 명리적 의미를 상품 분야의 성향, 선택, 행동, 부담, 현실적인 준비 방향으로 번역한다. 재물운이면 돈을 벌고 지키고 운용하는 방식, 사업운이면 시작·운영·책임·자원·확장 판단, 학업운이면 공부 방식·평가 대응·전공 선택·학습 계획에 연결한다.',
+  '내부 상태를 고객에게 보고하지 않는다. 예를 들어 "사업 운영 능력은 확인되지 않았다"라고 쓰지 말고, 근거가 뒷받침하는 범위에서 "사업을 시작하기 전 역할과 비용, 실제로 감당할 자원을 작은 규모로 먼저 점검하는 편이 좋다"처럼 행동 기준으로 바꾼다. 근거가 없는 사건이나 결과는 아예 해석에 넣지 않는다.',
+  '전문 용어를 쉬운 단어로 치환하는 데서 끝내지 않는다. 예를 들어 "자료 수용 기능은 확인되지만 표현·산출은 미확정"을 "배우고 준비하는 데 들이는 힘은 있어요. 이제는 아는 걸 말과 글로 꺼내는 연습을 따로 하셔야 해요"라는 생활 속 의미로 바꾼다.',
+  '각 챕터는 서로 다른 발견을 다룬다. 같은 결론을 표현만 바꿔 반복하지 않는다. coreReading은 해당 분야의 핵심 판단, personalMeaning은 고객의 선택과 생활에 미치는 의미, usefulSide는 활용할 수 있는 점, pressurePoint는 현실적인 부담이나 주의점, nextAction은 구체적인 행동 순서를 쓴다.',
+  '각 텍스트 필드는 1~2문장으로 간결하게 작성한다. 막연한 일반론 대신 입력 facts에 연결된 구체적인 분야별 의미를 쓴다. 능력 부족, 불운, 실패 확정으로 확대하지 않는다.',
+  '시기 정보는 해당 facts에 날짜나 기간이 직접 적혀 있을 때만 쓴다. timing은 {start,end,label} 객체 또는 null이다. 날짜는 YYYY-MM-DD 형식이며 label은 "장기 흐름", "12월의 흐름"처럼 생활 언어로 쓴다. 월운 경계만으로 사건이나 결과가 바뀐다고 만들지 않는다.',
+  '확정적 수익·매출·계약·합격·성적·성공·실패, 타인의 감정이나 행동, 현재 생활의 구체적 사실을 새로 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
+  '캐릭터의 말투, 인사, 위로, 캐릭터 연기를 하지 않는다. 다음 단계의 캐릭터 집필자가 자기 말로 완성할 수 있도록 해석의 핵심과 행동 방향만 정리한다.',
   '챕터별로 지정된 facts만 사용하고 다른 챕터의 근거를 옮기지 않는다. evidenceIds는 프로그램이 원본에서 자동 연결하므로 출력하지 않는다.',
   '반드시 JSON 객체 { "chapters": [...] }만 출력한다.'
 ].join('\n');
@@ -67,7 +69,7 @@ const stage2Common = [
   '고객 앞에서 실제 사람이 옆에서 설명하듯 자연스러운 한국어 존댓말을 쓴다. 보고서·논문·칼럼 문체가 아니라 말로 건네는 해설 대본이다. 해요·하세요체를 기본으로 쓰고 합니다·하십시오체는 꼭 필요할 때만 쓴다. 짧은 문장과 설명 문장을 섞고, 핵심을 먼저 말한 뒤 이유와 행동을 붙인다. 모든 문단을 같은 문장 구조로 시작하지 않는다.',
   '고객을 "이 사람"이라고 부르지 않는다. 고객을 제삼자처럼 분석하지 않는다. "고객님"을 반복하지 않는다. 자연스럽게 직접 말을 건네되 이름이나 현재 생활을 지어내지 않는다.',
   '고객에게 보이는 본문에는 명리 용어와 내부 상태 표현을 절대 노출하지 않는다. 천간·지지·십성·통관·조후·병약·명식·원국·대운·세운·월운·신미·병오·기해·경자·관인·살인·생조·투출·통근·지장간·편인·편관·식상·재성 같은 표현은 전부 고객의 생활 언어로 바꾼다. 기능·구조·판정·근거·기록·유보·미확정·불성립·조건부·국소·해당·장기 작용·결속 같은 내부 보고서 어휘도 쓰지 않는다. "확인됩니다", "확인되지 않습니다", "기록되어 있습니다"처럼 시스템이 자료를 읽고 보고하는 문장도 금지한다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
-  '원본 facts가 최상위 근거이고 1차 해석 설계서는 요약 안내다. 두 자료가 다르면 facts를 우선한다. 사실과 해석의 의미, 범위, 조건을 바꾸지 않는다. 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
+  '1차 해석 설계서는 원본 엔진 자료를 검토해 정리한 고객용 의미의 기준이다. 그 의미와 범위를 보존하고, 설계서에 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 새로 만들지 않는다. 해석 설계서에 없는 내용은 추측해 채우지 않는다.',
   '불확실한 내용은 기술적인 유보 문구로 설명하지 말고, 억지로 본문에 넣지 않는다. 고객에게 의미 있는 해석과 실제 행동 조언에 지면을 쓴다.',
   '각 챕터는 서로 다른 역할을 한다. 1장은 핵심 판단, 2장은 타고난 방식, 3장은 강점과 걸림돌, 4장은 작용의 연결, 5장은 긴 시간의 변화, 6장은 지정 기간의 흐름, 7장은 구체적 실행 순서를 다룬다.',
   '각 챕터는 2~4개 문단을 목표로 한다. 전체 2300~4200자 정도를 목표로 하되 분량을 채우려고 반복하지 않는다. 장 제목은 고객이 읽고 싶도록 자연스럽게 붙인다.',
@@ -97,6 +99,7 @@ function extractDateKeys(value) {
   const found=new Set(), source=String(value);
   for (const m of source.matchAll(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/gu)) found.add(m[1]+m[2].padStart(2,'0')+m[3].padStart(2,'0'));
   for (const m of source.matchAll(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/gu)) found.add(m[1]+m[2].padStart(2,'0')+m[3].padStart(2,'0'));
+  for (const m of source.matchAll(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일\s*[~〜–-]\s*(\d{1,2})일/gu)) found.add(m[1]+m[2].padStart(2,'0')+m[4].padStart(2,'0'));
   return found;
 }
 function validateBriefs(c, value) {
@@ -111,6 +114,8 @@ function validateBriefs(c, value) {
     const timingObject=b.timing && typeof b.timing==='object' && !Array.isArray(b.timing) && typeof b.timing.start==='string' && typeof b.timing.end==='string' && typeof b.timing.label==='string';
     if (!(typeof b.timing==='string' || b.timing===null || timingObject)) failures.push('brief:'+b.id+':timing');
     const relevantFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id));
+    const briefText=['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction'].map((key)=>String(b[key]??'')).join(' ');
+    if (/(?:천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|기능|구조|판정|근거|기록|유보|미확정|불성립|조건부|국소|장기 작용|결속|독립 시간 기록|자료 수용|표현·산출|확인된다|확인됨|확인되지|확인되는|확인된)/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
     const timeFacts=relevantFacts.some((f)=>/\d{4}(?:[-./]|년\s*)\d{1,2}/u.test(f.text));
     if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
     if (timingObject) {
@@ -339,7 +344,7 @@ try {
 
       const stage2User=JSON.stringify({
         product:c.product,period:data.period,chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
-        facts:c.facts,interpretationBrief:brief.chapters,
+        interpretationBrief:brief.chapters,
         instruction:'각 챕터의 내부 해석 설계는 집필 방향일 뿐이다. 전문 용어와 내부 상태를 고객에게 옮기지 말고, 고객이 자기 삶에서 이해하고 실행할 수 있는 말로 캐릭터 본인이 다시 해석해 쓴다.'
       });
       const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
@@ -370,6 +375,7 @@ try {
   }
   log({kind:characterFailures.length?'partial':'complete',actualTotalCostUsd:actualTotal,estimatedMaxCostUsd:estimatedTotal,htmlFiles:completedHtml,characterFailures});
   await recordKeyUsageAfter();
+  if (characterFailures.length) process.exitCode=1;
 } catch (error) {
   log({kind:'aborted',error:String(error?.message??'UNKNOWN')});
   await recordKeyUsageAfter();
