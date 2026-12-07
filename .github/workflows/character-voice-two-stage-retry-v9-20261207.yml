@@ -41,8 +41,8 @@ jobs:
           package-manager-cache: false
       - name: Download previously validated synthetic interpretation briefs
         env:
-          GH_TOKEN: \${{ github.token }}
-          RESUME_DIR: \${{ runner.temp }}/character-two-stage-resume
+          GH_TOKEN: ${{ github.token }}
+          RESUME_DIR: ${{ runner.temp }}/character-two-stage-resume
         shell: bash
         run: |
           set -euo pipefail
@@ -55,7 +55,7 @@ jobs:
         env:
           RESUME_DIR: ${{ runner.temp }}/character-two-stage-resume
         run: node --experimental-strip-types .github/character-voice-pilot-20261207/run-two-stage.mjs --resume-stage2
-      - name: Generate interpretation briefs and character-authored manuscripts
+      - name: Write character-authored manuscripts from validated interpretation briefs
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           MYEONGHA_APPROVAL: 'true'
