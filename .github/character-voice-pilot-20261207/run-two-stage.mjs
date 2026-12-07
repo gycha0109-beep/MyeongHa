@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 1900;
+const stage1MaxTokens = 2300;
 const stage2MaxTokens = 2400;
-const priorPilotSpendUsd = 0.02387548828;
+const priorPilotSpendUsd = 0.02679441828;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -41,9 +41,21 @@ function runtimeFor(id) {
   const r = CHARACTER_RUNTIME_AUTHORING_V1.find((x) => x.characterId === id);
   if (!r) throw new Error('RUNTIME_PROFILE_MISSING:' + id);
   return {
-    characterId:r.characterId, displayName:r.displayName, speech:r.speech,
-    persona:r.persona, behavior:r.behavior, sajuProfile:r.sajuProfile,
-    relationshipBehavior:r.relationshipBehavior
+    characterId:r.characterId,
+    displayName:r.displayName,
+    speech:r.speech,
+    persona:{
+      communication:r.persona.communication,
+      cognition:r.persona.cognition,
+      emotion:r.persona.emotion,
+      conflict:r.persona.conflict
+    },
+    sajuProfile:{
+      attentionAxes:r.sajuProfile.attentionAxes,
+      framingStyle:r.sajuProfile.framingStyle,
+      uncertaintyResponseStyle:r.sajuProfile.uncertaintyResponseStyle,
+      insufficientEvidenceResponseStyle:r.sajuProfile.insufficientEvidenceResponseStyle
+    }
   };
 }
 
@@ -69,6 +81,7 @@ const stage2Common = [
   '고객 앞에서 실제 사람이 옆에서 설명하듯 자연스러운 한국어 존댓말을 쓴다. 보고서·논문·칼럼 문체가 아니라 말로 건네는 해설 대본이다. 해요·하세요체를 기본으로 쓰고 합니다·하십시오체는 꼭 필요할 때만 쓴다. 짧은 문장과 설명 문장을 섞고, 핵심을 먼저 말한 뒤 이유와 행동을 붙인다. 모든 문단을 같은 문장 구조로 시작하지 않는다.',
   '고객을 "이 사람"이라고 부르지 않는다. 고객을 제삼자처럼 분석하지 않는다. "고객님"을 반복하지 않는다. 자연스럽게 직접 말을 건네되 이름이나 현재 생활을 지어내지 않는다.',
   '고객에게 보이는 본문에는 명리 용어와 내부 상태 표현을 절대 노출하지 않는다. 천간·지지·십성·통관·조후·병약·명식·원국·대운·세운·월운·신미·병오·기해·경자·관인·살인·생조·투출·통근·지장간·편인·편관·식상·재성 같은 표현은 전부 고객의 생활 언어로 바꾼다. 기능·구조·판정·근거·기록·유보·미확정·불성립·조건부·국소·해당·장기 작용·결속 같은 내부 보고서 어휘도 쓰지 않는다. "확인됩니다", "확인되지 않습니다", "기록되어 있습니다"처럼 시스템이 자료를 읽고 보고하는 문장도 금지한다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
+  '문장 연결에서 "다만"은 절대 쓰지 않는다. 반대나 보완을 말할 때는 "그런데", "여기서 중요한 건", "반대로", "그래서"처럼 자연스럽게 이어간다.',
   '1차 해석 설계서는 원본 엔진 자료를 검토해 정리한 고객용 의미의 기준이다. 그 의미와 범위를 보존하고, 설계서에 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 새로 만들지 않는다. 해석 설계서에 없는 내용은 추측해 채우지 않는다.',
   '불확실한 내용은 기술적인 유보 문구로 설명하지 말고, 억지로 본문에 넣지 않는다. 고객에게 의미 있는 해석과 실제 행동 조언에 지면을 쓴다.',
   '각 챕터는 서로 다른 역할을 한다. 1장은 핵심 판단, 2장은 타고난 방식, 3장은 강점과 걸림돌, 4장은 작용의 연결, 5장은 긴 시간의 변화, 6장은 지정 기간의 흐름, 7장은 구체적 실행 순서를 다룬다.',
