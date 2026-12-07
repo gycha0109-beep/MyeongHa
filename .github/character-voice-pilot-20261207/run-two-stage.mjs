@@ -9,7 +9,7 @@ const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
 const stage1MaxTokens = 3600;
 const stage2MaxTokens = 5600;
-const priorPilotSpendUsd = 0.002639219;
+const priorPilotSpendUsd = 0.003861769;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -88,7 +88,7 @@ function validateBriefs(c, value) {
     }
     if (!(typeof b.timing==='string' || b.timing===null)) failures.push('brief:'+b.id+':timing');
     if (JSON.stringify(b.evidenceIds)!==JSON.stringify(expected[1].split(' '))) failures.push('brief:'+b.id+':evidence');
-    const timeFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id)).some((f)=>/\d{4}[-년]\d{1,2}/u.test(f.text));
+    const timeFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id)).some((f)=>/\d{4}(?:[-./]|년\s*)\d{1,2}/u.test(f.text));
     if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
   }
   return [...new Set(failures)];
