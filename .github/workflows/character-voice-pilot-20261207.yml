@@ -1,0 +1,56 @@
+name: Character voice synthetic pilot 20261207
+on:
+  workflow_dispatch:
+    inputs:
+      paid_approval:
+        description: Approved two synthetic character voice generations
+        required: true
+        type: boolean
+        default: false
+      expected_head_sha:
+        description: Exact reviewed evaluation-only main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: character-voice-pilot-20261207-lifetime-once
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: ${{ github.actor == 'gycha0109-beep' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.paid_approval == true && inputs.expected_head_sha == github.sha }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Enforce one approved dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/character-voice-pilot-20261207.yml/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          [[ "$count" == 1 ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Offline fixture and format checks
+        run: node .github/character-voice-pilot-20261207/run.mjs
+      - name: Generate Mira and Taegyeom once each
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MYEONGHA_APPROVAL: 'true'
+        run: node .github/character-voice-pilot-20261207/run.mjs --live
+      - name: Store generation and cost evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: character-voice-pilot-${{ github.run_id }}
+          path: ${{ runner.temp }}/character-voice-pilot.jsonl
+          if-no-files-found: warn
+          retention-days: 3
