@@ -206,6 +206,7 @@ function extractText(value) {
   if (value&&typeof value==='object') {
     for (const key of ['text','content','output_text']) if (typeof value[key]==='string') return value[key];
     if (Array.isArray(value.parts)) return extractText(value.parts);
+    return JSON.stringify(value);
   }
   return null;
 }
