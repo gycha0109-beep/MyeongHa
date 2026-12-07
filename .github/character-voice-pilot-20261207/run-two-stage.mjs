@@ -9,7 +9,9 @@ const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
 const stage1MaxTokens = 3600;
 const stage2MaxTokens = 5600;
-const totalBudget = 0.05;
+const priorPilotSpendUsd = 0.002639219;
+const totalPilotBudgetUsd = 0.05;
+const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 if (data.syntheticOnly !== true || data.engineCommit !== '1645af4aa896337d53aab88da3ff325182b4a9e0') throw new Error('FIXTURE_AUTHORITY_MISMATCH');
@@ -45,13 +47,13 @@ function runtimeFor(id) {
 const stage1System = [
   '당신은 명리 판정 자료를 일반 고객이 이해할 수 있는 개인별 해석 설계로 바꾸는 편집 분석자다.',
   '결과는 고객에게 직접 보여주는 글이 아니다. 다음 단계의 캐릭터 집필자가 읽는 내부 해석 설계서다.',
-  '전문 용어를 반복하지 말고 생활에서 이해할 수 있는 의미로 해석한다. 원본 facts에 없는 심리, 과거, 사건, 능력, 성과, 타인의 행동을 만들지 않는다.',
+  '이 결과는 고객에게 보여주지 않는 내부 해석 설계서다. 전문 용어와 내부 판정 표현은 의미를 정확히 보존하기 위해 필요한 경우 사용할 수 있다. 원본 facts에 없는 심리, 과거, 사건, 능력, 성과, 타인의 행동을 만들지 않는다.',
   '각 챕터는 서로 다른 발견을 다룬다. 같은 결론을 표현만 바꿔 반복하지 않는다.',
   '각 챕터의 핵심 판단, 개인에게 의미하는 바, 활용할 점, 부담이나 조건, 시기 정보(근거가 있을 때만), 구체적 행동을 정리한다.',
   '시기 정보는 해당 facts에 날짜나 기간이 직접 적혀 있을 때만 쓴다. 월운 경계만으로 사건이나 결과가 바뀐다고 만들지 않는다. 시간 변화가 확인되지 않으면 timing은 null로 둔다.',
   '불성립·미확정·조건부·국소 관찰을 능력 부족, 불운, 실패 확정으로 바꾸지 않는다. 내부 판정 상태를 고객에게 전달할 필요가 없다. 해석 가능한 의미와 행동 범위를 분리한다.',
   '다음 단계 캐릭터가 말할 문장을 대신 쓰지 않는다. 말투, 인사, 위로, 캐릭터 연기를 하지 않는다.',
-  '천간, 지지, 편인, 편관, 식상, 재성, 통관, 조후, 병약, 원국, 대운, 세운, 월운, 국소, 유보, 미확정, 불성립, 기능, 판정, 근거 번호 등의 전문·내부 표현을 결과 본문에 쓰지 않는다.',
+  '내부 해석 설계서에서는 전문 용어를 억지로 제거해 의미를 흐리지 않는다. 확인된 내용, 조건부 내용, 미확정 내용의 차이를 그대로 보존한다. 고객에게 보이는 자연어로 바꾸는 일은 2차 캐릭터 집필 단계에서 수행한다.',
   '각 evidenceIds는 입력 챕터의 ID를 순서와 내용 그대로 반환한다. 다른 챕터의 근거를 추가하거나 제거하지 않는다.',
   '반드시 JSON 객체 { "chapters": [...] }만 출력한다.'
 ].join('\n');
@@ -61,8 +63,8 @@ const stage2Common = [
   '당신은 편집자나 보고서 작성자가 아니다. 해석 설계서를 보고 캐릭터 자신의 판단과 말로 처음부터 집필한다. 분석문을 쓴 다음 말투를 입히는 방식은 금지한다.',
   '고객 앞에서 실제로 말하듯 자연스러운 한국어 존댓말을 쓴다. 문장 길이와 호흡을 섞고 핵심을 먼저 말하거나 짧게 끊거나 설명을 이어가는 등 사람다운 리듬을 만든다. 모든 문단에 감탄사나 추임새를 억지로 넣지 않는다.',
   '고객을 "이 사람"이라고 부르지 않는다. 고객을 제삼자처럼 분석하지 않는다. "고객님"을 반복하지 않는다. 자연스럽게 직접 말을 건네되 이름이나 현재 생활을 지어내지 않는다.',
-  '명리 용어, 기술 표현, 내부 상태, 근거 ID, 엔진, 판정, 확인 절차, 유보, 미확정, 국소 작용을 본문에 노출하지 않는다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
-  '원본 facts와 1차 해석 설계의 의미, 범위, 조건을 바꾸지 않는다. 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
+  '고객에게 보이는 본문에는 명리 용어와 내부 상태 표현을 노출하지 않는다. 천간·지지·십성·통관·조후·병약·원국·대운·세운·월운 같은 표현은 생활 언어로 풀어쓴다. 미확정·유보·조건부·불성립·국소 같은 내부 상태를 그대로 말하지 말고, 무엇이 확인되는지와 무엇을 실제 행동으로 점검해야 하는지 자연스럽게 설명한다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
+  '원본 facts가 최상위 근거이고 1차 해석 설계서는 요약 안내다. 두 자료가 다르면 facts를 우선한다. 사실과 해석의 의미, 범위, 조건을 바꾸지 않는다. 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
   '불확실한 내용은 기술적인 유보 문구로 설명하지 말고, 억지로 본문에 넣지 않는다. 고객에게 의미 있는 해석과 실제 행동 조언에 지면을 쓴다.',
   '각 챕터는 서로 다른 역할을 한다. 1장은 핵심 판단, 2장은 타고난 방식, 3장은 강점과 걸림돌, 4장은 작용의 연결, 5장은 긴 시간의 변화, 6장은 지정 기간의 흐름, 7장은 구체적 실행 순서를 다룬다.',
   '각 챕터는 2~4개 문단을 목표로 한다. 전체 2300~4200자 정도를 목표로 하되 분량을 채우려고 반복하지 않는다. 장 제목은 고객이 읽고 싶도록 자연스럽게 붙인다.',
@@ -86,8 +88,6 @@ function validateBriefs(c, value) {
     }
     if (!(typeof b.timing==='string' || b.timing===null)) failures.push('brief:'+b.id+':timing');
     if (JSON.stringify(b.evidenceIds)!==JSON.stringify(expected[1].split(' '))) failures.push('brief:'+b.id+':evidence');
-    const all=[b.coreReading,b.personalMeaning,b.usefulSide,b.pressurePoint,b.nextAction,b.distinctAngle].join(' ');
-    if (/(천간|지지|편인|편관|식상|재성|통관|조후|병약|원국|대운|세운|월운|국소|유보|미확정|불성립|판정|근거 번호)/u.test(all)) failures.push('brief:'+b.id+':technical-language');
     const timeFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id)).some((f)=>/\d{4}[-년]\d{1,2}/u.test(f.text));
     if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
   }
@@ -105,7 +105,7 @@ function validateManuscript(c, value) {
         s.paragraphs.some((p)=>typeof p!=='string'||p.trim().length<25)) failures.push(s.id+':paragraphs');
     if (JSON.stringify(s.evidenceIds)!==JSON.stringify(expected[1].split(' '))) failures.push(s.id+':evidence');
     const body=s.title+' '+(s.paragraphs??[]).join(' ');
-    if (/(?:다만|이 사람|이 명식|원국|천간|지지|편인|편관|식상|재성|통관|조후|병약|국소 작용|판정 유보|판단 유보|근거 ID|엔진 판정|원본 판정|미확정|불성립)/u.test(body)) failures.push(s.id+':editorial-language');
+    if (/(?:다만|이 사람|이 명식|원국|천간|지지|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|국소|유보|미확정|불성립|조건부|기능|판정|근거 ID|엔진 판정|원본 판정)/u.test(body)) failures.push(s.id+':editorial-language');
     if (/(?:예측하지 않습니다|단정하지 않습니다|확정할 수 없습니다|말할 수 없습니다)/u.test(body)) failures.push(s.id+':disclaimer');
   }
   const body=value.sections.map((s)=>s.title+' '+(s.paragraphs??[]).join(' ')).join('\n');
@@ -156,7 +156,7 @@ const offline={
     runtimeSpeech:c.runtime.speech.register,stage1MaxTokens,stage2MaxTokens,
     chapterCount:c.chapterSpec.length
   })),
-  estimatedMaxCostUsd:Number(estimatedTotal.toFixed(6)),budgetUsd:totalBudget
+  estimatedMaxCostUsd:Number(estimatedTotal.toFixed(6)),previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget
 };
 if (estimatedTotal>totalBudget) throw new Error('COST_RESERVE_EXCEEDS_BUDGET:'+estimatedTotal);
 console.log(JSON.stringify({offline,runtimeOverrides:['mira','taegyeom']}));
@@ -284,7 +284,7 @@ try {
   const keyData=(await keyResponse.json()).data;
   baselineKeyUsage=typeof keyData.usage==='number'?keyData.usage:null;
   if (!(keyData.limit_remaining===null || (typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=estimatedTotal))) throw new Error('OPENROUTER_BALANCE_HOLD');
-  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,budgetUsd:totalBudget,baselineKeyUsage});
+  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget,baselineKeyUsage});
 
   let actualTotal=0;
   for (const c of cases) {
