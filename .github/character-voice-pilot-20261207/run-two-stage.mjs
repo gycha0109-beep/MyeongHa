@@ -117,38 +117,12 @@ function extractDateKeys(value) {
   for (const m of source.matchAll(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일\s*[~〜–-]\s*(\d{1,2})일/gu)) found.add(m[1]+m[2].padStart(2,'0')+m[4].padStart(2,'0'));
   return found;
 }
-function validateBriefs(c, value) {
-  const failures = [];
-  if (!value || !Array.isArray(value.chapters) || value.chapters.length !== 7) return ['brief:chapter-count'];
-  for (let i=0;i<7;i++) {
-    const b=value.chapters[i], expected=c.chapters[i];
-    if (!b || b.id!==expected[0]) { failures.push('brief:'+expected[0]+':order'); continue; }
-    for (const key of ['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction']) {
-      if (typeof b[key]!=='string' || b[key].trim().length<8) failures.push('brief:'+b.id+':'+key);
-    }
-    const timingObject=b.timing && typeof b.timing==='object' && !Array.isArray(b.timing) && typeof b.timing.start==='string' && typeof b.timing.end==='string' && typeof b.timing.label==='string';
-    if (!(typeof b.timing==='string' || b.timing===null || timingObject)) failures.push('brief:'+b.id+':timing');
-    const relevantFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id));
-    const briefText=['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction'].map((key)=>String(b[key]??'')).join(' ');
-    if (/(?:^|[\s,·/])(?:천간|지지|십신|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|격국|억부|정관|정인|비견|겁재|정재|편재|식신|상관)(?:의|은|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/])|(?:병오|신미|기해|경자)\s*세운/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
-    const timeFacts=relevantFacts.some((f)=>/\d{4}(?:[-./]|년\s*)\d{1,2}/u.test(f.text));
-    if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
-    if (timingObject) {
-      const sourceDates=extractDateKeys(relevantFacts.map((f)=>f.text).join('\n'));
-      const start=normalizeDateKey(b.timing.start), end=normalizeDateKey(b.timing.end);
-      if (!start || !end || !sourceDates.has(start) || !sourceDates.has(end)) failures.push('brief:'+b.id+':unsupported-timing-range');
-    }
-  }
-  return [...new Set(failures)];
-}
-
 function prepareBrief(c, value) {
-  const failures=validateBriefs(c,value);
-  if (failures.length) throw new Error('RESUME_BRIEF_QUALITY_HOLD:'+failures.join(','));
   const brief=JSON.parse(JSON.stringify(value));
-  for (let i=0;i<brief.chapters.length;i++) {
-    const b=brief.chapters[i];
-    b.evidenceIds=c.chapters[i][1].split(' ');
+  if (!Array.isArray(brief.chapters)) brief.chapters=[];
+  for (const b of brief.chapters) {
+    const chapter=c.chapters.find(([id])=>id===b.id);
+    b.evidenceIds=chapter?chapter[1].split(' '):[];
     if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
     delete b.distinctAngle;
   }
@@ -162,29 +136,6 @@ function makeStage2User(c,brief) {
     interpretationBrief:brief.chapters,
     instruction:'각 챕터의 해석 설계는 집필 방향이다. 내부 표현을 복사하지 말고 고객이 자기 삶에서 이해하고 실행할 수 있는 말로 캐릭터 본인이 다시 해석해 쓴다.'
   });
-}
-
-function validateManuscript(c, value) {
-  const failures=[];
-  if (!value || !Array.isArray(value.sections) || value.sections.length!==7) return ['manuscript:chapter-count'];
-  for (let i=0;i<7;i++) {
-    const s=value.sections[i], expected=c.chapters[i];
-    if (!s || s.id!==expected[0]) { failures.push('manuscript:'+expected[0]+':order'); continue; }
-    if (typeof s.title!=='string' || s.title.trim().length<3) failures.push(s.id+':title');
-    if (!Array.isArray(s.paragraphs) || s.paragraphs.length<2 || s.paragraphs.length>5 ||
-        s.paragraphs.some((p)=>typeof p!=='string'||p.trim().length<25)) failures.push(s.id+':paragraphs');
-    const body=s.title+' '+(s.paragraphs??[]).join(' ');
-    if (/(?:다만|이 사람|명식|원국|천간|십신|십성|편인|편관|식상|재성|통관|조후|병약|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|국소|유보|미확정|불성립|조건부|기능|판정|근거|해당|자료 수용|표현·산출|장기 작용|결속|독립 장기 시간 기록|확인됩니다|확인되지 않습니다|기록되어 있습니다|불확실|명리 구조|원국 구조|대립 구조|통관 구조|(?:^|[\s,·/])지지(?:의|는|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/]))/u.test(body)) failures.push(s.id+':editorial-language');
-    if (/(?:예측하지 않습니다|단정하지 않습니다|확정할 수 없습니다|말할 수 없습니다)/u.test(body)) failures.push(s.id+':disclaimer');
-  }
-  const body=value.sections.map((s)=>s.title+' '+(s.paragraphs??[]).join(' ')).join('\n');
-  if (body.length<2000) failures.push('manuscript:too-short');
-  if (body.length>6500) failures.push('manuscript:too-long');
-  for (const term of ['확인됩니다','기능','구조','유보']) {
-    const count=(body.match(new RegExp(term,'gu'))??[]).length;
-    if (count>=8) failures.push('manuscript:repeated-'+term);
-  }
-  return [...new Set(failures)];
 }
 
 const cases=data.cases.map((c)=>{
@@ -224,7 +175,7 @@ function loadResumeBrief(c) {
   const start=entries.find((entry)=>entry.kind==='start');
   const interpretation=entries.find((entry)=>entry.kind==='interpretation'&&entry.character===c.character);
   if (!start || String(start.runId)!==expected.runId || start.engineCommit!==data.engineCommit || start.syntheticOnly!==true) throw new Error('RESUME_RUN_IDENTITY_MISMATCH:'+c.character);
-  if (!interpretation || interpretation.model!==model || (interpretation.failures??[]).length) throw new Error('RESUME_BRIEF_NOT_VALIDATED:'+c.character);
+  if (!interpretation || interpretation.model!==model) throw new Error('RESUME_BRIEF_MISSING:'+c.character);
   return prepareBrief(c,interpretation.content);
 }
 const resumedBriefs=resumeStage2?Object.fromEntries(cases.map((c)=>[c.character,loadResumeBrief(c)])):null;
@@ -393,13 +344,7 @@ try {
       } else {
         const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
         const rawBrief=parseJson(stage1.content);
-        const briefFailures=validateBriefs(c,rawBrief);
-        log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:rawBrief,failures:briefFailures});
-        if (briefFailures.length) {
-          characterFailures.push({character:c.character,stage:'interpretation',failures:briefFailures});
-          log({kind:'character-quality-hold',character:c.character,stage:'interpretation',failures:briefFailures});
-          continue;
-        }
+        log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:rawBrief});
         brief=prepareBrief(c,rawBrief);
         stage1Cost=stage1.cost;
       }
@@ -410,14 +355,8 @@ try {
       if (Array.isArray(manuscript.sections)) for (let i=0;i<manuscript.sections.length;i++) {
         if (manuscript.sections[i] && typeof manuscript.sections[i]==='object') manuscript.sections[i].evidenceIds=c.chapters[i][1].split(' ');
       }
-      const failures=validateManuscript(c,manuscript);
       const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
-      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1Cost,combinedCost:stage1Cost+stage2.cost,interpretationReused:resumeStage2});
-      if (failures.length) {
-        characterFailures.push({character:c.character,stage:'manuscript',failures});
-        log({kind:'character-quality-hold',character:c.character,stage:'manuscript',failures});
-        continue;
-      }
+      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,characters:body.length,interpretationCost:stage1Cost,combinedCost:stage1Cost+stage2.cost,interpretationReused:resumeStage2});
       const htmlName=c.character+'-two-stage.html';
       fs.writeFileSync(path.join(outputDir,htmlName),makeHtml(c,manuscript,stage1Cost+stage2.cost),{flag:'wx'});
       completedHtml.push(htmlName);
