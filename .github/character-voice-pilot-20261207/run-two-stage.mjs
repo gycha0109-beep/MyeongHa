@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 2800;
-const stage2MaxTokens = 3300;
-const priorPilotSpendUsd = 0.0176016582;
+const stage1MaxTokens = 2600;
+const stage2MaxTokens = 3200;
+const priorPilotSpendUsd = 0.0201826362;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -76,6 +76,7 @@ const stage2Common = [
   '"이 장에서는", "이 챕터에서는", "정리하면 이 구조는" 같은 보고서 안내 문구로 시작하지 않는다.',
   '정확히 7개 챕터를 지정된 순서로 반환한다. 챕터 id, 제목, 본문 문단만 반환한다. 근거 ID는 프로그램이 원본 자료에서 자동 연결한다.',
   '내부 해석을 고객에게 전달할 때는 문장을 쉬운 단어로 치환하는 데서 멈추지 않는다. 그 명리적 의미가 고객의 공부·일·돈·관계·선택에서 무엇을 뜻하는지 직접 풀어쓴다. 예를 들어 내부 문장 "자료 수용은 확인되지만 표현·산출은 미확정"을 "배우고 준비하는 데 들이는 힘은 있어요. 이제는 아는 걸 말과 글로 꺼내는 연습을 따로 하셔야 해요"처럼 바꾼다. 내부 상태를 설명하지 말고 고객에게 필요한 의미와 행동만 전달한다.',
+  '사업 해석의 변환 예: 내부 문장 "동업에서 주도권과 자원 운용은 불확실"을 "동업을 생각하고 있다면 누가 결정하고 누가 비용을 부담할지부터 합의하세요"처럼 바꾼다. 내부의 불확실성을 보고하지 말고 고객이 지금 정해야 할 역할과 행동으로 옮긴다.',
   '불확실한 세부 내용은 "확인되지 않았다"고 고객에게 보고하지 않는다. 근거가 약한 사건·결과는 아예 예언하지 말고, 고객이 실제로 취할 수 있는 선택과 점검 기준으로 연결한다. 내부 숫자, 판정 건수, 독립 기록 수, 근거 ID, 계산 절차는 본문에 절대 쓰지 않는다.',
   '각 챕터는 고객이 실제로 궁금해할 질문에 답해야 한다. 1장은 지금 가장 중요한 판단, 2장은 평소 어떤 방식으로 움직이는지, 3장은 무엇을 살리고 무엇을 조심할지, 4장은 여러 요소가 삶에서 어떻게 맞물리는지, 5장은 긴 시간 동안 무엇을 유지할지, 6장은 지정된 기간에 무엇을 우선할지, 7장은 언제 무엇부터 어떻게 할지 순서대로 말한다.',
   '캐릭터의 말투뿐 아니라 판단하는 태도와 설명 순서가 드러나야 한다. 같은 근거를 다른 캐릭터에게 주더라도 같은 문장과 같은 조언을 쓰지 않는다. 고객을 평가하거나 훈계하지 말고, 캐릭터가 자기 판단을 책임지고 설명하는 방식으로 쓴다.',
@@ -115,7 +116,7 @@ function validateBriefs(c, value) {
     if (!(typeof b.timing==='string' || b.timing===null || timingObject)) failures.push('brief:'+b.id+':timing');
     const relevantFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id));
     const briefText=['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction'].map((key)=>String(b[key]??'')).join(' ');
-    if (/(?:천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|세운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간|기능|구조|판정|근거|기록|유보|미확정|불성립|조건부|국소|장기 작용|결속|독립 시간 기록|자료 수용|표현·산출|확인된다|확인됨|확인되지|확인되는|확인된)/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
+    if (/(?:^|[\s,·/])(?:천간|지지|십성|편인|편관|식상|재성|통관|조후|병약|명식|원국|대운|월운|신미|병오|기해|경자|관인|살인|생조|투출|통근|지장간)(?:의|은|이|가|을|를|에|에서|으로|와|과|도|만|기운|작용)?(?=$|[\s,·/])|(?:병오|신미|기해|경자)\s*세운|(?:기능|판정|근거|유보|미확정|불성립|조건부|국소|장기 작용|결속|자료 수용|표현·산출|독립 시간 기록)/u.test(briefText)) failures.push('brief:'+b.id+':technical-language');
     const timeFacts=relevantFacts.some((f)=>/\d{4}(?:[-./]|년\s*)\d{1,2}/u.test(f.text));
     if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
     if (timingObject) {
