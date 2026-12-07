@@ -176,7 +176,7 @@ let estimatedTotal=0;
 for (const c of cases) {
   const stage2User=JSON.stringify({
     product:c.product,period:data.period,chapters:c.chapterSpec,
-    facts:c.facts,interpretationBrief:'[first-stage output]',
+    interpretationBrief:'[plain-language semantic brief]',
     instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
   });
   estimatedTotal+=c.stage1Reserve+reserveFor(c.stage2System,stage2User,stage2MaxTokens);
