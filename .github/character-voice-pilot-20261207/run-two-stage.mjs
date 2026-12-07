@@ -7,9 +7,10 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
+const resumeStage2 = process.argv.includes('--resume-stage2');
 const stage1MaxTokens = 2200;
-const stage2MaxTokens = 1750;
-const priorPilotSpendUsd = 0.02679441828;
+const stage2MaxTokens = 2100;
+const priorPilotSpendUsd = 0.03143649028;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -141,6 +142,28 @@ function validateBriefs(c, value) {
   return [...new Set(failures)];
 }
 
+function prepareBrief(c, value) {
+  const failures=validateBriefs(c,value);
+  if (failures.length) throw new Error('RESUME_BRIEF_QUALITY_HOLD:'+failures.join(','));
+  const brief=JSON.parse(JSON.stringify(value));
+  for (let i=0;i<brief.chapters.length;i++) {
+    const b=brief.chapters[i];
+    b.evidenceIds=c.chapters[i][1].split(' ');
+    if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
+    delete b.distinctAngle;
+  }
+  return brief;
+}
+
+function makeStage2User(c,brief) {
+  return JSON.stringify({
+    product:c.product,period:data.period,
+    chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
+    interpretationBrief:brief.chapters,
+    instruction:'각 챕터의 해석 설계는 집필 방향이다. 내부 표현을 복사하지 말고 고객이 자기 삶에서 이해하고 실행할 수 있는 말로 캐릭터 본인이 다시 해석해 쓴다.'
+  });
+}
+
 function validateManuscript(c, value) {
   const failures=[];
   if (!value || !Array.isArray(value.sections) || value.sections.length!==7) return ['manuscript:chapter-count'];
@@ -186,17 +209,39 @@ const cases=data.cases.map((c)=>{
   return {...c,runtime,chapterSpec,stage1User,stage1Reserve,stage2System};
 });
 
+const resumeSources={
+  mira:{runId:'47776235806',sourceHash:'2ed5c7f135fee5c01689aedbc910a72b687734c7332219455a1fcb4e51b353d7'},
+  taegyeom:{runId:'47777177939',sourceHash:'c2b7dd7167ba372d159e5b7fc82ebdf25ee1ad3dab859afda6f8a5d5b957ee3a'}
+};
+function loadResumeBrief(c) {
+  const expected=resumeSources[c.character];
+  if (!expected || c.hash!==expected.sourceHash) throw new Error('RESUME_SOURCE_HASH_MISMATCH:'+c.character);
+  if (data.engineCommit!=='1645af4aa896337d53aab88da3ff325182b4a9e0') throw new Error('RESUME_ENGINE_COMMIT_MISMATCH');
+  const dir=process.env.RESUME_DIR;
+  if (!dir) throw new Error('RESUME_DIR_MISSING');
+  const file=path.join(dir,c.character,'character-two-stage-20261207.jsonl');
+  const entries=fs.readFileSync(file,'utf8').split(/\r?\n/u).filter(Boolean).map((line)=>JSON.parse(line));
+  const start=entries.find((entry)=>entry.kind==='start');
+  const interpretation=entries.find((entry)=>entry.kind==='interpretation'&&entry.character===c.character);
+  if (!start || String(start.runId)!==expected.runId || start.engineCommit!==data.engineCommit || start.syntheticOnly!==true) throw new Error('RESUME_RUN_IDENTITY_MISMATCH:'+c.character);
+  if (!interpretation || interpretation.model!==model || (interpretation.failures??[]).length) throw new Error('RESUME_BRIEF_NOT_VALIDATED:'+c.character);
+  return prepareBrief(c,interpretation.content);
+}
+const resumedBriefs=resumeStage2?Object.fromEntries(cases.map((c)=>[c.character,loadResumeBrief(c)])):null;
+
 let estimatedTotal=0;
 for (const c of cases) {
-  const stage2User=JSON.stringify({
-    product:c.product,period:data.period,chapters:c.chapterSpec,
-    interpretationBrief:'[plain-language semantic brief]',
-    instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
-  });
-  estimatedTotal+=c.stage1Reserve+reserveFor(c.stage2System,stage2User,stage2MaxTokens);
+  const stage2User=resumeStage2
+    ? makeStage2User(c,resumedBriefs[c.character])
+    : JSON.stringify({
+        product:c.product,period:data.period,chapters:c.chapterSpec,
+        interpretationBrief:'[plain-language semantic brief]',
+        instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
+      });
+  estimatedTotal+=(resumeStage2?0:c.stage1Reserve)+reserveFor(c.stage2System,stage2User,stage2MaxTokens);
 }
 const offline={
-  status:'pass',model,engineCommit:data.engineCommit,
+  status:'pass',model,engineCommit:data.engineCommit,resumeStage2,stage1Skipped:resumeStage2,
   cases:cases.map((c)=>({
     character:c.character,sourceHash:c.hash,runtimeLoaded:true,
     runtimeSpeech:c.runtime.speech.register,stage1MaxTokens,stage2MaxTokens,
@@ -334,33 +379,31 @@ try {
   const keyData=(await keyResponse.json()).data;
   baselineKeyUsage=typeof keyData.usage==='number'?keyData.usage:null;
   if (!(keyData.limit_remaining===null || (typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=estimatedTotal))) throw new Error('OPENROUTER_BALANCE_HOLD');
-  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget,baselineKeyUsage});
+  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,previousApiSpendUsd:priorPilotSpendUsd,totalPilotBudgetUsd,remainingBudgetUsd:totalBudget,baselineKeyUsage,resumeStage2,resumeSources:resumeStage2?resumeSources:null});
 
   const completedHtml=[];
   const characterFailures=[];
   for (const c of cases) {
     try {
-      const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
-      const brief=parseJson(stage1.content);
-      const briefFailures=validateBriefs(c,brief);
-      log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
-      if (briefFailures.length) {
-        characterFailures.push({character:c.character,stage:'interpretation',failures:briefFailures});
-        log({kind:'character-quality-hold',character:c.character,stage:'interpretation',failures:briefFailures});
-        continue;
+      let brief;
+      let stage1Cost=0;
+      if (resumeStage2) {
+        brief=JSON.parse(JSON.stringify(resumedBriefs[c.character]));
+        log({kind:'interpretation-reused',character:c.character,sourceRunId:resumeSources[c.character].runId,sourceHash:c.hash,engineCommit:data.engineCommit,chapterCount:brief.chapters.length});
+      } else {
+        const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
+        const rawBrief=parseJson(stage1.content);
+        const briefFailures=validateBriefs(c,rawBrief);
+        log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:rawBrief,failures:briefFailures});
+        if (briefFailures.length) {
+          characterFailures.push({character:c.character,stage:'interpretation',failures:briefFailures});
+          log({kind:'character-quality-hold',character:c.character,stage:'interpretation',failures:briefFailures});
+          continue;
+        }
+        brief=prepareBrief(c,rawBrief);
+        stage1Cost=stage1.cost;
       }
-      for (let i=0;i<brief.chapters.length;i++) {
-        const b=brief.chapters[i];
-        b.evidenceIds=c.chapters[i][1].split(' ');
-        if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
-        delete b.distinctAngle;
-      }
-
-      const stage2User=JSON.stringify({
-        product:c.product,period:data.period,chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
-        interpretationBrief:brief.chapters,
-        instruction:'각 챕터의 내부 해석 설계는 집필 방향일 뿐이다. 전문 용어와 내부 상태를 고객에게 옮기지 말고, 고객이 자기 삶에서 이해하고 실행할 수 있는 말로 캐릭터 본인이 다시 해석해 쓴다.'
-      });
+      const stage2User=makeStage2User(c,brief);
       const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
       const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
       const manuscript=parseJson(stage2.content);
@@ -369,16 +412,16 @@ try {
       }
       const failures=validateManuscript(c,manuscript);
       const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
-      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
+      log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1Cost,combinedCost:stage1Cost+stage2.cost,interpretationReused:resumeStage2});
       if (failures.length) {
         characterFailures.push({character:c.character,stage:'manuscript',failures});
         log({kind:'character-quality-hold',character:c.character,stage:'manuscript',failures});
         continue;
       }
       const htmlName=c.character+'-two-stage.html';
-      fs.writeFileSync(path.join(outputDir,htmlName),makeHtml(c,manuscript,stage1.cost+stage2.cost),{flag:'wx'});
+      fs.writeFileSync(path.join(outputDir,htmlName),makeHtml(c,manuscript,stage1Cost+stage2.cost),{flag:'wx'});
       completedHtml.push(htmlName);
-      log({kind:'character-complete',character:c.character,html:htmlName,combinedCost:stage1.cost+stage2.cost});
+      log({kind:'character-complete',character:c.character,html:htmlName,combinedCost:stage1Cost+stage2.cost});
     } catch (error) {
       const message=String(error?.message??'UNKNOWN');
       log({kind:'character-failed',character:c.character,error:message});
