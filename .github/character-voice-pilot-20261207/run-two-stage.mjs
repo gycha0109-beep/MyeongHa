@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 3600;
+const stage1MaxTokens = 4800;
 const stage2MaxTokens = 5600;
-const priorPilotSpendUsd = 0.005285065;
+const priorPilotSpendUsd = 0.007281614;
 const totalPilotBudgetUsd = 0.05;
 const totalBudget = totalPilotBudgetUsd - priorPilotSpendUsd;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -49,7 +49,7 @@ const stage1System = [
   '결과는 고객에게 직접 보여주는 글이 아니다. 다음 단계의 캐릭터 집필자가 읽는 내부 해석 설계서다.',
   '이 결과는 고객에게 보여주지 않는 내부 해석 설계서다. 전문 용어와 내부 판정 표현은 의미를 정확히 보존하기 위해 필요한 경우 사용할 수 있다. 원본 facts에 없는 심리, 과거, 사건, 능력, 성과, 타인의 행동을 만들지 않는다.',
   '각 챕터는 서로 다른 발견을 다룬다. 같은 결론을 표현만 바꿔 반복하지 않는다.',
-  '각 챕터의 핵심 판단, 개인에게 의미하는 바, 활용할 점, 부담이나 조건, 시기 정보(근거가 있을 때만), 구체적 행동을 정리한다.',
+  '각 챕터의 핵심 판단, 개인에게 의미하는 바, 활용할 점, 부담이나 조건, 시기 정보(근거가 있을 때만), 구체적 행동을 정리한다. 각 텍스트 필드는 1~2문장으로 간결하게 작성하고 같은 내용을 반복하지 않는다.',
   '시기 정보는 해당 facts에 날짜나 기간이 직접 적혀 있을 때만 쓴다. 월운 경계만으로 사건이나 결과가 바뀐다고 만들지 않는다. 시기 구간이 직접 확인되면 timing을 {start,end,label} 객체로 적고 날짜는 YYYY-MM-DD 형식으로 반환한다. 실제 시간 변화가 확인되지 않으면 timing은 null로 둔다.',
   '불성립·미확정·조건부·국소 관찰을 능력 부족, 불운, 실패 확정으로 바꾸지 않는다. 내부 판정 상태를 고객에게 전달할 필요가 없다. 해석 가능한 의미와 행동 범위를 분리한다.',
   '다음 단계 캐릭터가 말할 문장을 대신 쓰지 않는다. 말투, 인사, 위로, 캐릭터 연기를 하지 않는다.',
@@ -98,7 +98,7 @@ function validateBriefs(c, value) {
   for (let i=0;i<7;i++) {
     const b=value.chapters[i], expected=c.chapters[i];
     if (!b || b.id!==expected[0]) { failures.push('brief:'+expected[0]+':order'); continue; }
-    for (const key of ['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction','distinctAngle']) {
+    for (const key of ['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction']) {
       if (typeof b[key]!=='string' || b[key].trim().length<8) failures.push('brief:'+b.id+':'+key);
     }
     const timingObject=b.timing && typeof b.timing==='object' && !Array.isArray(b.timing) && typeof b.timing.start==='string' && typeof b.timing.end==='string' && typeof b.timing.label==='string';
@@ -146,7 +146,7 @@ const cases=data.cases.map((c)=>{
     product:c.product,period:data.period,facts:c.facts,chapters:chapterSpec,
     outputShape:{chapters:chapterSpec.map((x)=>({
       id:x.id,coreReading:'...',personalMeaning:'...',usefulSide:'...',
-      pressurePoint:'...',timing:null,nextAction:'...',distinctAngle:'...'
+      pressurePoint:'...',timing:null,nextAction:'...'
     }))}
   });
   const stage1Reserve=reserveFor(stage1System,stage1User,stage1MaxTokens);
@@ -320,6 +320,7 @@ try {
       const b=brief.chapters[i];
       b.evidenceIds=c.chapters[i][1].split(' ');
       if (b.timing && typeof b.timing==='object') b.timing=b.timing.start+'~'+b.timing.end+' ('+b.timing.label+')';
+      delete b.distinctAngle;
     }
     log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
 
