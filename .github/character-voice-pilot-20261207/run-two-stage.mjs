@@ -1,0 +1,276 @@
+﻿import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { CHARACTER_RUNTIME_AUTHORING_V1 } from '../../packages/character-content/src/runtime-authoring-v1.ts';
+
+const root = process.cwd();
+const base = path.join(root, '.github/character-voice-pilot-20261207');
+const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
+const model = 'deepseek/deepseek-v4.1-flash-1017';
+const stage1MaxTokens = 2500;
+const stage2MaxTokens = 5600;
+const totalBudget = 0.055;
+const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
+
+if (data.syntheticOnly !== true || data.engineCommit !== '1645af4aa896337d53aab88da3ff325182b4a9e0') throw new Error('FIXTURE_AUTHORITY_MISMATCH');
+if (JSON.stringify(data.cases.map((x) => x.character)) !== JSON.stringify(['mira', 'taegyeom'])) throw new Error('UNEXPECTED_CASE_SET');
+
+const ownerVoiceOverrides = {
+  mira: [
+    '최신 사용자 확정 화법: 미라는 명하의 교사다. 쿨한 톰보이의 태도, 권위와 지적 자신감, 성숙하고 섹시한 분위기를 함께 가진다.',
+    '권위는 지시와 기준을 분명하게 세우는 방식으로 표현한다. 섹시함은 여유, 단정한 어휘, 자신감 있는 말의 리듬으로 표현한다.',
+    '장난기, 귀여운 척, 과한 웃음, 능글맞은 유혹, 지나치게 다정한 상담사 말투는 쓰지 않는다. 노골적인 성적 표현도 금지한다.',
+    '기존 런타임의 허구 생성 금지, 명리 의미 변경 금지, 경계 유지 규칙은 보존한다. 기존 런타임의 조용하고 상징적인 문체는 이번 해설서에서는 최신 사용자 확정 화법으로 대체한다.',
+    '교사라는 설정으로 고객을 실제 학생으로 취급하거나 학교·과목·경력 등 승인되지 않은 세부 설정을 만들지 않는다.'
+  ].join('\n'),
+  taegyeom: [
+    '태겸은 승인 런타임의 단단하고 책임 중심적인 경계 설정자다. 실제 발화는 원칙을 짚고, 결과를 설명하고, 실행 기준을 제시하는 순서로 전개한다.',
+    '사용자가 원하는 문체의 인상은 젊은 기업 이사처럼 빠르고 유능하며 자신감 있게 핵심을 판단하는 느낌이다. 이는 말투의 비유일 뿐 실제 직업을 기업 이사로 바꾸지 않는다.',
+    '실제 확정 직업은 명하의 프로 격구 선수다. 이번 사업운 해설에서 직업 서사를 불필요하게 끌어오지 않는다.',
+    '권위적으로 훈계하거나 냉담하게 보고하지 않는다. 판단은 단호하게 하되 고객의 선택권을 존중한다.',
+    '승인 런타임의 책임·경계·결과 중심 인격, 사실 창작 금지, 명리 의미 변경 금지 규칙을 보존한다.'
+  ].join('\n')
+};
+
+function runtimeFor(id) {
+  const r = CHARACTER_RUNTIME_AUTHORING_V1.find((x) => x.characterId === id);
+  if (!r) throw new Error('RUNTIME_PROFILE_MISSING:' + id);
+  return {
+    characterId:r.characterId, displayName:r.displayName, speech:r.speech,
+    persona:r.persona, behavior:r.behavior, sajuProfile:r.sajuProfile,
+    relationshipBehavior:r.relationshipBehavior
+  };
+}
+
+const stage1System = [
+  '당신은 명리 판정 자료를 일반 고객이 이해할 수 있는 개인별 해석 설계로 바꾸는 편집 분석자다.',
+  '결과는 고객에게 직접 보여주는 글이 아니다. 다음 단계의 캐릭터 집필자가 읽는 내부 해석 설계서다.',
+  '전문 용어를 반복하지 말고 생활에서 이해할 수 있는 의미로 해석한다. 원본 facts에 없는 심리, 과거, 사건, 능력, 성과, 타인의 행동을 만들지 않는다.',
+  '각 챕터는 서로 다른 발견을 다룬다. 같은 결론을 표현만 바꿔 반복하지 않는다.',
+  '각 챕터의 핵심 판단, 개인에게 의미하는 바, 활용할 점, 부담이나 조건, 시기 정보(근거가 있을 때만), 구체적 행동을 정리한다.',
+  '시기 정보는 해당 facts에 날짜나 기간이 직접 적혀 있을 때만 쓴다. 월운 경계만으로 사건이나 결과가 바뀐다고 만들지 않는다. 시간 변화가 확인되지 않으면 timing은 null로 둔다.',
+  '불성립·미확정·조건부·국소 관찰을 능력 부족, 불운, 실패 확정으로 바꾸지 않는다. 내부 판정 상태를 고객에게 전달할 필요가 없다. 해석 가능한 의미와 행동 범위를 분리한다.',
+  '다음 단계 캐릭터가 말할 문장을 대신 쓰지 않는다. 말투, 인사, 위로, 캐릭터 연기를 하지 않는다.',
+  '천간, 지지, 편인, 편관, 식상, 재성, 통관, 조후, 병약, 원국, 대운, 세운, 월운, 국소, 유보, 미확정, 불성립, 기능, 판정, 근거 번호 등의 전문·내부 표현을 결과 본문에 쓰지 않는다.',
+  '각 evidenceIds는 입력 챕터의 ID를 순서와 내용 그대로 반환한다. 다른 챕터의 근거를 추가하거나 제거하지 않는다.',
+  '반드시 JSON 객체 { "chapters": [...] }만 출력한다.'
+].join('\n');
+
+const stage2Common = [
+  '당신은 지금 지정된 명하 캐릭터 본인이다. 고객에게 직접 사주를 읽어주는 완성 해설서를 쓴다.',
+  '당신은 편집자나 보고서 작성자가 아니다. 해석 설계서를 보고 캐릭터 자신의 판단과 말로 처음부터 집필한다. 분석문을 쓴 다음 말투를 입히는 방식은 금지한다.',
+  '고객 앞에서 실제로 말하듯 자연스러운 한국어 존댓말을 쓴다. 문장 길이와 호흡을 섞고 핵심을 먼저 말하거나 짧게 끊거나 설명을 이어가는 등 사람다운 리듬을 만든다. 모든 문단에 감탄사나 추임새를 억지로 넣지 않는다.',
+  '고객을 "이 사람"이라고 부르지 않는다. 고객을 제삼자처럼 분석하지 않는다. "고객님"을 반복하지 않는다. 자연스럽게 직접 말을 건네되 이름이나 현재 생활을 지어내지 않는다.',
+  '명리 용어, 기술 표현, 내부 상태, 근거 ID, 엔진, 판정, 확인 절차, 유보, 미확정, 국소 작용을 본문에 노출하지 않는다. "다만"을 사용하지 않는다. "예측하지 않습니다", "단정할 수 없습니다" 같은 면책성 문장을 반복하지 않는다.',
+  '원본 facts와 1차 해석 설계의 의미, 범위, 조건을 바꾸지 않는다. 없는 사건·매출·합격·성적·타인의 감정·과거 경험·날짜를 만들지 않는다. 시간 흐름은 입력에서 확인된 범위만 이야기한다.',
+  '불확실한 내용은 기술적인 유보 문구로 설명하지 말고, 억지로 본문에 넣지 않는다. 고객에게 의미 있는 해석과 실제 행동 조언에 지면을 쓴다.',
+  '각 챕터는 서로 다른 역할을 한다. 1장은 핵심 판단, 2장은 타고난 방식, 3장은 강점과 걸림돌, 4장은 작용의 연결, 5장은 긴 시간의 변화, 6장은 지정 기간의 흐름, 7장은 구체적 실행 순서를 다룬다.',
+  '각 챕터는 2~4개 문단을 목표로 한다. 전체 2300~4200자 정도를 목표로 하되 분량을 채우려고 반복하지 않는다. 장 제목은 고객이 읽고 싶도록 자연스럽게 붙인다.',
+  '"이 장에서는", "이 챕터에서는", "정리하면 이 구조는" 같은 보고서 안내 문구로 시작하지 않는다.',
+  '정확히 7개 챕터를 지정된 순서로 반환한다. evidenceIds는 각 장의 지정 ID 그대로 유지하고 본문에는 노출하지 않는다.',
+  '오직 JSON 객체 { "sections": [{ "id": "overview", "title": "...", "paragraphs": ["..."], "evidenceIds": ["..."] }] }만 출력한다.'
+].join('\n');
+
+function reserveFor(system, user, maxTokens) {
+  return (Buffer.byteLength(system) + Buffer.byteLength(user) + 2048) * 0.30 / 1e6 + maxTokens * 1.20 / 1e6;
+}
+
+function validateBriefs(c, value) {
+  const failures = [];
+  if (!value || !Array.isArray(value.chapters) || value.chapters.length !== 7) return ['brief:chapter-count'];
+  for (let i=0;i<7;i++) {
+    const b=value.chapters[i], expected=c.chapters[i];
+    if (!b || b.id!==expected[0]) { failures.push('brief:'+expected[0]+':order'); continue; }
+    for (const key of ['coreReading','personalMeaning','usefulSide','pressurePoint','nextAction','distinctAngle']) {
+      if (typeof b[key]!=='string' || b[key].trim().length<8) failures.push('brief:'+b.id+':'+key);
+    }
+    if (!(typeof b.timing==='string' || b.timing===null)) failures.push('brief:'+b.id+':timing');
+    if (JSON.stringify(b.evidenceIds)!==JSON.stringify(expected[1].split(' '))) failures.push('brief:'+b.id+':evidence');
+    const all=[b.coreReading,b.personalMeaning,b.usefulSide,b.pressurePoint,b.nextAction,b.distinctAngle].join(' ');
+    if (/(천간|지지|편인|편관|식상|재성|통관|조후|병약|원국|대운|세운|월운|국소|유보|미확정|불성립|판정|근거 번호)/u.test(all)) failures.push('brief:'+b.id+':technical-language');
+    const timeFacts=c.facts.filter((f)=>expected[1].split(' ').includes(f.id)).some((f)=>/\d{4}[-년]\d{1,2}/u.test(f.text));
+    if (b.timing!==null && !timeFacts) failures.push('brief:'+b.id+':unsupported-timing');
+  }
+  return [...new Set(failures)];
+}
+
+function validateManuscript(c, value) {
+  const failures=[];
+  if (!value || !Array.isArray(value.sections) || value.sections.length!==7) return ['manuscript:chapter-count'];
+  for (let i=0;i<7;i++) {
+    const s=value.sections[i], expected=c.chapters[i];
+    if (!s || s.id!==expected[0]) { failures.push('manuscript:'+expected[0]+':order'); continue; }
+    if (typeof s.title!=='string' || s.title.trim().length<3) failures.push(s.id+':title');
+    if (!Array.isArray(s.paragraphs) || s.paragraphs.length<2 || s.paragraphs.length>5 ||
+        s.paragraphs.some((p)=>typeof p!=='string'||p.trim().length<25)) failures.push(s.id+':paragraphs');
+    if (JSON.stringify(s.evidenceIds)!==JSON.stringify(expected[1].split(' '))) failures.push(s.id+':evidence');
+    const body=s.title+' '+(s.paragraphs??[]).join(' ');
+    if (/(?:다만|이 사람|이 명식|원국|천간|지지|편인|편관|식상|재성|통관|조후|병약|국소 작용|판정 유보|판단 유보|근거 ID|엔진 판정|원본 판정|미확정|불성립)/u.test(body)) failures.push(s.id+':editorial-language');
+    if (/(?:예측하지 않습니다|단정하지 않습니다|확정할 수 없습니다|말할 수 없습니다)/u.test(body)) failures.push(s.id+':disclaimer');
+  }
+  const body=value.sections.map((s)=>s.title+' '+(s.paragraphs??[]).join(' ')).join('\n');
+  if (body.length<2000) failures.push('manuscript:too-short');
+  if (body.length>6500) failures.push('manuscript:too-long');
+  for (const term of ['확인됩니다','기능','구조','유보']) {
+    const count=(body.match(new RegExp(term,'gu'))??[]).length;
+    if (count>=8) failures.push('manuscript:repeated-'+term);
+  }
+  return [...new Set(failures)];
+}
+
+const cases=data.cases.map((c)=>{
+  const runtime=runtimeFor(c.character);
+  const chapterSpec=c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal}));
+  for (const ch of chapterSpec) for (const ref of ch.evidenceIds) if (!c.facts.some((f)=>f.id===ref)) throw new Error('UNKNOWN_EVIDENCE:'+ref);
+  const stage1User=JSON.stringify({
+    product:c.product,period:data.period,facts:c.facts,chapters:chapterSpec,
+    outputShape:{chapters:chapterSpec.map((x)=>({
+      id:x.id,coreReading:'...',personalMeaning:'...',usefulSide:'...',
+      pressurePoint:'...',timing:null,nextAction:'...',distinctAngle:'...',evidenceIds:x.evidenceIds
+    }))}
+  });
+  const stage1Reserve=reserveFor(stage1System,stage1User,stage1MaxTokens);
+  const stage2System=[
+    stage2Common,
+    '실제 승인 런타임 인격 자료(JSON):',
+    JSON.stringify(runtime),
+    '이번 해설서에 적용할 사용자 확정 화법:',
+    ownerVoiceOverrides[c.character]
+  ].join('\n\n');
+  return {...c,runtime,chapterSpec,stage1User,stage1Reserve,stage2System};
+});
+
+let estimatedTotal=0;
+for (const c of cases) {
+  const stage2User=JSON.stringify({
+    product:c.product,period:data.period,chapters:c.chapterSpec,
+    facts:c.facts,interpretationBrief:'[first-stage output]',
+    instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
+  });
+  estimatedTotal+=c.stage1Reserve+reserveFor(c.stage2System,stage2User,stage2MaxTokens);
+}
+const offline={
+  status:'pass',model,engineCommit:data.engineCommit,
+  cases:cases.map((c)=>({
+    character:c.character,sourceHash:c.hash,runtimeLoaded:true,
+    runtimeSpeech:c.runtime.speech.register,stage1MaxTokens,stage2MaxTokens,
+    chapterCount:c.chapterSpec.length
+  })),
+  estimatedMaxCostUsd:Number(estimatedTotal.toFixed(6)),budgetUsd:totalBudget
+};
+if (estimatedTotal>totalBudget) throw new Error('COST_RESERVE_EXCEEDS_BUDGET:'+estimatedTotal);
+console.log(JSON.stringify({offline,runtimeOverrides:['mira','taegyeom']}));
+if (!process.argv.includes('--live')) process.exit(0);
+
+if (process.env.GITHUB_ACTIONS!=='true' || process.env.GITHUB_REF!=='refs/heads/main' ||
+    process.env.GITHUB_RUN_ATTEMPT!=='1' || process.env.GITHUB_ACTOR!=='gycha0109-beep' ||
+    process.env.MYEONGHA_APPROVAL!=='true' || !process.env.OPENROUTER_API_KEY) {
+  throw new Error('LIVE_AUTHORITY_HOLD');
+}
+
+const temp=process.env.RUNNER_TEMP;
+const jsonlPath=path.join(temp,'character-two-stage-20261207.jsonl');
+const outputDir=path.join(temp,'character-two-stage-html');
+fs.mkdirSync(outputDir,{recursive:false});
+const fd=fs.openSync(jsonlPath,'wx');
+const log=(entry)=>{fs.writeSync(fd,JSON.stringify(entry)+'\n');fs.fsyncSync(fd);};
+const headers={Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'};
+
+async function callModel(stage,system,user,maxTokens,temperature,reserve) {
+  const started=Date.now();
+  const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(180000),headers,
+    body:JSON.stringify({
+      model,messages:[{role:'system',content:system},{role:'user',content:user}],
+      max_tokens:maxTokens,temperature,stream:false,response_format:{type:'json_object'},
+      provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}
+    })
+  });
+  if (!response.ok) throw new Error(stage+'_HTTP_'+response.status);
+  const payload=await response.json();
+  const choice=payload.choices?.[0];
+  if (payload.model!==model || choice?.finish_reason!=='stop' || typeof choice.message?.content!=='string') throw new Error(stage+'_INCOMPLETE_OR_WRONG_MODEL');
+  const cost=payload.usage?.cost;
+  if (typeof cost!=='number'||!Number.isFinite(cost)||cost<0||cost>reserve) throw new Error(stage+'_COST_HOLD');
+  return {content:choice.message.content,usage:payload.usage,provider:payload.provider,requestId:payload.id,elapsedMs:Date.now()-started,cost};
+}
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/gu,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function makeHtml(c,manuscript,totalCost) {
+  const portraitName=c.character==='mira'?'mira-portrait-v2.webp':'taegyeom-portrait-v2.webp';
+  const portraitPath=path.join(root,'apps/web/assets/characters',portraitName);
+  const portrait=fs.existsSync(portraitPath)?'data:image/webp;base64,'+fs.readFileSync(portraitPath).toString('base64'):'';
+  const sections=manuscript.sections.map((s,i)=>{
+    return '<section class="chapter" id="'+esc(s.id)+'"><div class="chapter-index">CHAPTER '+String(i+1).padStart(2,'0')+'</div><h2>'+esc(s.title)+'</h2>'+
+      s.paragraphs.map((p)=>'<p>'+esc(p)+'</p>').join('\n')+'</section>';
+  }).join('\n');
+  const contents=manuscript.sections.map((s)=>'<li>'+esc(s.title)+'</li>').join('');
+  const portraitHtml=portrait?'<img class="portrait" alt="" src="'+portrait+'">':'';
+  const accent=c.character==='mira'?'#536b64':'#8b6b43';
+  return [
+    '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<title>'+esc(c.name)+'의 '+esc(c.product)+'</title><style>',
+    ':root{color-scheme:light;--ink:#24231f;--muted:#77736b;--line:#e7e1d8;--paper:#fbfaf7;--accent:'+accent+'}',
+    '*{box-sizing:border-box}body{margin:0;background:#efede8;color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;line-height:1.85}',
+    '.page{max-width:900px;margin:36px auto;background:var(--paper);box-shadow:0 12px 50px #24231f14}',
+    '.hero{padding:56px 64px 48px;background:linear-gradient(135deg,#f6f2eb,#e9e5dc);position:relative;overflow:hidden}',
+    '.kicker{font-size:11px;letter-spacing:.22em;color:var(--accent);font-weight:700}.hero h1{font-family:"Noto Serif KR",serif;font-size:clamp(32px,5vw,48px);font-weight:600;letter-spacing:-.05em;line-height:1.25;margin:20px 0 10px}.subtitle{color:var(--muted);font-size:14px}',
+    '.portrait{position:absolute;right:38px;bottom:0;width:180px;height:220px;object-fit:contain;object-position:bottom;opacity:.92}',
+    '.intro{padding:26px 64px;border-bottom:1px solid var(--line);font-size:15px;color:#565149}',
+    '.contents{padding:26px 64px 10px;border-bottom:1px solid var(--line)}.contents h3{font-size:12px;letter-spacing:.15em;color:var(--muted);margin:0 0 12px}.contents ol{margin:0;padding-left:20px;display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;font-size:13px}',
+    '.chapter{padding:46px 64px 42px;border-bottom:1px solid var(--line)}.chapter-index{font-size:10px;letter-spacing:.2em;color:var(--accent);font-weight:700}.chapter h2{font-family:"Noto Serif KR",serif;font-size:25px;line-height:1.4;letter-spacing:-.04em;margin:10px 0 24px}.chapter p{font-size:16px;line-height:2.05;letter-spacing:-.015em;margin:0 0 17px;word-break:keep-all}.chapter p:last-child{margin-bottom:0}',
+    '.footer{padding:24px 64px;color:var(--muted);font-size:11px}',
+    '@media(max-width:700px){.page{margin:0;box-shadow:none}.hero{padding:42px 25px 35px}.portrait{right:8px;width:115px;height:150px;opacity:.55}.hero h1{max-width:70%}.intro,.contents,.chapter,.footer{padding-left:25px;padding-right:25px}.chapter{padding-top:34px;padding-bottom:32px}.chapter h2{font-size:22px}.chapter p{font-size:15px}.contents ol{grid-template-columns:1fr}}',
+    '@media print{body{background:white}.page{margin:0;box-shadow:none;max-width:none}.chapter{break-inside:avoid}.hero{print-color-adjust:exact}}',
+    '</style></head><body><main class="page">',
+    '<header class="hero"><div class="kicker">MYEONGHA · PERSONAL READING</div><h1>'+esc(c.name)+'의<br>'+esc(c.product)+'</h1><div class="subtitle">당신의 흐름을 일곱 장으로 읽습니다</div>'+portraitHtml+'</header>',
+    '<div class="intro">명식에서 읽을 수 있는 개인의 성향과 시기별 흐름을 바탕으로, 지금 삶에서 무엇을 살피고 어떻게 선택할지 풀어낸 글입니다.</div>',
+    '<nav class="contents"><h3>CONTENTS</h3><ol>'+contents+'</ol></nav>',
+    sections,
+    '<footer class="footer">명하 · '+esc(c.name)+' · '+esc(c.product)+' · 생성 비용 USD '+totalCost.toFixed(6)+'</footer>',
+    '</main></body></html>'
+  ].join('\n');
+}
+
+try {
+  const keyResponse=await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:headers.Authorization},signal:AbortSignal.timeout(15000),redirect:'error'});
+  if (!keyResponse.ok) throw new Error('OPENROUTER_KEY_STATUS_'+keyResponse.status);
+  const keyData=(await keyResponse.json()).data;
+  if (!(keyData.limit_remaining===null || (typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=estimatedTotal))) throw new Error('OPENROUTER_BALANCE_HOLD');
+  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,budgetUsd:totalBudget});
+
+  let actualTotal=0;
+  for (const c of cases) {
+    const stage1=await callModel('interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
+    actualTotal+=stage1.cost;
+    const brief=JSON.parse(stage1.content);
+    const briefFailures=validateBriefs(c,brief);
+    log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
+    if (briefFailures.length) throw new Error('INTERPRETATION_QUALITY_HOLD:'+c.character+':'+briefFailures.join(','));
+
+    const stage2User=JSON.stringify({
+      product:c.product,period:data.period,chapters:c.chapters.map(([id,refs,goal])=>({id,evidenceIds:refs.split(' '),goal})),
+      facts:c.facts,interpretationBrief:brief.chapters,
+      instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
+    });
+    const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
+    const stage2=await callModel('character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
+    actualTotal+=stage2.cost;
+    if (actualTotal>totalBudget) throw new Error('TOTAL_COST_HOLD');
+    const manuscript=JSON.parse(stage2.content);
+    const failures=validateManuscript(c,manuscript);
+    const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
+    log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
+    if (failures.length) throw new Error('MANUSCRIPT_QUALITY_HOLD:'+c.character+':'+failures.join(','));
+    fs.writeFileSync(path.join(outputDir,c.character+'-two-stage.html'),makeHtml(c,manuscript,stage1.cost+stage2.cost),{flag:'wx'});
+  }
+  log({kind:'complete',actualTotalCostUsd:actualTotal,estimatedMaxCostUsd:estimatedTotal,htmlFiles:cases.map((c)=>c.character+'-two-stage.html')});
+} catch (error) {
+  log({kind:'aborted',error:String(error?.message??'UNKNOWN')});
+  process.exitCode=1;
+} finally {
+  fs.closeSync(fd);
+}
