@@ -7,9 +7,9 @@ const root = process.cwd();
 const base = path.join(root, '.github/character-voice-pilot-20261207');
 const data = JSON.parse(fs.readFileSync(path.join(base, 'cases.json'), 'utf8'));
 const model = 'deepseek/deepseek-v4.1-flash-1017';
-const stage1MaxTokens = 2500;
+const stage1MaxTokens = 3600;
 const stage2MaxTokens = 5600;
-const totalBudget = 0.055;
+const totalBudget = 0.05;
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 if (data.syntheticOnly !== true || data.engineCommit !== '1645af4aa896337d53aab88da3ff325182b4a9e0') throw new Error('FIXTURE_AUTHORITY_MISMATCH');
@@ -175,26 +175,46 @@ fs.mkdirSync(outputDir,{recursive:false});
 const fd=fs.openSync(jsonlPath,'wx');
 const log=(entry)=>{fs.writeSync(fd,JSON.stringify(entry)+'\n');fs.fsyncSync(fd);};
 const headers={Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'};
+let baselineKeyUsage=null;
 
-async function callModel(stage,system,user,maxTokens,temperature,reserve) {
+function parseJson(content) {
+  try { return JSON.parse(content); }
+  catch {
+    const lines=String(content).trim().split(/\r?\n/);
+    const fence=String.fromCharCode(96).repeat(3);
+    if ((lines[0]!==fence && lines[0]!==fence+'json') || lines.at(-1)!==fence) throw new Error('JSON_PARSE_FAILED');
+    return JSON.parse(lines.slice(1,-1).join('\n'));
+  }
+}
+
+async function callModel(character,stage,system,user,maxTokens,temperature,reserve) {
   const started=Date.now();
   const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(180000),headers,
     body:JSON.stringify({
       model,messages:[{role:'system',content:system},{role:'user',content:user}],
-      max_tokens:maxTokens,temperature,stream:false,response_format:{type:'json_object'},
+      max_tokens:maxTokens,temperature,stream:false,usage:{include:true},response_format:{type:'json_object'},
       provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}
     })
   });
-  if (!response.ok) throw new Error(stage+'_HTTP_'+response.status);
+  if (!response.ok) {
+    log({kind:'api-http-error',character,stage,status:response.status,elapsedMs:Date.now()-started});
+    throw new Error(stage+'_HTTP_'+response.status);
+  }
   const payload=await response.json();
   const choice=payload.choices?.[0];
-  if (payload.model!==model || choice?.finish_reason!=='stop' || typeof choice.message?.content!=='string') throw new Error(stage+'_INCOMPLETE_OR_WRONG_MODEL');
+  const content=choice?.message?.content;
   const cost=payload.usage?.cost;
+  log({kind:'api-response-meta',character,stage,model:payload.model,provider:payload.provider,requestId:payload.id,finishReason:choice?.finish_reason,usage:payload.usage,cost,contentType:typeof content,contentLength:typeof content==='string'?content.length:null,contentPreview:typeof content==='string'?content.slice(0,700):null,elapsedMs:Date.now()-started});
+  if (payload.model!==model) throw new Error(stage+'_MODEL_MISMATCH:'+String(payload.model));
+  if (typeof content!=='string'||!content.trim()) throw new Error(stage+'_EMPTY_CONTENT');
+  if (choice.finish_reason!=='stop') {
+    if (choice.finish_reason!=='length') throw new Error(stage+'_FINISH_REASON:'+String(choice.finish_reason));
+    try { parseJson(content); } catch { throw new Error(stage+'_TRUNCATED_OUTPUT'); }
+  }
   if (typeof cost!=='number'||!Number.isFinite(cost)||cost<0||cost>reserve) throw new Error(stage+'_COST_HOLD');
-  return {content:choice.message.content,usage:payload.usage,provider:payload.provider,requestId:payload.id,elapsedMs:Date.now()-started,cost};
+  return {content,usage:payload.usage,provider:payload.provider,requestId:payload.id,elapsedMs:Date.now()-started,cost};
 }
-
 function esc(value) {
   return String(value).replace(/[&<>"']/gu,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
@@ -235,18 +255,29 @@ function makeHtml(c,manuscript,totalCost) {
   ].join('\n');
 }
 
+async function recordKeyUsageAfter() {
+  try {
+    const after=await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:headers.Authorization},signal:AbortSignal.timeout(10000),redirect:'error'});
+    if(after.ok){
+      const d=(await after.json()).data;
+      log({kind:'key-usage-after',baselineKeyUsage,finalKeyUsage:d.usage??null,observedDelta:typeof d.usage==='number'&&typeof baselineKeyUsage==='number'?d.usage-baselineKeyUsage:null,limitRemaining:d.limit_remaining??null});
+    } else { log({kind:"key-usage-after-error",status:after.status}); }
+  } catch { log({kind:"key-usage-after-error"}); }
+}
+
 try {
   const keyResponse=await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:headers.Authorization},signal:AbortSignal.timeout(15000),redirect:'error'});
   if (!keyResponse.ok) throw new Error('OPENROUTER_KEY_STATUS_'+keyResponse.status);
   const keyData=(await keyResponse.json()).data;
+  baselineKeyUsage=typeof keyData.usage==='number'?keyData.usage:null;
   if (!(keyData.limit_remaining===null || (typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=estimatedTotal))) throw new Error('OPENROUTER_BALANCE_HOLD');
-  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,budgetUsd:totalBudget});
+  log({kind:'start',runId:process.env.GITHUB_RUN_ID,syntheticOnly:true,model,engineCommit:data.engineCommit,estimatedMaxCostUsd:estimatedTotal,budgetUsd:totalBudget,baselineKeyUsage});
 
   let actualTotal=0;
   for (const c of cases) {
-    const stage1=await callModel('interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
+    const stage1=await callModel(c.character,'interpretation',stage1System,c.stage1User,stage1MaxTokens,0.2,c.stage1Reserve);
     actualTotal+=stage1.cost;
-    const brief=JSON.parse(stage1.content);
+    const brief=parseJson(stage1.content);
     const briefFailures=validateBriefs(c,brief);
     log({kind:'interpretation',character:c.character,model,provider:stage1.provider,requestId:stage1.requestId,usage:stage1.usage,cost:stage1.cost,elapsedMs:stage1.elapsedMs,inputHash:sha(stage1System+'\n'+c.stage1User),content:brief,failures:briefFailures});
     if (briefFailures.length) throw new Error('INTERPRETATION_QUALITY_HOLD:'+c.character+':'+briefFailures.join(','));
@@ -257,10 +288,10 @@ try {
       instruction:'각 챕터의 해석 설계는 집필 방향이다. 문장을 복사하지 말고 캐릭터 자신의 판단과 말로 완성한다.'
     });
     const stage2Reserve=reserveFor(c.stage2System,stage2User,stage2MaxTokens);
-    const stage2=await callModel('character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
+    const stage2=await callModel(c.character,'character-writing',c.stage2System,stage2User,stage2MaxTokens,0.72,stage2Reserve);
     actualTotal+=stage2.cost;
     if (actualTotal>totalBudget) throw new Error('TOTAL_COST_HOLD');
-    const manuscript=JSON.parse(stage2.content);
+    const manuscript=parseJson(stage2.content);
     const failures=validateManuscript(c,manuscript);
     const body=manuscript.sections.map((s)=>s.title+'\n'+s.paragraphs.join('\n')).join('\n\n');
     log({kind:'manuscript',character:c.character,model,provider:stage2.provider,requestId:stage2.requestId,usage:stage2.usage,cost:stage2.cost,elapsedMs:stage2.elapsedMs,inputHash:sha(c.stage2System+'\n'+stage2User),content:manuscript,failures,characters:body.length,interpretationCost:stage1.cost,combinedCost:stage1.cost+stage2.cost});
@@ -268,8 +299,10 @@ try {
     fs.writeFileSync(path.join(outputDir,c.character+'-two-stage.html'),makeHtml(c,manuscript,stage1.cost+stage2.cost),{flag:'wx'});
   }
   log({kind:'complete',actualTotalCostUsd:actualTotal,estimatedMaxCostUsd:estimatedTotal,htmlFiles:cases.map((c)=>c.character+'-two-stage.html')});
+  await recordKeyUsageAfter();
 } catch (error) {
   log({kind:'aborted',error:String(error?.message??'UNKNOWN')});
+  await recordKeyUsageAfter();
   process.exitCode=1;
 } finally {
   fs.closeSync(fd);
