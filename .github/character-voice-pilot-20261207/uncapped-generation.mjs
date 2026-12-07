@@ -1,6 +1,6 @@
 // Synthetic reading transport. No requested output-length ceiling.
 export const priceCeiling={prompt:0.10,completion:0.30};
-export const priorSpendUsd=0.03590312328;
+export const priorSpendUsd=0.03740655828;
 export const pilotBudgetUsd=0.05;
 export const remainingBudgetUsd=pilotBudgetUsd-priorSpendUsd;
 export const inputReserve=(system,user)=>(Buffer.byteLength(system)+Buffer.byteLength(user)+2048)*priceCeiling.prompt/1e6;

@@ -1,0 +1,994 @@
+{
+  "schema": "native-marriage-reading-v1",
+  "syntheticOnly": true,
+  "engineCommit": "1645af4aa896337d53aab88da3ff325182b4a9e0",
+  "domain": "marriage",
+  "period": {
+    "startMonth": {
+      "year": 2026,
+      "month": 2
+    },
+    "monthCount": 1
+  },
+  "reference": "2026-02-15T03:00:00.000Z",
+  "meaning": {
+    "natal": {
+      "pillars": {
+        "year": {
+          "stem": "기",
+          "branch": "사"
+        },
+        "month": {
+          "stem": "기",
+          "branch": "사"
+        },
+        "day": {
+          "stem": "경",
+          "branch": "인"
+        },
+        "hour": {
+          "stem": "무",
+          "branch": "인"
+        }
+      },
+      "spouseStarAssignment": [
+        "정관",
+        "편관"
+      ],
+      "spouseStars": [
+        {
+          "slot": "year",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        {
+          "slot": "month",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        {
+          "slot": "hour",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        }
+      ],
+      "palace": [
+        {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "갑",
+          "tenGod": "편재"
+        },
+        {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "무",
+          "tenGod": "편인"
+        }
+      ]
+    },
+    "spouseFunctions": [
+      {
+        "occurrence": {
+          "slot": "year",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      },
+      {
+        "occurrence": {
+          "slot": "month",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      },
+      {
+        "occurrence": {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      },
+      {
+        "occurrence": {
+          "slot": "hour",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      }
+    ],
+    "palaceFunctions": [
+      {
+        "occurrence": {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "갑",
+          "tenGod": "편재"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      },
+      {
+        "occurrence": {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "병",
+          "tenGod": "편관"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      },
+      {
+        "occurrence": {
+          "slot": "day",
+          "channel": "hidden",
+          "stem": "무",
+          "tenGod": "편인"
+        },
+        "strength": [],
+        "function": [],
+        "localPaths": [],
+        "methods": [],
+        "relationships": [],
+        "contact": [],
+        "stemSettlements": []
+      }
+    ],
+    "pressure": [],
+    "remedies": [],
+    "spouseTime": [
+      {
+        "kind": "dayun",
+        "pillar": "계유",
+        "from": "2021-09-17T04:30:00.000+09:00",
+        "until": "2031-09-17T04:30:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:month:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:year:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      },
+      {
+        "kind": "annual",
+        "pillar": "을사",
+        "from": "2025-02-03T23:10:00.000+09:00",
+        "until": "2026-02-04T05:02:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:month:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:year:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": []
+      },
+      {
+        "kind": "monthly",
+        "pillar": "기축",
+        "from": "2026-01-05T17:23:00.000+09:00",
+        "until": "2026-02-04T05:02:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:month:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:year:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": []
+      },
+      {
+        "kind": "annual",
+        "pillar": "병오",
+        "from": "2026-02-04T05:02:00.000+09:00",
+        "until": "2027-02-04T10:46:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:month:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:year:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "tongguan",
+            "kind": "root",
+            "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+            "role": "temporal_root:natal:day:병",
+            "state": "available",
+            "conditions": [
+              "natal",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "tongguan",
+            "kind": "root",
+            "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+            "role": "temporal_root:natal:hour:병",
+            "state": "available",
+            "conditions": [
+              "natal",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "tongguan",
+            "kind": "root",
+            "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+            "role": "temporal_root:natal:month:병",
+            "state": "available",
+            "conditions": [
+              "natal",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "tongguan",
+            "kind": "root",
+            "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+            "role": "temporal_root:natal:year:병",
+            "state": "available",
+            "conditions": [
+              "natal",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      },
+      {
+        "kind": "monthly",
+        "pillar": "경인",
+        "from": "2026-02-04T05:02:00.000+09:00",
+        "until": "2026-03-05T22:59:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:hour:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      }
+    ],
+    "palaceTime": [
+      {
+        "kind": "dayun",
+        "pillar": "계유",
+        "from": "2021-09-17T04:30:00.000+09:00",
+        "until": "2031-09-17T04:30:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      },
+      {
+        "kind": "monthly",
+        "pillar": "기축",
+        "from": "2026-01-05T17:23:00.000+09:00",
+        "until": "2026-02-04T05:02:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "partially_strengthened",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": []
+      },
+      {
+        "kind": "annual",
+        "pillar": "병오",
+        "from": "2026-02-04T05:02:00.000+09:00",
+        "until": "2027-02-04T10:46:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          },
+          {
+            "method": "tongguan",
+            "kind": "root",
+            "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+            "role": "temporal_root:natal:day:병",
+            "state": "available",
+            "conditions": [
+              "natal",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      },
+      {
+        "kind": "monthly",
+        "pillar": "경인",
+        "from": "2026-02-04T05:02:00.000+09:00",
+        "until": "2026-03-05T22:59:00.000+09:00",
+        "independent": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ]
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ]
+          }
+        ],
+        "observed": [
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:갑",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:休"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:무",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:相"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          },
+          {
+            "method": "actual",
+            "kind": "root",
+            "target": "natal:day:병",
+            "role": "natal_root",
+            "state": "maintained",
+            "conditions": [
+              "보완:not_confirmed",
+              "원국 근 상태:membership",
+              "월령:旺"
+            ],
+            "from": "2026-02-04T05:02:00.000+09:00",
+            "until": "2026-03-01T00:00:00.000+09:00"
+          }
+        ]
+      }
+    ],
+    "spouseChanges": [],
+    "palaceChanges": [],
+    "marriageTiming": [
+      {
+        "kind": "marital_exposed_palace_link",
+        "state": "established",
+        "meaning": "대운·세운의 배우자성 천간과 일지 동일 지장간 사이에서 확인된 통근·투출의 직접 경로입니다. 독립적인 성궁 연결의 국소 조건이며 결혼 날짜나 성사는 유보합니다.",
+        "applications": [
+          {
+            "period": {
+              "from": "2026-02-04T05:02:00.000+09:00",
+              "until": "2027-02-04T10:46:00.000+09:00"
+            },
+            "targets": [
+              "[\"root\",\"tongguan\",\"occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병\",\"temporal_root:natal:day:병\"]",
+              "natal:day:병",
+              "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병"
+            ],
+            "record": {
+              "method": "tongguan",
+              "kind": "root",
+              "target": "occurrence/annual/2026-02-03T20:02:00.000Z/병오:stem:병",
+              "role": "temporal_root:natal:day:병",
+              "state": "available",
+              "conditions": [
+                "natal",
+                "월령:旺"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "snapshotId": "saju_b7a6d3aa188593f3f86ac9e0",
+    "calculationHash": "b7a6d3aa188593f3f86ac9e0417343ad7edacf18b4223908d6a11f0b7b71cb4f",
+    "domainClaimIds": [
+      "expert_domain_link_b744739e87486226378dcc8e",
+      "expert_domain_link_bacbf16ef77ad1a8b01f8fbd"
+    ],
+    "spouseClaimId": "expert_domain_link_b744739e87486226378dcc8e",
+    "synthesisClaimId": "expert_domain_link_bacbf16ef77ad1a8b01f8fbd",
+    "timing": [
+      {
+        "id": "marital_exposed_palace_link",
+        "state": "established",
+        "evidence": [
+          {
+            "claimIds": [
+              "expert_temporal_final_3fc1e5036f301796a696054e",
+              "expert_temporal_tongguan_ba7fdeec7546c1b28c461d67"
+            ],
+            "recordRefs": [
+              "annual_layer_85c4f1444925bdb89eabbe90:stem:병",
+              "natal:day:병"
+            ],
+            "frameIds": [
+              "temporal_flow_frame_34e8e32dd6ec56e7d04576f5"
+            ],
+            "sourceRefs": [
+              "R029:broken-ordinary-pattern-is-not-month-order-useless",
+              "R029:day-month-different-daymaster-extinct-follow-officer-kill",
+              "R029:day-month-different-daymaster-extinct-follow-output",
+              "R029:day-month-different-daymaster-extinct-follow-wealth",
+              "R029:day-month-same-follow-strong",
+              "R029:month-order-has-usable-yongshen",
+              "R029:visible-ordinary-path",
+              "R034_TIAOHOU_PRIORITY",
+              "R039_YONGXI_CASE_CORPUS",
+              "R040_NONCOLLAPSING_YONGXI_EVIDENCE",
+              "R134:ordinary-failure-counterexample",
+              "R137_TIAOHOU_STRUCTURE_CONFLICT",
+              "SRC-GEJU-ZIPING-PINGZHU-TRANSPARENCY-MONTH-PLACEMENT",
+              "SRC-GEJU-ZIPING-PINGZHU-TRANSPARENCY-YEAR-HOUR-PLACEMENT",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-CHEN-SHEN-ZI-MEETING",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-CHOU-SI-YOU-MEETING",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-SELECTION",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-TRANSPARENCY-MEETING-CO-USE",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-WEI-HAI-MAO-MEETING",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MIXED-QI-XU-YIN-WU-MEETING",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MONTH-ORDER-SUCCESS-FAILURE",
+              "SRC-GEJU-ZIPING-ZHENQUAN-MONTH-ORDER-VARIATION",
+              "SRC-METHOD-DITIANSUI-CHANWEI-MODERN-READING",
+              "SRC-METHOD-DITIANSUI-CHANWEI-WIKISOURCE",
+              "SRC-METHOD-DITIANSUI-COLLATED-EDITION-2020",
+              "SRC-METHOD-QIONGTONG-BAOJIAN-WIKISOURCE",
+              "SRC-METHOD-YUANHAI-ZIPING-WIKISOURCE",
+              "SRC-METHOD-ZIPING-ZHENQUAN-COMMENTED-CTEXT",
+              "SRC-R134-ZIPING-ZHENQUAN-PINGZHU-WAIGE-YONGSHE",
+              "SRC-T0-SANMING-TONGHUI-V2",
+              "annualFacts.annualBranchRelations",
+              "annualFacts.annualPillar",
+              "annualFacts.annualStemTenGod",
+              "https://www.donglishuzhai.net/chapter/3728.html",
+              "https://www.ncc.com.tw/fate/paleo/bg/bg_032.htm",
+              "https://zh.wikisource.org/zh-hant/%E7%A9%B7%E9%80%9A%E5%AE%9D%E9%89%B4",
+              "https://zh.wikisource.org/zh-hant/滴天髓闡微#十七、衰旺",
+              "temporalFacts.solarYearWindow"
+            ]
+          }
+        ]
+      }
+    ],
+    "nativeDigest": "993120454fab9d8b1f2f8b87b34216d9fa4265a1566047b5c12eb5855e69b3ed"
+  }
+}
