@@ -73,7 +73,7 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source){
 }
 
 /** One entry point for the catalog's specialist, seasonal, pair and temporal routes.
- * The existing source router authenticates/validates its engine inputs. This wrapper
+ * The existing source router validates its engine inputs. This wrapper
  * only prepares the character's writing request and does not invoke a model. */
 export function prepareCustomerCharacterFirstPreviewV1(input:Parameters<typeof projectCustomerReadingSourceV1>[0]){
  return buildCustomerCharacterFirstPreviewV1(projectCustomerReadingSourceV1(input));
