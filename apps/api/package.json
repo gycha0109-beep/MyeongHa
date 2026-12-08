@@ -2,5 +2,9 @@
   "name": "@myeongha/api",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@types/pdfkit": "0.17.7",
+    "pdfkit": "0.21.0"
+  }
 }

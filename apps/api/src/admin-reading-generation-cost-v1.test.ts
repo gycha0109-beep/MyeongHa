@@ -61,3 +61,27 @@ describe('private Reading generation cost read',()=>{
     expect(audit).toContain('allowed');
   });
 });
+
+
+it('reuses the private Owner cost route for a separately scoped synthetic narrative ledger',async()=>{
+  let narrativeReads=0;
+  const observation={
+    readingId:READING,jobId:CALL,attempt:1,editionRef:'career-edition-v1',specialtyId:'career',target:{kind:'base'} as const,
+    promptVersion:'fixture-editorial-v1',provider:'deepseek' as const,model:'deepseek-flash' as const,
+    documentedModelVersion:'fixture-version',observedAt:'2026-12-02T00:00:00Z',outcome:'response_received',elapsedMs:20,
+    usage:{inputTokens:1000,outputTokens:500,cachedInputTokens:200},estimatedCostMicroUsd:842,priceVersion:'fixture-price-v1',synthetic:true,
+  };
+  const make=(owner:boolean,wrongReading=false)=>createAdminReadingGenerationCostHttpV1({
+    auth:{async verifyOwner(){return owner?{authUserId:OWNER}:null;}},
+    audit:{async append(){}},
+    read:async()=>({rows:[event],nextCursor:null,coverage:'provider_events_only' as const}),
+    readNarrative:async(id,limit,offset)=>{narrativeReads++;expect(id).toBe(READING);expect(limit).toBe(21);expect(offset).toBe(0);
+      return [{observation:{...observation,readingId:wrongReading?CALL:READING},generationStatus:'terminal_failed'}];},
+  });
+  expect((await make(false)(request())).status).toBe(403);expect(narrativeReads).toBe(0);
+  const response=await make(true)(request());expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({rows:[event],narrativeCosts:{coverage:'observed_narrative_attempts_only',rows:[{
+    specialtyId:'career',target:{kind:'base'},generationStatus:'terminal_failed',estimatedMicroUsd:842,cachedInputTokens:200,synthetic:true,invoiceReconciled:false,
+  }]}});
+  expect((await make(true,true)(request())).status).toBe(503);
+});

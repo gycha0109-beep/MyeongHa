@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, Redirect } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { resolveMobileChatCharacterPresentationV1 } from '@/features/chat/chat-character-presentation';
@@ -13,7 +13,8 @@ import { mobileColors } from '@/ui/mobile-colors';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobilePullRefreshV1 } from '@/ui/use-mobile-pull-refresh';
 
-export default function ChatHubScreen() {
+export default function ChatHubScreen() { return <Redirect href="/narrative" />; }
+export function HeldChatHubScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
   const { state, openCharacter, refreshAccess } = useMobileChatOpenV1();

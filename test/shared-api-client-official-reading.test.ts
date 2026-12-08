@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MyeongHaApiClientV1,
   readOfficialReadingRecordV1,
+  recordTimestampOrderV1,
 } from '../packages/api-client/src/index.js';
 
 const readingId = '44444444-4444-4444-8444-444444444444';
@@ -149,4 +150,29 @@ describe('shared Official Reading archive client', () => {
       readOfficialReadingRecordV1(client, 'owner-token', readingId),
     ).rejects.toMatchObject({ code: 'API_RECORDS_RESPONSE_INVALID' });
   });
+});
+
+describe('Cross-runtime archive timestamp compatibility', () => {
+  it.each(['2026-12-03 18:23:11.565896+00','2026-12-04 03:23:11.565896+09','2026-12-03T18:23:11.565896Z','2026-12-03T18:23:11.565896+00:00'])('preserves exact timestamp %s', async completedAt => {
+    const client = new MyeongHaApiClientV1({origin:'https://myeongha.test',fetchImpl:async()=>success({...record(),completedAt})});
+    const result=await readOfficialReadingRecordV1(client,'owner-token',readingId);
+    expect(result.completedAt).toBe(completedAt);
+    expect(recordTimestampOrderV1(completedAt)).toBe(recordTimestampOrderV1('2026-12-03T18:23:11.565896Z'));
+  });
+  it.each(['2026-02-30 18:23:11.123456+00','2026-12-03T18:23:11','2026-12-03T18:23:11.1234567Z','2026-12-03 25:23:11+00','2026-12-03T18:23:11+25:00','2026-12-03T18:23:11+09:60','not a date'])('rejects malformed timestamp %s', async completedAt => {
+    const client=new MyeongHaApiClientV1({origin:'https://myeongha.test',fetchImpl:async()=>success({...record(),completedAt})});
+    await expect(readOfficialReadingRecordV1(client,'owner-token',readingId)).rejects.toMatchObject({code:'API_RECORDS_RESPONSE_INVALID'});
+  });
+  it('orders microsecond differences without changing source strings',()=>{
+    expect(recordTimestampOrderV1('2026-12-03T18:23:11.565897Z')).toBeGreaterThan(recordTimestampOrderV1('2026-12-03T18:23:11.565896Z'));
+  });
+});
+
+it('retains approved yearly/monthly component only when its domain is consistent', async () => {
+  for (const approvedComponent of ['year','month']) {
+    const client=new MyeongHaApiClientV1({origin:'https://myeongha.test',fetchImpl:async()=>success({...record(),sajuDomain:'general',approvedComponent})});
+    await expect(readOfficialReadingRecordV1(client,'owner-token',readingId)).resolves.toMatchObject({approvedComponent,sajuDomain:'general'});
+    const wrong=new MyeongHaApiClientV1({origin:'https://myeongha.test',fetchImpl:async()=>success({...record(),approvedComponent})});
+    await expect(readOfficialReadingRecordV1(wrong,'owner-token',readingId)).rejects.toMatchObject({code:'API_RECORDS_RESPONSE_INVALID'});
+  }
 });

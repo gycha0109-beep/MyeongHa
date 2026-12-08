@@ -16,12 +16,13 @@ describe('premium mobile Home and character roster', () => {
     expect(home).toContain('<HomeTodayCard card={view.today} />');
     expect(home).toContain('<MobileFortuneCookie />');
     expect(hero).toContain("resolveMobileChatPortraitV1('seyeon')");
-    expect(hero).toContain("router.push('/chat')");
+    expect(hero).toContain("router.push('/narrative')");
+    expect(hero).not.toContain("router.push('/chat')");
     expect(hero).toContain("router.push('/reading')");
     expect(hero).toContain("router.push('/records')");
     expect(hero).not.toMatch(/https?:\/\//);
     expect(hero).not.toContain('AI 대화 가능');
-    expect(hero).toContain('대화 가능 여부와 기록 접근');
+    expect(hero).toContain('해설 제공 여부와 기록 접근');
   });
 
   it('renders the approved six launch characters with real registered portraits', async () => {

@@ -1,0 +1,169 @@
+import type { KeyObject } from 'node:crypto';
+import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
+import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
+import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
+import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
+import { ExpertV11V3Postgres,type V3Job,type V3Identity } from './saju-expert-v11-v3-postgres.js';
+import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
+import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings } from './saju-expert-v11-narrative.js';
+import { sign,verify } from 'node:crypto';
+import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-reading-pdf.js';
+import { prepareExpertReadingPdfV1 } from './saju-expert-reading-pdf-v1.js';
+import type { SajuNarrativeArtifactKeyProviderV1 } from './saju-narrative-artifact-crypto-v1.js';
+import { expertV11FoundationSchema as schema } from './saju-expert-v11-foundation-postgres.js';
+
+type Binding={artifactHash:string;planHash:string;renderHash:string;groundingHash:string};
+type Issuer={id:string;verificationKey:KeyObject;signingKey:KeyObject};
+type Boundary='claimed'|'engine-verified'|'archive-partial'|'archive-committed'|'before-dispatch'|'during-dispatch'|'artifact-committed'|'ready';
+type Issuance={payload:{version:'myeongha-expert-v11-service-issuance-v3';authority:'isolated_test_only';issuer:string;jobId:string;manifestHash:string;receiptHash:string;scopeHash:string;artifact:Binding;officialIssueAuthorized:false;maySell:false};signature:string};
+const issueDomain='myeongha/saju/expert-v11/issuance-v3/v1\0';
+const identity=(scope:V3Scope,binding:Binding)=>({subjectId:scope.binding.subjectId,readingId:scope.binding.readingId,originatingGrantId:scope.binding.grantId,artifactId:scope.binding.attemptId,target:scope.binding.target,editionRef:scope.purchase.editionRef,sourcePayloadHash:binding.groundingHash});
+const scopeHash=(s:V3Scope)=>expertV11Digest({binding:s.binding,purchase:s.purchase,product:s.product});
+const denied=(e:unknown)=>e instanceof Error&&['EXPERT_V11_CURRENT_PURCHASE_REQUIRED','EXPERT_V11_PAIR_CONSENT_REQUIRED','EXPERT_V11_BIRTH_REVISION_UNAVAILABLE','EXPERT_V11_V3_SCOPE_CHANGED'].includes(e.message);
+function checkV3Issue(issuer:Pick<Issuer,'id'|'verificationKey'>,scope:V3Scope,header:V3Header|undefined,issue:Issuance){
+  const p=issue.payload;
+  requireExpertV11(p.version==='myeongha-expert-v11-service-issuance-v3'&&p.authority==='isolated_test_only'&&p.issuer===issuer.id&&p.jobId===scope.binding.attemptId&&p.scopeHash===scopeHash(scope)&&[p.manifestHash,p.receiptHash,p.artifact?.artifactHash,p.artifact?.planHash,p.artifact?.renderHash,p.artifact?.groundingHash].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))&&(!header||(p.manifestHash===expertV11Digest(header.manifest)&&p.receiptHash===expertV11Digest(header.receipt)))&&p.officialIssueAuthorized===false&&p.maySell===false&&verify(null,Buffer.from(issueDomain+expertV11Digest(p)),issuer.verificationKey,Buffer.from(issue.signature,'base64url')),'EXPERT_V11_V3_ISSUANCE_INVALID');
+  return p.artifact;
+ }
+
+export class ExpertV11V3Reader{
+ readonly archive:ExpertV11V3Archive;
+ constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Pick<Issuer,"id"|"verificationKey">;keys:SajuNarrativeArtifactKeyProviderV1}){this.archive=new ExpertV11V3Archive(config.keys)}
+ private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
+ async metadata(actor:V3Identity,id:string){
+  return this.db.transaction(async c=>{
+   const {job}=await this.db.owned(c,actor,id);
+   const {rows:[r]}=await c.query("select issued_at,report_expires_at,report_deleted_at,report_expires_at<=clock_timestamp() expired from "+schema+".v3_retention where job_id=$1",[id]);
+   if(!r?.issued_at)return null;
+   const notices=await c.query("select days_before,delivered_at from "+schema+".v3_expiry_notice where job_id=$1 and channel='in_app' and delivered_at is not null order by delivered_at desc",[id]);
+   return {issuedAt:r.issued_at.toISOString(),expiresAt:r.report_expires_at.toISOString(),expired:!!r.expired||!!r.report_deleted_at,pdfAvailable:job.state==='ready'&&!r.expired&&!r.report_deleted_at,notices:notices.rows.map(n=>({daysBefore:n.days_before,deliveredAt:n.delivered_at.toISOString()}))};
+  });
+ }
+ async read(actor:V3Identity,id:string){return this.deliver(actor,id,false)}
+ async pdf(actor:V3Identity,id:string){return this.deliver(actor,id,true)}
+ private async deliver<T extends boolean>(actor:V3Identity,id:string,pdf:T):Promise<T extends true?Buffer:Awaited<ReturnType<typeof openExpertV11Narrative>>>{
+  return this.db.transaction(async c=>{
+   const {job,scope}=await this.db.owned(c,actor,id);
+   requireExpertV11(job.state==='ready','EXPERT_V11_ARTIFACT_NOT_READY');
+   const {rows:[retention]}=await c.query("select issued_at, evidence_deleted_at, issuance_proof, report_deleted_at, report_expires_at<=clock_timestamp() expired from "+schema+".v3_retention where job_id=$1",[id]);
+   if(retention)requireExpertV11(retention.issued_at&&retention.issuance_proof&&!retention.expired&&!retention.report_deleted_at,'EXPERT_V11_REPORT_EXPIRED');
+   const {rows:[row]}=await c.query("select encrypted,issuance from "+schema+".artifact where job_id=$1",[id]);
+   requireExpertV11(row,'EXPERT_V11_ARTIFACT_MISSING');
+   if(retention)requireExpertV11(expertV11Digest(retention.issuance_proof)===expertV11Digest(row.issuance),'EXPERT_V11_V3_ISSUANCE_INVALID');
+   const header=retention?.evidence_deleted_at?undefined:await this.archive.open(c,this.input(scope));
+   requireExpertV11(header||retention?.evidence_deleted_at,'EXPERT_V11_ARTIFACT_MISSING');
+   const binding=checkV3Issue(this.config.issuer,scope,header,row.issuance);
+   const body=await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:row.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+   if(!pdf)return body as T extends true?Buffer:typeof body;
+   requireExpertV11(retention?.issued_at,'EXPERT_V11_PDF_UNAVAILABLE');
+   const result=await renderPersonalReadingPdf(prepareExpertReadingPdfV1(body,retention.issued_at.toISOString(),job.spec.referenceDateTime,job.spec.relationshipContext),await readIsolatedPdfFont());
+   const current=await this.db.owned(c,actor,id);
+   requireExpertV11(current.job.state==='ready'&&scopeHash(current.scope)===scopeHash(scope),'EXPERT_V11_V3_SCOPE_CHANGED');
+   const {rows:[valid]}=await c.query("select report_expires_at>clock_timestamp() and report_deleted_at is null valid from "+schema+".v3_retention where job_id=$1",[id]);
+   requireExpertV11(valid?.valid,'EXPERT_V11_REPORT_EXPIRED');
+   return result as T extends true?Buffer:typeof body;
+  });
+ }
+}
+export class ExpertV11V3Worker{
+ readonly archive:ExpertV11V3Archive;
+ lastMetrics?:Record<string,unknown>;
+ constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Issuer;engineSigningKey:KeyObject;requestSigningKey:KeyObject;keys:SajuNarrativeArtifactKeyProviderV1;checkpoint?:(boundary:Boundary,job:V3Job)=>Promise<void>}){
+  this.archive=new ExpertV11V3Archive(config.keys);
+ }
+ private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
+ async runOnce(){
+  return this.db.foundation.withWorkerSlot(async()=>{
+   const job=await this.db.claim();
+   if(!job)return 'idle' as const;
+   return this.runClaimed(job);
+  });
+ }
+ private async runClaimed(job:V3Job){
+  const t=performance.now();delete this.lastMetrics;
+  const checkpoint=async(b:Boundary)=>this.config.checkpoint?.(b,job);
+  let root:string|undefined;
+  try{
+   await this.db.transaction(async c=>{await this.db.refresh(c,job);recoverV3JobSpool(job.id)});
+   await checkpoint('claimed');
+   const state=await this.db.transaction(async c=>{
+    const scope=await this.db.refresh(c,job);
+    const header=await this.archive.open(c,this.input(scope));
+    const {rows:[reserved]}=await c.query("select request_id from "+schema+".v3_attempt where job_id=$1",[job.id]);
+    const {rows:[dispatch]}=await c.query("select state from "+schema+".dispatch where job_id=$1",[job.id]);
+    const {rows:[artifact]}=await c.query("select issuance,encrypted from "+schema+".artifact where job_id=$1",[job.id]);
+    return {scope,header,reserved,dispatch,artifact};
+   });
+   const {scope}=state;const input=this.input(scope);
+   const heartbeat=()=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope)});
+   const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
+   let header=state.header;
+   if(state.dispatch||state.artifact){
+    requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
+    const binding=checkV3Issue(this.config.issuer,scope,header,state.artifact.issuance);
+    await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:state.artifact.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+    await transaction(async c=>{await c.query("update "+schema+".dispatch set state='settled' where job_id=$1 and state in ('observed','settled')",[job.id]);await this.db.foundation.finish(c,job,'ready')});
+    return 'ready';
+   }
+   if(!header){
+    // A previously reserved but incomplete attempt is never regenerated automatically.
+    requireExpertV11(!state.reserved,'EXPERT_V11_V3_ATTEMPT_ALREADY_RESERVED');
+    root=v3TemporaryRoot(job.id);
+    await this.db.transaction(c=>this.db.reserve(c,job,scope));
+    const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
+    const directory=join(root,'delivery');
+    const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root,jobId:job.id}});
+    await checkpoint('engine-verified');
+    const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
+    header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
+    const {projection,...measurement}=saved.metrics;
+    this.lastMetrics={...measurement};
+   }
+   requireExpertV11(header,'EXPERT_V11_V3_ARCHIVE_MISSING');
+   root??=v3TemporaryRoot(job.id);
+   const cache=join(root,'selection');await mkdir(cache,{mode:0o700});
+   const selected=await consumeExpertV11V3(input,header,cache,h=>transaction(c=>this.archive.readPacket(c,input,header!,h)));
+   // The renderer is a local deterministic provider only; never an external model.
+   await checkpoint('before-dispatch');
+   await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id})])});
+   await checkpoint('during-dispatch');
+   const plan=planExpertV11Narrative(selected.value);
+   const body=writeExpertV11SyntheticNarrative(selected.value,plan);
+   const binding=expertV11NarrativeBindings(selected.value,plan,body);
+   requireExpertV11(binding.groundingHash===expertV11Digest(selected.value)&&binding.artifactHash===expertV11Digest(body)&&body.authority==='preview_only','EXPERT_V11_V3_RENDER_INVALID');
+   const payload:Issuance['payload']={version:'myeongha-expert-v11-service-issuance-v3',authority:'isolated_test_only',issuer:this.config.issuer.id,jobId:job.id,manifestHash:expertV11Digest(header.manifest),receiptHash:expertV11Digest(header.receipt),scopeHash:scopeHash(scope),artifact:binding,officialIssueAuthorized:false,maySell:false};
+   const issuance:Issuance={payload,signature:sign(null,Buffer.from(issueDomain+expertV11Digest(payload)),this.config.issuer.signingKey).toString('base64url')};
+   const encrypted=await encryptExpertV11Narrative({body,identity:identity(scope,binding),keys:this.config.keys});
+   await transaction(async c=>{
+    await c.query("insert into "+schema+".artifact(job_id,encrypted,issuance) values($1,$2,$3)",[job.id,JSON.stringify(encrypted),JSON.stringify(issuance)]);
+    const r=await c.query("update "+schema+".dispatch set state='observed' where job_id=$1 and state='unknown'",[job.id]);requireExpertV11(r.rowCount===1,'EXPERT_V11_DISPATCH_FENCE');
+   });
+   await checkpoint('artifact-committed');
+   await transaction(async c=>{
+    const r=await c.query("update "+schema+".dispatch set state='settled' where job_id=$1 and state='observed'",[job.id]);requireExpertV11(r.rowCount===1,'EXPERT_V11_DISPATCH_FENCE');
+    await this.db.foundation.finish(c,job,'ready');
+   });
+   await checkpoint('ready');
+   this.lastMetrics={...this.lastMetrics,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
+   return 'ready';
+  }catch(e){
+   if(e instanceof Error&&['EXPERT_V11_V3_SPOOL_OWNER_ACTIVE','EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE'].includes(e.message))return 'deferred' as const;
+   const state=denied(e)?'denied':'held';
+   // Fence before cleanup: a stale worker cannot delete another worker's data.
+   await this.db.transaction(async c=>{await this.db.foundation.fence(c,job);await this.archive.discardPending(c,job.id);await this.db.foundation.finish(c,job,state)});
+   throw e;
+  }finally{if(root)v3Cleanup(root)}
+ }
+ /** Audit proof is generated only while a separately authorized worker owns the current job. */
+ async auditClaimed(job:V3Job,chapterId:ChapterId,ref:FieldRef){
+  const scope=await this.db.transaction(c=>this.db.refresh(c,job));
+  const input=this.input(scope),root=v3TemporaryRoot(),directory=join(root,'delivery'),fieldDirectory=join(root,'field');
+  try{
+   const header=await this.db.transaction(async c=>{await this.db.refresh(c,job,scope);const h=await this.archive.open(c,input);requireExpertV11(h,'EXPERT_V11_V3_ARCHIVE_MISSING');await this.archive.restore(c,input,h,directory);return h});
+   const metrics=await executeV3Child({operation:'field',directory,fieldDirectory,request:scope.request,authorization:header.authorization,chapterId,ref},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat:()=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope)})});
+   return {receipt:this.config.engine.openStoredServiceFieldDelivery(fieldDirectory).receipt,metrics};
+  }finally{v3Cleanup(root)}
+ }
+}

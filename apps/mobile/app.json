@@ -29,6 +29,7 @@
       ],
       "expo-secure-store",
       "expo-notifications",
+      ["expo-file-system", { "supportsOpeningDocumentsInPlace": true, "enableFileSharing": true }],
       [
         "expo-image-picker",
         {

@@ -1,3 +1,4 @@
+import {readTemporalRetention,temporalExpired,mountTemporalRetention} from './temporal-retention-panel.js';
 import { resolveCharacterDisplayNameV1 } from './character-display-locale.js';
 import { getUiLocale, translateStaticUi } from './ui-i18n.js';
 import { readingScopeLabelV1, readingSceneProgressV1, readingRouteStateCopyV1 } from './reading-detail-ui-locale.js';
@@ -158,6 +159,7 @@ document.addEventListener('myeongha:localechange', renderReaderLocalePresentatio
 
 let activeReadingOwner = null;
 let unmountPurchasedSajuReader;
+let unmountTemporalRetention;
 let unmountWealthLuna;
 
 function currentReadingOwnerEvidence() {
@@ -236,6 +238,8 @@ function renderInvalidRoute() {
 }
 
 function clearPersistedReadingPresentation() {
+  unmountTemporalRetention?.();
+  unmountTemporalRetention=undefined;
   unmountWealthLuna?.();
   unmountWealthLuna = undefined;
   unmountPurchasedSajuReader?.();
@@ -769,7 +773,7 @@ function activatePreviewReading(preview) {
     // Saju Preview has no server-authoritative Reader identity. Do not promote
     // the presentation Reader hint into Chat character authority or a stored
     // Reading-to-Chat continuation claim. General Chat remains independently selectable.
-    if (chatLink) chatLink.setAttribute('href', 'chat-hub.html');
+    if (chatLink) chatLink.setAttribute('href', 'narrative.html');
     if (recordsLink) {
       // A live Preview does not create a persisted Official Reading.
       recordsLink.setAttribute('href', isStoredRecord ? 'records.html?tab=saju' : 'reading.html');
@@ -938,6 +942,7 @@ function activatePreviewReading(preview) {
   }, reducedMotion ? 0 : 1550);
 }
 
+function showTemporalExpired(){renderPersistedReadingFailure('온라인 보관기간이 만료되었습니다.','이미 내려받은 PDF는 계속 소장하실 수 있습니다.','persisted_record_expired')}
 async function loadPersistedReading() {
   let activeBearer;
   try {
@@ -1000,6 +1005,7 @@ async function loadPersistedReading() {
       return;
     }
     if (response.status === 404 || publicErrorCode(payload) === 'NOT_FOUND') {
+      if(activeBearer.kind==='member'){try{const meta=await readTemporalRetention(activeBearer.token,persistedReadingHandoff.readingId);if(!ensureResponseOwnerCurrent(owner))return;if(temporalExpired(meta)){showTemporalExpired();return}}catch{if(!ensureResponseOwnerCurrent(owner))return}}
       renderPersistedReadingFailure(
         '저장된 풀이를 찾을 수 없습니다.',
         '현재 계정의 기록에서 이 Official Reading을 확인할 수 없습니다.',
@@ -1048,7 +1054,23 @@ async function loadPersistedReading() {
       return;
     }
 
+    let temporalMeta;
+    if(activeBearer.kind==='member'&&(record.approvedComponent==='year'||record.approvedComponent==='month')){
+      try{temporalMeta=await readTemporalRetention(activeBearer.token,record.readingId)}catch(error){if(error?.status!==404)throw error}
+      if(!ensureResponseOwnerCurrent(owner))return;
+      if(temporalMeta&&temporalExpired(temporalMeta)){showTemporalExpired();return}
+    }
     activatePreviewReading({ ...readingView, source: 'record', record });
+    if(temporalMeta)unmountTemporalRetention=mountTemporalRetention(temporalMeta,{
+      isCurrent:()=>ensureResponseOwnerCurrent(owner),
+      readBearer:async()=>{
+        const bearer=await getActiveBearer();
+        if(!ensureResponseOwnerCurrent(owner)||bearer?.kind!=='member'||captureActiveReadingOwner(bearer)?.key!==owner.key)throw Error('SESSION_CHANGED');
+        return bearer.token;
+      },
+      onExpired:showTemporalExpired,
+      onDenied:()=>renderPersistedReadingFailure('현재 열람 권한을 확인할 수 없습니다.','기록에서 다시 열어 주세요.','persisted_record_access_denied')
+    });
     const wealthLunaPanel = document.querySelector('[data-wealth-luna-reader]');
     if (wealthLunaPanel && activeBearer.kind === 'member') {
       unmountWealthLuna = mountVerifiedWealthLunaPanelV1(

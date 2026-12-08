@@ -227,10 +227,10 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
     const home = `${homeHtml}\n${homePage}`;
 
     expect(room).toContain('class="product-page character-room character-room-v2"');
-    expect(room).toContain('href="chat-hub.html" aria-current="page"');
+    expect(room).toContain('href="narrative.html" aria-current="page"');
     expect(room).not.toContain('conversation-room-header');
     expect(room).not.toContain('대화로 돌아가기');
-    expect(home).toContain('href="chat-hub.html">대화</a>');
+    expect(home).toContain('href="narrative.html">전문 해설</a>');
     expect(home).toContain('href="chat-hub.html">인물 둘러보기');
     // The redundant Home recent-chat placeholder was intentionally removed.
     // Global discovery still uses the hub, while Seyeon's portrait card opens
@@ -239,8 +239,8 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
     expect(home).not.toContain('mhx-recent-card');
     expect(home).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
     expect(home).not.toContain('threadId=');
-    expect(reading).toContain('href="chat-hub.html">대화</a>');
-    expect(records).toContain('href="chat-hub.html">대화</a>');
+    expect(reading).toContain('href="narrative.html">전문 해설</a>');
+    expect(records).toContain('href="narrative.html">전문 해설</a>');
   });
 
   it('rejects the legacy client-authored Saju Reading continuation claim', async () => {

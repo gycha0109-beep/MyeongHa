@@ -1,5 +1,7 @@
 # 명하 설계 권위 충돌 원장 — 2026-10-28
 
+> **2026-12-05 최신 상품 정책:** [V1.1 가격·제공 기간 승인 정본](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md)이 신규 상품 가격/기간/판매 구조에 관한 과거 결정에 우선한다. 기존 계약과 운영 HOLD는 유지한다.
+
 > 분류: **ACTIVE / SUPERSEDED / HISTORICAL / CANDIDATE·HOLD**. 이 문서는 새 아키텍처나 운영 승인서가 아니라 **기존 정본의 적용 범위·충돌·수정 인계 색인**입니다.
 > 기준: [MyeongHa main `8a7113204bd2b2d195649e4fbe8797135dee8221`](https://github.com/gycha0109-beep/MyeongHa/commit/8a7113204bd2b2d195649e4fbe8797135dee8221), 2026-10-28 KST. 날짜·SHA가 고정된 증거는 이후 현재 상태를 보증하지 않습니다.
 > Watchtower-Track: architecture-authority

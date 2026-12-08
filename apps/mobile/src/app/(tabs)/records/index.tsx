@@ -6,6 +6,7 @@ import type {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Pressable,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -153,6 +154,7 @@ export default function RecordsScreen() {
                 삶의 사실과 지난 풀이, 저장된 기억을 차분히 찾아보세요.
               </MobileUiText>
             </View>
+            <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/narrative',params:{view:'library'}})} style={{padding:16,borderWidth:1,borderColor:colors.border,borderRadius:12}}><MobileUiText style={{color:colors.ink,fontWeight:'700'}}>전문 해설 보관함</MobileUiText></Pressable>
             <RecordsEditorialHeader selected={tab} itemCount={initialLoading ? null : items.length} />
             <RecordsTabs selected={tab} onSelect={setTab} />
             <RecordsFailureBanner

@@ -1,0 +1,57 @@
+name: Expert V1.1 OpenRouter 429 diagnosis and retry 20261205
+on:
+  workflow_dispatch:
+    inputs:
+      paid_approval:
+        description: Owner approved one failed-call retry and five undispatched cases
+        required: true
+        type: boolean
+        default: false
+      expected_head_sha:
+        description: Exact reviewed evaluation-only main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: expert-v11-openrouter-pilot-20261205-lifetime-once
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: ${{ github.actor == 'gycha0109-beep' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.paid_approval == true && inputs.expected_head_sha == github.sha }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - name: Admit exactly one approved retry of the failed pilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/expert-v11-openrouter-retry-20261205.yml/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          [[ "$count" == 1 ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47490294588" | jq -e '.conclusion == "failure" and .head_sha == "ced52ae36b97cee851d82f236c4d3a19fa46c9dd" and .run_attempt == 1 and .head_branch == "main"' >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate immutable synthetic inputs and cost caps
+        run: node .github/expert-v11-openrouter-retry-20261205/run.mjs
+      - name: Check key budget and retry with same-model provider fallback
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MYEONGHA_APPROVAL: 'true'
+        run: node .github/expert-v11-openrouter-retry-20261205/run.mjs --live
+      - name: Store sanitized diagnosis and actual usage
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: expert-v11-openrouter-retry-${{ github.run_id }}
+          path: ${{ runner.temp }}/expert-v11-openrouter-retry.jsonl
+          if-no-files-found: warn
+          retention-days: 3

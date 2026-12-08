@@ -9,15 +9,17 @@ type MobileScreenProps = PropsWithChildren<{
   title: string;
   eyebrow?: string;
   description?: ReactNode;
+  banner?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
 }>;
 
-export function MobileScreen({ title, eyebrow, description, refreshing = false, onRefresh, children }: MobileScreenProps) {
+export function MobileScreen({ title, eyebrow, description, banner, refreshing = false, onRefresh, children }: MobileScreenProps) {
   const styles = useMobileThemedStyles(staticStyles);
-  const { colors } = useMobileTheme();
+  const { colors, theme } = useMobileTheme();
   return (
     <View style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+      {banner ? <View style={{paddingHorizontal:24,paddingTop:8}}>{banner}</View> : null}
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={onRefresh === undefined ? undefined : (
@@ -30,8 +32,8 @@ export function MobileScreen({ title, eyebrow, description, refreshing = false, 
         )}
       >
         <View style={styles.header}>
-          {eyebrow ? <Text style={[styles.eyebrow, { color: colors.gold }]}>{eyebrow}</Text> : null}
-          <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
+          {eyebrow ? <Text style={[styles.eyebrow, { color: theme === 'light' ? '#89602C' : colors.gold }]}>{eyebrow}</Text> : null}
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</Text>
           {description ? <Text style={[styles.description, { color: colors.muted }]}>{description}</Text> : null}
         </View>
         {children}

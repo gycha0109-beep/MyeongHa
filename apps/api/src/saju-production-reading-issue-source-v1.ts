@@ -98,13 +98,22 @@ function bindCanonicalSource(
 }
 
 /** Verify a receipt accepted at issuance, then reconstruct the native source from the exact archive. */
-export function verifyArchivedSajuProductionIssueProofV1(input: Readonly<{
+type ArchivedIssueVerificationInputV1 = Readonly<{
   receipt: unknown;
   trusts: readonly SajuProductionIssueProofTrustV1[];
   readingId: string;
   storedResponse: unknown;
   storedResponseHash: string;
-}>): Readonly<{
+}>;
+type DeletedTemporalEvidenceV1 = Readonly<{component:'year'|'month';periodReference:string}>;
+export function verifyArchivedSajuProductionIssueProofV1(input: ArchivedIssueVerificationInputV1) {
+  return verifyArchivedIssueBodyV1(input);
+}
+/** PDF only: caller must obtain deletion state and period from the exact original DB binding. Never a Reader grounding authority. */
+export function verifyArchivedTemporalPdfBodyV1(input:ArchivedIssueVerificationInputV1,deleted:DeletedTemporalEvidenceV1) {
+  return verifyArchivedIssueBodyV1(input,deleted);
+}
+function verifyArchivedIssueBodyV1(input:ArchivedIssueVerificationInputV1,deleted?:DeletedTemporalEvidenceV1): Readonly<{
   sourceProofFingerprint: string;
   nativeSourceResponseHash: string;
   executionAttemptId: string;
@@ -140,6 +149,10 @@ export function verifyArchivedSajuProductionIssueProofV1(input: Readonly<{
   const period = receipt.component === 'year' || receipt.component === 'month'
     ? { scope: receipt.component === 'year' ? 'annual' as const : 'monthly' as const, referenceDateTime: receipt.periodReferenceDateTime }
     : undefined;
+  if(deleted!==undefined){
+    if(period===undefined || readerSource!==undefined || !payload.readerSourceHash || receipt.component!==deleted.component || receipt.periodReferenceDateTime!==deleted.periodReference || !Number.isFinite(Date.parse(deleted.periodReference)))return null;
+    return Object.freeze({sourceProofFingerprint:'sha256:v1:'+hashJson(signedEnvelope),nativeSourceResponseHash:'sha256:v1:'+nativeHash,executionAttemptId:receipt.executionAttemptId});
+  }
   const canonicalSource = bindCanonicalSource(payload, readerSource, native, receipt.engineVersion, period);
   // A paid annual/monthly Reading must remain replayable with its originally
   // signed, complete two-window canonical Reader source. Older source-less

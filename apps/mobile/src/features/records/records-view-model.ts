@@ -1,3 +1,4 @@
+import { recordTimestampOrderV1 } from '@myeongha/api-client';
 import type {
   LifeRecordFactV1,
   MemoryItemV1,
@@ -88,6 +89,16 @@ export function readingStateLabelV1(value: string): string {
   return '저장됨';
 }
 
+export function approvedReadingTitleV1(value: string, component: ReadingHistoryItemV1['approvedComponent'], locale: MobileUiLocale): string | null {
+  if (component !== 'year' && component !== 'month') return null;
+  if (value !== 'general') return null;
+  const titles = {
+    year: {'ko-KR':'\uc62c\ud574\uc758 \uc6b4\uc138','en-US':'Yearly fortune','ja-JP':'\u4eca\u5e74\u306e\u904b\u52e2','zh-TW':'\u4eca\u5e74\u904b\u52e2','zh-CN':'\u4eca\u5e74\u8fd0\u52bf'},
+    month: {'ko-KR':'\uc774\ub2ec\uc758 \uc6b4\uc138','en-US':'Monthly fortune','ja-JP':'\u4eca\u6708\u306e\u904b\u52e2','zh-TW':'\u672c\u6708\u904b\u52e2','zh-CN':'\u672c\u6708\u8fd0\u52bf'}
+  } as const;
+  return titles[component][locale];
+}
+
 export function readingTitleV1(value: string): string {
   return readingTitles[value] ?? '사주 풀이';
 }
@@ -154,7 +165,7 @@ export function buildAllRecordTimelineV1(
   ];
 
   items.sort((left, right) => {
-    const delta = Date.parse(right.timestamp) - Date.parse(left.timestamp);
+    const delta = recordTimestampOrderV1(right.timestamp) - recordTimestampOrderV1(left.timestamp);
     if (delta !== 0) return delta;
     const kindDelta = left.kind.localeCompare(right.kind);
     return kindDelta !== 0 ? kindDelta : left.id.localeCompare(right.id);

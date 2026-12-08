@@ -300,6 +300,13 @@ describe('Birth Profile read API authority boundary', () => {
     ).rejects.toThrow('inconsistent current projection');
   });
 
+  it('preserves nullable stored leap-month flags without inventing birth data', async () => {
+    const port = new FakeBirthProfileReadAuthorityPortV1();
+    port.result = AUTHORITY_ROWS.map(row => ({...row,currentIsLeapMonth:null}));
+    const result = await getBirthProfile({resolvedSubjectId:SUBJECT_ID,birthProfileId:PROFILE_ID,authorityPort:port});
+    expect(result.currentRevision.input.isLeapMonth).toBeNull();
+  });
+
   it('requires exactly one current summary matching currentRevisionId/currentRevisionNo', async () => {
     const port = new FakeBirthProfileReadAuthorityPortV1();
     port.result = Object.freeze([

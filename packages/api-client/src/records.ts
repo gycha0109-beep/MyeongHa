@@ -77,6 +77,7 @@ export interface OfficialReadingRecordV1 {
   readonly readingId: string;
   readonly readingSessionId: string;
   readonly sajuDomain: string;
+  readonly approvedComponent?: SajuReadingComponentV1;
   readonly readingContractVersion: string;
   readonly productResponseState: 'delivered' | 'delivered_with_fallback';
   readonly readerCharacterIds: readonly string[];
@@ -146,9 +147,35 @@ function requireNullableString(name: string, value: unknown): string | null {
   return requireString(name, value);
 }
 
+// PostgreSQL timestamptz text and ISO timestamps have different parsing
+// support across V8 and Hermes. Validate the explicit calendar/offset without
+// changing the source string (including its microsecond precision).
+export function recordTimestampOrderV1(value: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/u.exec(value);
+  if (!m || m[0] !== value) return NaN;
+  const [, y, mo, d, h, mi, sec, fraction = '', zone] = m;
+  const year = Number(y), month = Number(mo), day = Number(d);
+  const hour = Number(h), minute = Number(mi), second = Number(sec);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 ||
+      hour > 23 || minute > 59 || second > 59) return NaN;
+  const utc = new Date(0);
+  utc.setUTCFullYear(year, month - 1, day);
+  utc.setUTCHours(hour, minute, second, 0);
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) return NaN;
+  let offset = 0;
+  if (zone !== 'Z') {
+    const hours = Number(zone!.slice(1, 3)), minutes = Number(zone!.slice(3).replace(':', '') || '0');
+    if (hours > 23 || minutes > 59) return NaN;
+    offset = (hours * 60 + minutes) * (zone![0] === '-' ? -1 : 1);
+  }
+  // Millisecond epoch with sub-millisecond fraction; DB ordering/cursors
+  // continue to use the original exact timestamp, not a rounded JS Date.
+  return utc.getTime() - offset * 60000 + Number(fraction.padEnd(6, '0')) / 1000;
+}
+
 function requireTimestamp(name: string, value: unknown): string {
   const stored = requireString(name, value);
-  if (!Number.isFinite(Date.parse(stored))) {
+  if (!Number.isFinite(recordTimestampOrderV1(stored))) {
     return malformed(`Records ${name} is invalid.`);
   }
   return stored;
@@ -420,6 +447,13 @@ function parseOfficialReadingRecordV1(
     return malformed('Official Reading sajuDomain is invalid.');
   }
 
+  const component = value.approvedComponent as SajuReadingComponentV1 | undefined;
+  if (component !== undefined && (typeof component !== 'string' ||
+    !Object.hasOwn(SAJU_READING_COMPONENTS_V1, component) ||
+    SAJU_READING_COMPONENTS_V1[component].domain !== sajuDomain)) {
+    return malformed('Official Reading approved component is invalid.');
+  }
+
   const readingContractVersion = requireString(
     'Official Reading contract version',
     value.readingContractVersion,
@@ -462,6 +496,7 @@ function parseOfficialReadingRecordV1(
     readingId,
     readingSessionId,
     sajuDomain,
+    ...(component === undefined ? {} : { approvedComponent: component }),
     readingContractVersion,
     productResponseState,
     readerCharacterIds,

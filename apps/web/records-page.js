@@ -5,6 +5,7 @@ import { createRecordsRuntimeClient, RecordsRuntimeError } from './records-runti
 import { buildPersistedReadingHandoffUrlV1 } from './reading-history-handoff.js';
 import { getApprovedSajuOfferV1 } from '../../packages/contracts/src/approved-saju-catalog.js';
 import { readingDomainPresentationV1 } from './reading-domain-presentation.js';
+import { readTemporalRetention, temporalExpired } from './temporal-retention-panel.js';
 import { ensureActiveBearer, readMemberSession, readGuestBearer, PRODUCT_AUTH_STORAGE_V1 } from './product-auth.js';
 import { captureReadingResponseOwnerV1, isReadingResponseOwnerCurrentV1 } from './reading-response-owner-guard.js';
 
@@ -207,6 +208,9 @@ function renderPersistedReading(target, reading) {
       { href: null, label: '완료 후 다시 열 수 있습니다.' },
     );
   }
+  if(reading.approvedComponent==='year'||reading.approvedComponent==='month'){
+    const retention=textElement('p','records-reading-summary','');retention.dataset.temporalReading=reading.readingId;card.append(retention);
+  }
   target.append(card);
 }
 
@@ -264,9 +268,23 @@ function setFailure(error) {
   status.textContent = uiText(recordsStatusSource);
 }
 
+async function refreshTemporalRecordCards(owner){
+  if(!owner||owner.kind!=='member'||!isRecordsOwnerCurrent(owner))return;
+  const bearer=await ensureActiveBearer();if(bearer?.kind!=='member'||!isRecordsOwnerCurrent(owner)||captureRecordsOwner(bearer)?.key!==owner.key)return;
+  for(const element of document.querySelectorAll('[data-temporal-reading]')){
+    if(!element.isConnected||!isRecordsOwnerCurrent(owner))return;
+    try{const m=await readTemporalRetention(bearer.token,element.dataset.temporalReading);
+      if(!element.isConnected||!isRecordsOwnerCurrent(owner))return;
+      element.textContent=temporalExpired(m)?'온라인 보관기간 종료 · 저장한 PDF 개인 소장 가능':m.expiresAt?'온라인 열람 기한: '+formatTimestamp(m.expiresAt)+(m.notices.length?' · 만료 전 PDF를 저장해 주세요.':''):'기존 구매 조건 유지';
+      const link=element.closest('article')?.querySelector('.records-reading-footer a');if(link&&temporalExpired(m))link.textContent='만료 안내 확인 →';
+    }catch{if(element.isConnected&&isRecordsOwnerCurrent(owner))element.textContent=''}
+  }
+}
 function renderLoadedRecords(records) {
   renderSajuReadings(records.readings);
+  void refreshTemporalRecordCards(displayedRecordsOwner).catch(()=>{});
 }
+window.addEventListener('focus',()=>void refreshTemporalRecordCards(displayedRecordsOwner).catch(()=>{}));
 
 async function boot() {
   markRecordsEntry();
@@ -282,9 +300,9 @@ async function boot() {
     if (!isRecordsOwnerCurrent(owner)) {
       throw new RecordsRuntimeError('WEB_RECORDS_SESSION_CHANGED', 'Records owner changed during loading.');
     }
-    renderLoadedRecords(records);
     displayedRecordsOwner = owner;
     displayedRecords = records;
+    renderLoadedRecords(records);
     setReady();
   } catch (error) {
     setFailure(error);

@@ -113,7 +113,7 @@ describe('MyeongHa character-led Saju Reading v1', () => {
     expect(runtime).toContain('if (stage) stage.hidden = true;');
     expect(runtime).not.toContain('const readingSteps =');
     expect(runtime).not.toContain("sessionStorage.setItem('myeongha.readingHandoff.v1'");
-    expect(runtime).toContain("chatLink.setAttribute('href', 'chat-hub.html')");
+    expect(runtime).toContain("chatLink.setAttribute('href', 'narrative.html')");
     expect(runtime).toContain('Do not promote');
     expect(runtime).toContain('Reading-to-Chat continuation claim');
     expect(runtime).not.toContain("chat.html?character=");
@@ -126,8 +126,8 @@ describe('MyeongHa character-led Saju Reading v1', () => {
     expect(html).toContain('이 프리뷰는 공식 풀이 기록에 저장되지 않습니다.');
     expect(runtime).toContain('이 결과는 기록에 저장된 Official Reading입니다. 대화를 시작하려면 대화 상대를 새로 선택해 주세요.');
     expect(html).toContain('data-reading-route-action href="reading.html"');
-    expect(html).toContain('data-reading-chat-link href="chat-hub.html"');
-    expect(html).toContain('대화 상대 선택');
+    expect(html).toContain('data-reading-chat-link href="narrative.html"');
+    expect(html).toContain('전문 해설 둘러보기');
     expect(html).not.toContain('과 이어서 대화');
     expect(html).toContain('data-reading-completion');
     expect(html).toContain('data-reading-chat-link');

@@ -11,6 +11,7 @@ export function RecordsPage() {
         <div className="records-head-title">
           <div className="records-kicker">MY RECORDS</div>
           <h1 className="records-title">기록</h1>
+          <a href="narrative.html?view=library">전문 해설 보관함</a>
         </div>
       </header>
 

@@ -151,6 +151,15 @@ export class MyeongHaApiClientV1 {
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   }
 
+  async requestReadingPdf(path:string,bearer:string):Promise<Uint8Array>{
+    if(!path.startsWith('/api/me?__myeongha_narrative_route=pdf&')&&!/^\/api\/approved-saju\/temporal\/pdf\?readingId=[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu.test(path))throw new MyeongHaApiClientErrorV1('malformed_response','CLIENT_PATH_INVALID','Invalid PDF path.');
+    const response=await this.fetchImpl(new URL(path,this.origin),{method:'GET',headers:{Accept:'application/pdf',Authorization:'Bearer '+normalizeBearer(bearer)},credentials:'omit',redirect:'error',cache:'no-store'});
+    if(!response.ok)throw responseError(response,null);
+    if(response.headers.get('content-type')?.split(';')[0]!=='application/pdf')throw new MyeongHaApiClientErrorV1('malformed_response','PDF_INVALID','Invalid PDF response.');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes.length>32*1024*1024||bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=='%PDF-')throw new MyeongHaApiClientErrorV1('malformed_response','PDF_INVALID','Invalid PDF response.');
+    return bytes;
+  }
   async requestData(input: MyeongHaApiRequestV1): Promise<unknown> {
     if (!input.path.startsWith('/') || input.path.startsWith('//')) {
       throw new MyeongHaApiClientErrorV1(

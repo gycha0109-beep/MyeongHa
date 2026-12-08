@@ -243,9 +243,7 @@ export async function handleOfficialReadingRecordRequestV1(input: {
 }): Promise<Response> {
   const selector = requestedArchiveId(input.request, input.approvedSajuArchiveEnabled === true);
   if (selector === null) return new Response(null, { status: 404, headers: { 'Cache-Control': NO_STORE_CACHE_CONTROL } });
-  const isLunaRequest = input.request.method === 'POST' && selector.key === 'readingId' &&
-    input.officialWealthLunaWriter !== undefined &&
-    input.officialWealthLunaProductSource !== undefined;
+  const isLunaRequest = input.request.method === 'POST' && selector.key === 'readingId';
   if (input.request.method !== GET_METHOD && !isLunaRequest) {
     return new Response(null, { status: 405, headers: { Allow: GET_METHOD, 'Cache-Control': NO_STORE_CACHE_CONTROL } });
   }
@@ -259,9 +257,8 @@ export async function handleOfficialReadingRecordRequestV1(input: {
 
   try {
     if (isLunaRequest) {
-      if (input.officialWealthLunaWriter === undefined ||
-          input.officialWealthLunaProductSource === undefined) {
-        return jsonError({ status: 503, code: 'WEALTH_LUNA_UNAVAILABLE', messageKey: 'reading.supplement_unavailable', retryable: false, requestId });
+      if (verifiedEvidence.kind !== 'member') {
+        return jsonError({ status: 403, code: 'ACCESS_DENIED', messageKey: 'auth.denied', retryable: false, requestId });
       }
       const origin = new URL(input.request.url).origin;
       const sameOrigin = input.request.headers.get('Origin') === origin ||
@@ -269,6 +266,10 @@ export async function handleOfficialReadingRecordRequestV1(input: {
       if (!sameOrigin ||
           input.request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
         return jsonError({ status: 403, code: 'ACCESS_DENIED', messageKey: 'auth.denied', retryable: false, requestId });
+      }
+      if (input.officialWealthLunaWriter === undefined ||
+          input.officialWealthLunaProductSource === undefined) {
+        return jsonError({ status: 503, code: 'WEALTH_LUNA_UNAVAILABLE', messageKey: 'reading.supplement_unavailable', retryable: false, requestId });
       }
       let body: unknown;
       try {

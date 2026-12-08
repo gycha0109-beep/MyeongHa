@@ -15,6 +15,7 @@ import {
 } from './postgres-subject-execution.js';
 import type { OfficialReadingCharacterGroundingProjectionInputV1 } from './reader-interpretation-preview-runtime-v1.js';
 import { projectSajuCanonicalReaderGroundingV1 } from './saju-canonical-reader-source-v1.js';
+import { hashSajuHeldSourceProofRequestV1 } from './saju-held-source-proof-verifier-v1.js';
 import {
   verifyArchivedSajuProductionIssueProofV1,
   type SajuProductionIssueProofTrustV1,
@@ -64,7 +65,11 @@ export async function readPostgresApprovedSajuCanonicalReaderV1(input: Readonly<
     grounding.productResponseVersion !== artifact.readingContractVersion ||
     artifact.productResponseState !== 'delivered') throw new Error('Canonical Reader source does not match the archive.');
   return Object.freeze({
-    grounding, originatingGrantId: grant,
+    grounding,
+    canonicalSource: verified.readerSource,
+    canonicalSourceHash: hashSajuHeldSourceProofRequestV1(verified.readerSource),
+    archiveReadingId: artifact.readingId,
+    originatingGrantId: grant,
     issueIdentity: Object.freeze({
       sourceProofFingerprint: verified.sourceProofFingerprint,
       nativeSourceResponseHash: verified.nativeSourceResponseHash,

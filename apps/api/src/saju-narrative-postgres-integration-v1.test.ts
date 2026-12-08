@@ -1,0 +1,962 @@
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { admitSajuNarrativePurchaseV1 } from './commerce-verified-narrative-fulfillment-v1.js';
+import { executeSubjectOwnedCommercePaymentCompletionV1 } from './commerce-subject-payment-completion-orchestration.js';
+import { executeAuthenticatedCommerceProviderPaymentCompletionV1 } from './commerce-provider-payment-completion-orchestration.js';
+import { applyVerifiedPortOneV2ReaderFullCancellationV1 } from './commerce-portone-verified-reader-full-cancellation.js';
+import type { CommercePaymentVerificationAdapterV1 } from './commerce-payment-verification-execution.js';
+import { randomUUID, randomBytes, generateKeyPairSync } from 'node:crypto';
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { Pool } from 'pg';
+import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
+import { PostgresSajuNarrativeArtifactRepositoryV1, type SajuNarrativeSqlClientV1 } from './saju-narrative-persistence-v1.js';
+import { createSajuNarrativeGrantResolverV1 } from './saju-narrative-grant-resolver-v1.js';
+import { createSajuNarrativeIdempotencyKeyV1, generateSajuNarrativeSyntheticArtifactV1, type SajuNarrativeJobRepositoryV1 } from './saju-narrative-official-generation-v1.js';
+import { PostgresNarrativeCostLedgerV1 } from './saju-narrative-postgres-cost-v1.js';
+import { createPostgresNarrativeAdminCostReadV1, readPostgresNarrativeBudgetSummaryV1 } from './saju-narrative-postgres-admin-cost-v1.js';
+import { createAdminReadingGenerationCostHttpV1, createAdminReadingGenerationCostReadV1 } from './admin-reading-generation-cost-v1.js';
+import { createSyntheticDeepSeekNarrativeWriterV1, deepseekNarrativePriceV1 } from './saju-narrative-deepseek-v1.js';
+import { readSajuNarrativeArtifactV1 } from './saju-narrative-reader-v1.js';
+import { handleSajuNarrativeServiceHttpV1 } from './saju-narrative-service-http-v1.js';
+import { createPostgresAccountDeletionWorkerPortsV1 } from './postgres-account-deletion-worker.js';
+import { createAccountDeletionWorkerRuntimeV1 } from './production-account-deletion-worker-runtime.js';
+import { createSajuNarrativeEnvironmentKeyProviderV1 } from './saju-narrative-keyring-v1.js';
+import { createSajuNarrativeSecretStoreKeyProviderV1 } from './saju-narrative-secret-store-v1.js';
+import { SAJU_NARRATIVE_PROMPT_VERSION_V1 } from './saju-narrative-prompt-v1.js';
+import { SAJU_NARRATIVE_VALIDATOR_VERSION_V1 } from './saju-narrative-validator-v1.js';
+import { SAJU_NARRATIVE_EVIDENCE_DRAFT_SCHEMA_V0, type SajuNarrativeTargetDraft } from '../../../packages/contracts/src/saju-narrative-consumption-draft.js';
+import { SAJU_NARRATIVE_BASE_SECTIONS_V1, SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1, getSajuNarrativeEditionRefV1, getSajuNarrativeNarratorPolicyRefV1, type SajuNarrativeSpecialtyIdV1 } from '../../../packages/domain/src/index.js';
+
+const enabled=process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only';
+const crashChild=process.env.MYEONGHA_NARRATIVE_CRASH_CHILD;
+const base={kind:'base'} as const;
+const chapter={kind:'chapter',chapterId:'wealth.acquire'} as const;
+const sha='sha256:v1:'+'b'.repeat(64);
+type Fixture={subjectId:string;authId:string;readingId:string;grantId:string;specialty:SajuNarrativeSpecialtyIdV1;legacy:boolean;productBaseGrant?:boolean;target:SajuNarrativeTargetDraft};
+let admin:Pool,member:Pool,worker:Pool,owner:Pool;
+let port:number,dbname:string,containerName:string,adminPassword:string;
+let ownerPassword:string,memberPassword:string,workerPassword:string;
+let subjectId:string,authId:string,otherAuthId:string,otherSubjectId:string;
+const fixtures:Fixture[]=[];
+const keyBytes=randomBytes(32),newKeyBytes=randomBytes(32);
+const fixtureKeyStore=new Map<string,Uint8Array>([['fixture-key-1',keyBytes],['fixture-key-2',newKeyBytes]]);
+const initialKeyring=JSON.stringify({'fixture-key-1':keyBytes.toString('base64')});
+const rotatedKeyring=JSON.stringify({'fixture-key-1':keyBytes.toString('base64'),'fixture-key-2':newKeyBytes.toString('base64')});
+const keyProvider=createSajuNarrativeEnvironmentKeyProviderV1({
+ MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'fixture-key-1',
+ MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:initialKeyring,
+});
+const newKeys=createSajuNarrativeEnvironmentKeyProviderV1({
+ MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'fixture-key-2',
+ MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:rotatedKeyring,
+});
+let dispatches=0;
+function pool(user:string,password:string){return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:6,connectionTimeoutMillis:5000});}
+function adapt(p:Pool,role?:string):PostgresSubjectPoolV1{
+ return {async connect(){const c=await p.connect();if(role)await c.query('SET ROLE '+role);
+  return {query:async<R=Record<string,unknown>>(sql:string,values?:readonly unknown[])=>await c.query(sql,values?[...values]:[]) as unknown as {rows:readonly R[];rowCount:number|null},
+   release(error?:unknown){c.release(error instanceof Error?error:undefined);}};
+ }};
+}
+function scoped(id=authId):SajuNarrativeSqlClientV1{
+ return {async query<R extends Record<string,unknown>>(sql:string,values?:readonly unknown[]){
+  return executePostgresSubjectTransactionV1({pool:adapt(member),verifiedEvidence:{kind:'member',verifiedAuthUserId:id},
+   execute:({client})=>client.query<R>(sql,values)}) as Promise<{rows:readonly R[];rowCount?:number|null}>;
+ }};
+}
+function repository(sql=scoped()){
+ const actual=new PostgresSajuNarrativeArtifactRepositoryV1(sql,true);
+ const execution:SajuNarrativeJobRepositoryV1={createOrGetJob:i=>actual.createOrGetJob(i),claimJob:i=>actual.claimJob(i),updateJob:i=>actual.updateJob(i),
+  recoverExpiredJob:i=>actual.recoverExpiredJob(i),getNextGenerationRevision:i=>actual.getNextGenerationRevision(i),saveArtifact:i=>actual.saveArtifact(i)};
+ return {actual,execution};
+}
+function grants(f:Fixture,sql=scoped()){
+ return createSajuNarrativeGrantResolverV1({sql,async resolveExistingBaseGrant(i){
+  if(!i.originatingGrantId)return null;
+  const q=f.legacy
+   ? 'select grant_id::text from public.qry_saju_narrative_current_legacy_specialty_grant_v1($1::uuid,$2::uuid,$3::text,$4::uuid)'
+   : 'select grant_id::text from public.qry_saju_narrative_current_product_base_grant_v1($1::uuid,$2::uuid,$3::text,$4::uuid)';
+  const values=f.legacy
+   ? [i.subjectId,i.readingId,i.specialtyId,i.originatingGrantId]
+   : [i.subjectId,i.readingId,i.specialtyId,i.originatingGrantId];
+  const r=await sql.query<{grant_id:string}>(q,values);
+  return r.rows[0]?{grantId:r.rows[0].grant_id,source:f.legacy?'existing_approved_saju_grant' as const:'existing_entitlement_grant' as const}:null;
+ }});
+}
+async function issueFixtureGrant(readingId:string,specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft){
+ const product=randomUUID(),cap=randomUUID(),offer=randomUUID(),intent=randomUUID(),receipt=randomUUID();
+ const scope=target.kind==='base'?'narrative:'+readingId+':base:'+specialty:'narrative:'+readingId+':chapter:'+target.chapterId;
+ const entitlement=target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter';
+ const c=await admin.connect();
+ try{await c.query('begin');
+  await c.query("insert into public.products(id,product_key,product_type,enabled,created_at) values($1::uuid,'fixture.narrative.'||($1::uuid)::text,'reading',true,now())",[product]);
+  await c.query("insert into public.product_capability_sets(id,product_id,definition_version,definition_hash,created_at) values($1,$2,'fixture-v1','fixture-hash',now())",[cap,product]);
+  await c.query("insert into public.product_capability_items(capability_set_id,item_key,entitlement_key,scope_mode,fixed_scope_key,validity_mode) values($1,'fixture-item',$2,'fixed',$3,'unbounded')",[cap,entitlement,scope]);
+  await c.query("insert into public.product_offers(id,product_id,platform,provider,external_product_id,currency,display_price_minor,enabled,capability_set_id,created_at) values($1::uuid,$2,'web','testpay','fixture-'||($1::uuid)::text,'KRW',1,true,$3,now())",[offer,product,cap]);
+  await c.query("insert into public.purchase_intents(id,subject_id,product_offer_id,idempotency_key,request_hash,offer_snapshot_jsonb,offer_snapshot_hash,status,expected_amount_minor,expected_currency,charge_terms_version,capability_set_id,capability_snapshot_jsonb,capability_snapshot_hash,created_at,updated_at) values($1::uuid,$2,$3::uuid,($1::uuid)::text,'fixture-request',jsonb_build_object('productOfferId',($3::uuid)::text,'productId',($4::uuid)::text,'platform','web','provider','testpay','externalProductId','fixture-'||($3::uuid)::text),'fixture-offer','verified',1,'KRW','fixture',$5,jsonb_build_object('capabilitySetId',($5::uuid)::text,'definitionVersion','fixture-v1','definitionHash','fixture-hash'),'fixture-capability',now(),now())",[intent,subjectId,offer,product,cap]);
+  await c.query("insert into public.commerce_receipts(id,subject_id,purchase_intent_id,product_offer_id,platform,provider,external_transaction_id,receipt_fingerprint,verification_status,verified_payload_jsonb,verified_at,environment,verifier_revision,verified_amount_minor,verified_currency,created_at) values($1::uuid,$2,$3,$4,'web','testpay',($1::uuid)::text,'fixture-'||($1::uuid)::text,'verified','{}',now(),'production','fixture-only',1,'KRW',now())",[receipt,subjectId,intent,offer]);
+  const at='2026-12-01T00:00:00Z';
+  const q="select * from public.internal_apply_entitlement_effect_v1('receipt',$1::uuid,null,'fixture-item',null,null,'granted',$2::timestamptz,'active',$2::timestamptz,null,null)";
+  const a=await c.query(q,[receipt,at]),b=await c.query(q,[receipt,at]);
+  expect(b.rows[0].result_grant_id).toBe(a.rows[0].result_grant_id);expect(b.rows[0].result_replayed).toBe(true);
+  await c.query('commit');return String(a.rows[0].result_grant_id);
+ }catch(e){await c.query('rollback');throw e;}finally{c.release();}
+}
+function make(f:Fixture,version=SAJU_NARRATIVE_PROMPT_VERSION_V1,opts:{behavior?:'timeout'|'bad';lostReady?:boolean;duringTransport?:()=>Promise<void>;source?:Awaited<ReturnType<typeof import('./saju-expert-v11-isolated-narrative-bridge.js').projectExpertV11ChapterForIsolatedNarrative>>}={}){
+ const target=f.target;
+ const evidence=opts.source?.evidence??{schemaVersion:SAJU_NARRATIVE_EVIDENCE_DRAFT_SCHEMA_V0,reportId:f.readingId,
+ source:{sourceReadingId:f.readingId,sourceNativeReadingId:'synthetic-native',sourceExecutionAttemptId:'synthetic-attempt',
+ sourceResponseSchemaVersion:'synthetic-fixture-v1',sourceResponseState:'delivered',engineDomainId:f.specialty,engineSajuDomainId:f.specialty,
+ snapshotId:null,interpretationRunId:null,registrySnapshotId:null,semanticSourceHash:null,sourceEvidenceHash:null,officialPlanId:null,officialPlanHash:null,officialReportId:null,officialReportHash:null,
+ sourcePayloadHash:sha,proofRef:'sha256:v1:'+'a'.repeat(64),verifierVersion:'synthetic-proof-v1',engineVersion:'synthetic-v1',ruleSetVersion:null},
+ subjectRef:'synthetic-subject',birthRevisionRef:'synthetic-birth',domainId:f.specialty,temporalScopeRef:null,pairScopeRef:null,pairDirection:null,
+ chapterSupport:target.kind==='chapter'?{[target.chapterId]:'supported'}:{},
+ semanticUnits:[{unitId:'unit-1',meaning:'합성 검증 근거',disposition:'supported',sourceUnitRefs:[],sourceClaimIds:[],sourceClaimTypes:[],sourceMethodologyRefs:[],evidenceRefs:['fixture-evidence'],applicableConditions:[],limitations:[],conflictGroupRef:null}],
+ sourceDisclosures:[],sourceAmbiguities:[],sourceConflictRelations:[],missingInputs:[],unsupportedSemantics:[],prohibitedInferences:[]};
+ const editionRef=getSajuNarrativeEditionRefV1(f.specialty,target),narratorPolicyRef=getSajuNarrativeNarratorPolicyRefV1(f.specialty);
+ const validatorVersion=SAJU_NARRATIVE_VALIDATOR_VERSION_V1;
+ const idempotencyKey=createSajuNarrativeIdempotencyKeyV1({subjectId:f.subjectId,reportId:f.readingId,target,sourcePayloadHash:evidence.source.sourcePayloadHash,editionRef,narratorPolicyRef,promptVersion:version,validatorVersion});
+ const request={requestId:randomUUID(),idempotencyKey,reportId:f.readingId,target,sourcePayloadHash:evidence.source.sourcePayloadHash,editionRef,narratorPolicyRef,promptVersion:version,validatorVersion,costReservationRef:'narrative-cost-v1:'+idempotencyKey};
+ const sectionEvidenceById=opts.source?.sectionEvidenceById??Object.fromEntries((target.kind==='base'?SAJU_NARRATIVE_BASE_SECTIONS_V1.map(s=>s.sectionId):[target.chapterId]).map(s=>[s,['unit-1']]));
+ const cost=new PostgresNarrativeCostLedgerV1(adapt(worker,'myeongha_narrative_cost_executor'),50000,true);
+ const writer=createSyntheticDeepSeekNarrativeWriterV1({model:'deepseek-flash',maxOutputTokens:4000,budgetMicroUsd:50000,timeoutMs:opts.duringTransport?30000:200,
+ beforeDispatch:i=>cost.markDispatch(i.jobId,i.attempt),record:o=>cost.record(o),async transport(_url,init){
+  dispatches++;if(opts.duringTransport)await opts.duringTransport();if(opts.behavior==='timeout')return new Promise<Response>(()=>{});
+  const wire=JSON.parse(String(init?.body)),p=JSON.parse(wire.messages[1].content);
+  if(opts.source)for(const section of p.outputExample.sections){const src=p.sections.find((x:{chapterId:string})=>x.chapterId===section.chapterId);section.paragraphs=src.units.map((u:{meaning:string;conditions:string[]})=>u.meaning+'\n\uC870\uAC74: '+u.conditions.join(' '));}
+  return Response.json({id:'fixture-response',model:wire.model,choices:[{finish_reason:opts.behavior==='bad'?'length':'stop',message:{content:JSON.stringify(p.outputExample)}}],
+   usage:{prompt_tokens:1000,prompt_cache_hit_tokens:200,prompt_cache_miss_tokens:800,completion_tokens:500,total_tokens:1500}});
+ }});
+ const r=repository();
+ if(opts.lostReady){const update=r.execution.updateJob;r.execution.updateJob=async i=>{if(i.status==='ready')throw Error('SIMULATED_LOST_READY_ACK');return update(i);};}
+ const input={subjectId:f.subjectId,specialtyId:f.specialty,sourceAuthority:'synthetic_fixture' as const,evidence,request,originatingGrantId:f.grantId,sectionEvidenceById,writer,grants:grants(f),repository:r.execution,keyProvider,cost};
+ return {input,request,run:()=>generateSajuNarrativeSyntheticArtifactV1(input),cost,repo:r.actual};
+}
+async function read(f:Fixture,mode:'synthetic_fixture'|undefined='synthetic_fixture',id=f.authId,keys=keyProvider){
+ const sql=scoped(id);
+ return readSajuNarrativeArtifactV1({subjectId:f.subjectId,readingId:f.readingId,specialtyId:f.specialty,target:f.target,mode,grants:grants(f,sql),repository:repository(sql).actual,keyProvider:keys});
+}
+function docker(args:string[]){return execFileSync('docker',args,{encoding:'utf8',windowsHide:true,timeout:10000}).trim();}
+describe.skipIf(!enabled||!!crashChild)('isolated real PG17 narrative persistence',()=>{
+ beforeAll(async()=>{
+  const cfg=JSON.parse(readFileSync(process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE??join(process.env.TEMP??'', 'myeongha-narrative-docker-fixture-20261202.json'),'utf8'));
+  if(!/^myeongha-narrative-fixture-[a-f0-9]{12}$/.test(cfg.name)||cfg.database!=='myeongha_saju_sandbox_v1'||!Number.isInteger(cfg.port)||cfg.port<1024||cfg.port>65535)throw Error('FIXTURE_POINTER_INVALID');
+  const context=docker(['context','show']);if(!['default','desktop-linux'].includes(context))throw Error('NONLOCAL_DOCKER');
+  const info=JSON.parse(docker(['inspect',cfg.name]))[0];
+  if(info.Config.Labels['myeongha.narrative']!=='disposable-local-only'||info.NetworkSettings.Ports['5432/tcp'][0].HostIp!=='127.0.0.1'||Number(info.NetworkSettings.Ports['5432/tcp'][0].HostPort)!==cfg.port)throw Error('UNSAFE_FIXTURE_TARGET');
+  port=cfg.port;dbname=cfg.database;containerName=cfg.name;adminPassword=cfg.password;admin=pool('postgres',adminPassword);
+  const guard=await admin.query("select current_database() as db,inet_server_addr()::text as addr,current_setting('server_version_num') as version");
+  if(guard.rows[0].db!==dbname||!/^17/.test(guard.rows[0].version))throw Error('WRONG_DB');
+  memberPassword=randomBytes(24).toString('hex');workerPassword=randomBytes(24).toString('hex');ownerPassword=randomBytes(24).toString('hex');
+  await admin.query("alter role narrative_fixture_member login noinherit password '"+memberPassword+"'; grant myeongha_api_executor to narrative_fixture_member with inherit false,set true,admin false; alter role narrative_fixture_worker login noinherit password '"+workerPassword+"'; grant myeongha_narrative_cost_executor to narrative_fixture_worker with inherit false,set true,admin false; alter role myeongha_admin_reader password '"+ownerPassword+"'");
+  member=pool('narrative_fixture_member',memberPassword);worker=pool('narrative_fixture_worker',workerPassword);owner=pool('myeongha_admin_reader',ownerPassword);
+  const empty=await admin.query('select count(*)::int as n from public.saju_narrative_generation_jobs_v1');
+  if(empty.rows[0].n!==0)throw Error('NARRATIVE_FIXTURE_MUST_BE_FRESH');
+  await admin.query("insert into narrative_cost_private.budget_v1(cap_micro_usd) values(5000000) on conflict do nothing");
+  const rows=await admin.query("select b.component,b.subject_id::text,b.reading_id::text,b.entitlement_grant_id::text,s.auth_user_id::text from commerce_saju_private.approved_component_reading_v1 b join public.entitlement_grants g on g.id=b.entitlement_grant_id join public.subjects s on s.id=b.subject_id join public.purchase_intents pi on pi.id=b.purchase_intent_id join public.product_offers po on po.id=pi.product_offer_id where po.external_product_id='atomic-'||b.component and g.status='active' and b.component in ('career','wealth','business','relationship')");
+  expect(rows.rows).toHaveLength(4);subjectId=rows.rows[0].subject_id;authId=rows.rows[0].auth_user_id;
+  otherAuthId=randomUUID();otherSubjectId=randomUUID();
+  await admin.query("insert into auth.users(id) values($1);", [otherAuthId]);
+  await admin.query("insert into public.subjects(id,kind,auth_user_id,status,created_at,updated_at) values($1,'member',$2,'active',now(),now())",[otherSubjectId,otherAuthId]);
+
+  for(const p of SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1){
+   const old=rows.rows.find(r=>r.component===p.existingComponent);
+   const readingId=old?.reading_id??randomUUID();
+   const grantId=old?.entitlement_grant_id??await issueFixtureGrant(readingId,p.specialtyId,base);
+   fixtures.push({subjectId,authId,readingId,grantId,specialty:p.specialtyId,legacy:!!old,target:base});
+  }
+  const w=fixtures.find(f=>f.specialty==='wealth')!;
+  fixtures.push({...w,target:chapter,grantId:await issueFixtureGrant(w.readingId,'wealth',chapter)});
+ },60000);
+ afterAll(async()=>{for(const p of [member,worker,owner,admin])if(p)await p.end();});
+ it('writes nine basic reports and a purchased chapter, reopens via fresh connections, refuses synthetic promotion',async()=>{
+  const results=await Promise.all(fixtures.map(f=>make(f).run()));
+  expect(results.map(r=>r.state)).toEqual(fixtures.map(()=> 'ready'));
+  const productGrants=await admin.query("select count(*)::int grants,count(distinct g.scope_key_norm)::int scopes,count(*) filter(where g.grant_source_type='purchase')::int purchases from public.entitlement_grants g join public.entitlements e on e.subject_id=g.subject_id and e.entitlement_key=g.entitlement_key and e.scope_key_norm=g.scope_key_norm where g.entitlement_key='saju_narrative.base' and g.scope_key_norm like 'narrative:%:base:%' and g.status='active' and e.status='active'");
+  expect(productGrants.rows[0]).toEqual({grants:5,scopes:5,purchases:5});
+  expect(dispatches).toBe(10);
+  await member.end();member=pool('narrative_fixture_member',memberPassword);
+  await worker.end();worker=pool('narrative_fixture_worker',workerPassword);
+  for(const f of fixtures){
+   const v=await read(f);expect(v.state).toBe('ready');expect(v).toMatchObject({authority:'preview_only'});
+   expect((await readSajuNarrativeArtifactV1({subjectId:f.subjectId,readingId:f.readingId,specialtyId:f.specialty,target:f.target,grants:grants(f),repository:repository().actual,keyProvider})).state).toBe('not_found');
+   expect((await make(f).run()).state).toBe('already_ready');
+  }
+  const result=await admin.query("select count(*)::int n,count(*) filter(where metadata_jsonb ? 'validatedSections')::int plain from public.saju_narrative_artifacts_v1");
+  expect(result.rows[0]).toEqual({n:10,plain:0});expect(dispatches).toBe(10);
+  const summary=await readPostgresNarrativeBudgetSummaryV1(adapt(owner));expect(summary.budget).toMatchObject({spent_micro_usd:'8420',reserved_micro_usd:'0'});
+ },30000);
+ it('reopens committed narrative data after an actual disposable PostgreSQL 17 restart',async()=>{
+  await Promise.all([member.end(),worker.end(),owner.end(),admin.end()]);
+  docker(['restart',containerName]);
+  let ready=false;
+  for(let i=0;i<60;i++){
+   try{docker(['exec',containerName,'pg_isready','-h','127.0.0.1','-U','postgres','-d',dbname]);ready=true;break;}
+   catch{await new Promise(resolve=>setTimeout(resolve,500));}
+  }
+  expect(ready).toBe(true);
+  const binding=docker(['port',containerName,'5432/tcp']);
+  const [host,portText]=binding.split(':');
+  if(host!=='127.0.0.1'||!portText||!/^[0-9]+$/.test(portText))throw new Error('RESTARTED_PG_NONLOCAL_BINDING');
+  port=Number(portText);
+  const candidate=pool('postgres',adminPassword);
+  let hostReady=false;
+  for(let i=0;i<60;i++){
+   try{await candidate.query('select 1');hostReady=true;break;}
+   catch{await new Promise(resolve=>setTimeout(resolve,500));}
+  }
+  expect(hostReady).toBe(true);
+  admin=candidate;member=pool('narrative_fixture_member',memberPassword);
+  worker=pool('narrative_fixture_worker',workerPassword);owner=pool('myeongha_admin_reader',ownerPassword);
+  const counts=await admin.query("select (select count(*)::int from public.saju_narrative_generation_jobs_v1) jobs,(select count(*)::int from public.saju_narrative_artifacts_v1) artifacts,(select count(*)::int from narrative_cost_private.attempts_v1) attempts");
+  expect(counts.rows[0]).toEqual({jobs:10,artifacts:10,attempts:10});
+  expect((await read(fixtures[0]!)).state).toBe('ready');
+  expect((await read(fixtures.find(f=>f.specialty==='health')!)).state).toBe('ready');
+  const summary=await readPostgresNarrativeBudgetSummaryV1(adapt(owner));
+  expect(summary.budget).toMatchObject({spent_micro_usd:'8420',reserved_micro_usd:'0'});
+ },120000);
+ it('binds new specialty purchase Grants to the exact subject, Reading, specialty and Grant',async()=>{
+  const legacy=fixtures.find(item=>item.legacy)!;
+  await expect(grants(legacy).resolve({subjectId,readingId:legacy.readingId,specialtyId:legacy.specialty,target:base,originatingGrantId:legacy.grantId})).resolves.toMatchObject({grantId:legacy.grantId,source:'existing_approved_saju_grant'});
+  await expect(grants(legacy).resolve({subjectId,readingId:legacy.readingId,specialtyId:'health',target:base,originatingGrantId:legacy.grantId})).resolves.toBeNull();
+  const f=fixtures.find(item=>!item.legacy)!;
+  const resolver=grants(f);
+  await expect(resolver.resolve({subjectId,readingId:f.readingId,specialtyId:f.specialty,target:base,originatingGrantId:f.grantId}))
+   .resolves.toMatchObject({grantId:f.grantId,source:'existing_entitlement_grant'});
+  await expect(resolver.resolve({subjectId,readingId:f.readingId,specialtyId:'career',target:base,originatingGrantId:f.grantId}))
+   .resolves.toBeNull();
+  const other=await grants(f,scoped(otherAuthId)).resolve({
+   subjectId:otherSubjectId,readingId:f.readingId,specialtyId:f.specialty,target:base,originatingGrantId:f.grantId,
+  });
+  expect(other).toBeNull();
+ });
+ it('queries real Admin cost ledger through existing owner-only API and blocks ordinary role',async()=>{
+  const f=fixtures[0]!;
+  const handler=createAdminReadingGenerationCostHttpV1({auth:{async verifyOwner(req){return req.headers.get('authorization')==='Bearer fixture-owner'?{authUserId:otherAuthId}:null;}},audit:{async append(){}},read:createAdminReadingGenerationCostReadV1(adapt(owner)),readNarrative:createPostgresNarrativeAdminCostReadV1(adapt(owner))});
+  const url='https://fixture.invalid/api/admin/readings/'+f.readingId+'/generation-cost';
+  expect((await handler(new Request(url))).status).toBe(403);
+  const res=await handler(new Request(url,{headers:{authorization:'Bearer fixture-owner'}}));expect(res.status).toBe(200);
+  const data=await res.json();expect(data.narrativeCosts.rows[0]).toMatchObject({estimatedMicroUsd:842,cacheMissTokens:800,synthetic:true,reservationState:'settled'});
+  await expect(readPostgresNarrativeBudgetSummaryV1(adapt(member))).rejects.toThrow('DEDICATED_ADMIN_READER_REQUIRED');
+ });
+ it('enforces current subject, missing grant, no public SQL access, and real Reader HTTP',async()=>{
+  const f=fixtures[0]!;
+  expect((await read(f,'synthetic_fixture',otherAuthId)).state).toBe('not_found');
+  const denied=await admin.query("select has_function_privilege('authenticated','public.qry_saju_narrative_current_chapter_grant_v1(uuid,text,text)','execute') as fn,has_table_privilege('myeongha_api_executor','narrative_cost_private.attempts_v1','select') as ledger");expect(denied.rows[0]).toEqual({fn:false,ledger:false});
+  const missing={...f,target:{kind:'chapter',chapterId:'wealth.manage'} as const};
+  expect((await make(missing).run()).state).toBe('held');
+  const handler=(req:Request)=>handleSajuNarrativeServiceHttpV1(req,{identityVerifier:{async verifyRequestIdentity(r){return r.headers.get('authorization')==='Bearer fixture'?{kind:'member',verifiedAuthUserId:authId}:null;}},reader:{async read(i){return read(f);}}});
+  const url='https://fixture.invalid/api/records/narrative?readingId='+f.readingId+'&specialtyId='+f.specialty+'&target=base';
+  expect((await handler(new Request(url))).status).toBe(401);expect((await handler(new Request(url,{headers:{authorization:'Bearer fixture'}}))).status).toBe(200);
+ });
+ it('authenticates ciphertext and key reference; a tampered tag returns safe error',async()=>{
+  const f=fixtures[0]!;
+  const wrong={async getKey(){return {keyRef:'fixture-key-1',keyBytes:randomBytes(32)};}};
+  expect((await read(f,'synthetic_fixture',authId,wrong)).state).toBe('corrupt');
+  expect((await read(f,'synthetic_fixture',authId,newKeys)).state).toBe('ready');
+  const rotated={...f,readingId:randomUUID(),legacy:false};rotated.grantId=await issueFixtureGrant(rotated.readingId,rotated.specialty,base);
+  const rotatedWork=make(rotated);rotatedWork.input.keyProvider=newKeys;
+  const rotatedResult=await rotatedWork.run();expect(rotatedResult.state).toBe('ready');
+  const rotatedKey=await admin.query("select key_ref from public.saju_narrative_artifacts_v1 where source_reading_id=$1 and target_kind='base'",[rotated.readingId]);
+  expect(rotatedKey.rows[0].key_ref).toBe('fixture-key-2');
+  const backup=new Map([...fixtureKeyStore].map(([ref,material])=>[ref,Buffer.from(material)]));
+  const restoredProvider=createSajuNarrativeSecretStoreKeyProviderV1({activeKeyRef:'fixture-key-2',store:{async getKeyMaterial({keyRef}){const material=backup.get(keyRef);return material===undefined?null:Buffer.from(material);}}});
+  expect((await read(f,'synthetic_fixture',authId,restoredProvider)).state).toBe('ready');
+  expect((await read(rotated,'synthetic_fixture',authId,restoredProvider)).state).toBe('ready');
+  const missingOldKey=createSajuNarrativeEnvironmentKeyProviderV1({MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'fixture-key-2',MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:JSON.stringify({'fixture-key-2':newKeyBytes.toString('base64')})});
+  expect((await read(f,'synthetic_fixture',authId,missingOldKey)).state).toBe('corrupt');
+  const pointer=process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!;
+  const marker=join(dirname(pointer),'crash-'+randomUUID()+'.json');
+  execFileSync(process.execPath,['node_modules/vitest/vitest.mjs','run','apps/api/src/saju-narrative-postgres-integration-v1.test.ts','--pool=threads','--maxWorkers=1','-t','isolated generation crash child checkpoint'],{cwd:process.cwd(),env:{...process.env,MYEONGHA_NARRATIVE_CRASH_CHILD:JSON.stringify({phase:'read_rotated',marker,port,db:dbname,memberPassword,workerPassword,fixture:f,rotated,keyring:rotatedKeyring})},stdio:'pipe',timeout:30000,windowsHide:true});
+  const row=await admin.query("select artifact_id,body_auth_tag,body_ciphertext from public.saju_narrative_artifacts_v1 where source_reading_id=$1 and target_kind='base'",[f.readingId]);
+  await admin.query("update public.saju_narrative_artifacts_v1 set body_auth_tag=decode(repeat('ff',16),'hex') where artifact_id=$1",[row.rows[0].artifact_id]);
+  expect((await read(f)).state).toBe('corrupt');
+  await admin.query("update public.saju_narrative_artifacts_v1 set body_auth_tag=$2,body_ciphertext=set_byte(body_ciphertext,0,(get_byte(body_ciphertext,0)+1)%256) where artifact_id=$1",[row.rows[0].artifact_id,row.rows[0].body_auth_tag]);
+  expect((await read(f)).state).toBe('corrupt');
+  await admin.query("update public.saju_narrative_artifacts_v1 set body_ciphertext=$2 where artifact_id=$1",[row.rows[0].artifact_id,row.rows[0].body_ciphertext]);
+  expect((await read(f)).state).toBe('ready');
+ });
+ it('expires a pre-dispatch attempt, releases budget and permits the same request to retry',async()=>{
+  const old=fixtures.find(f=>f.specialty==='health')!,f={...old,readingId:randomUUID(),legacy:false};f.grantId=await issueFixtureGrant(f.readingId,f.specialty,base);
+  const h=make(f),req=h.request;
+  const job=await h.repo.createOrGetJob({jobId:randomUUID(),subjectId,reportId:f.readingId,sourceReadingId:f.readingId,originatingGrantId:f.grantId,target:base,sourcePayloadHash:sha,editionRef:req.editionRef,narratorPolicyRef:req.narratorPolicyRef,promptVersion:req.promptVersion,validatorVersion:req.validatorVersion,idempotencyKey:req.idempotencyKey,budgetReservationRef:req.costReservationRef});
+  const claim=await h.repo.claimJob({subjectId,jobId:job.jobId,leaseUntil:new Date(Date.now()+60000).toISOString()});expect(claim?.attempt).toBe(1);
+  await h.cost.reserve({subjectId,reservationRef:req.costReservationRef,jobId:job.jobId,attempt:1,provider:'synthetic-fake',model:'deepseek-flash'});
+  await admin.query("update public.saju_narrative_generation_jobs_v1 set lease_until=clock_timestamp()-interval '1 second' where job_id=$1",[job.jobId]);
+  expect(await h.run()).toMatchObject({state:'held',code:'EXPIRED_BEFORE_DISPATCH'});
+  expect((await h.run()).state).toBe('ready');
+  const ledger=await admin.query("select attempt,state from narrative_cost_private.attempts_v1 where job_id=$1 order by attempt",[job.jobId]);expect(ledger.rows).toEqual([{attempt:1,state:'released'},{attempt:2,state:'settled'}]);
+ });
+ it('recovers after a separate worker process is forcibly terminated after reservation but before provider dispatch',async()=>{
+  const old=fixtures.find(f=>f.specialty==='health')!,f={...old,readingId:randomUUID(),legacy:false};f.grantId=await issueFixtureGrant(f.readingId,f.specialty,base);
+  const h=make(f),req=h.request,jobId=randomUUID();
+  await h.repo.createOrGetJob({jobId,subjectId,reportId:f.readingId,sourceReadingId:f.readingId,originatingGrantId:f.grantId,target:base,sourcePayloadHash:sha,editionRef:req.editionRef,narratorPolicyRef:req.narratorPolicyRef,promptVersion:req.promptVersion,validatorVersion:req.validatorVersion,idempotencyKey:req.idempotencyKey,budgetReservationRef:req.costReservationRef});
+  const childScript=`
+const {Client}=require('pg');
+const x=JSON.parse(process.argv[1]);
+(async()=>{
+ const member=new Client({host:'127.0.0.1',port:x.port,database:x.db,user:'narrative_fixture_member',password:x.memberPassword});
+ await member.connect();
+ try{
+  await member.query('BEGIN');
+  await member.query('SET LOCAL ROLE myeongha_api_executor');
+  await member.query('select * from public.begin_member_subject_context_v1($1::uuid)',[x.authId]);
+  await member.query('select public.assert_myeongha_subject_context_v1($1::uuid)',[x.subjectId]);
+  const claimed=await member.query("update public.saju_narrative_generation_jobs_v1 set status='leased',attempt=attempt+1,lease_until=$3::timestamptz,updated_at=clock_timestamp() where subject_id=$1::uuid and job_id=$2::uuid and status in ('queued','retryable_failed') and $3::timestamptz>clock_timestamp() and (lease_until is null or lease_until<clock_timestamp()) returning attempt",[x.subjectId,x.jobId,x.leaseUntil]);
+  if(claimed.rows.length!==1||claimed.rows[0].attempt!==1)throw Error('CHILD_JOB_CLAIM_FAILED');
+  await member.query('COMMIT');
+ }catch(e){await member.query('ROLLBACK');throw e;}finally{await member.end();}
+ const worker=new Client({host:'127.0.0.1',port:x.port,database:x.db,user:'narrative_fixture_worker',password:x.workerPassword});
+ await worker.connect();
+ try{
+  await worker.query('BEGIN');
+  await worker.query('SET ROLE myeongha_narrative_cost_executor');
+  const role=await worker.query('select current_user::text as role');
+  if(role.rows[0].role!=='myeongha_narrative_cost_executor')throw Error('CHILD_COST_ROLE_FAILED');
+  const lock=await worker.query('select id from narrative_cost_private.budget_v1 where id=true for update');
+  if(lock.rows.length!==1)throw Error('CHILD_BUDGET_LOCK_FAILED');
+  const existing=await worker.query('select 1 from narrative_cost_private.attempts_v1 where job_id=$1::uuid and attempt=1',[x.jobId]);
+  if(existing.rows.length)throw Error('CHILD_ATTEMPT_ALREADY_EXISTS');
+  const reserved=await worker.query('update narrative_cost_private.budget_v1 set reserved_micro_usd=reserved_micro_usd+$1 where id=true and spent_micro_usd+reserved_micro_usd+$1<=cap_micro_usd returning id',[x.reservedMicroUsd]);
+  if(reserved.rows.length!==1)throw Error('CHILD_BUDGET_RESERVATION_FAILED');
+  const attempt=await worker.query("insert into narrative_cost_private.attempts_v1(job_id,attempt,edition_ref,target_kind,chapter_id,provider,model,prompt_version,price_version,reserved_micro_usd,synthetic) select job_id,attempt,edition_ref,target_kind,chapter_id,$5,$6,prompt_version,$7,$8,$9 from public.saju_narrative_generation_jobs_v1 where job_id=$1::uuid and subject_id=$2::uuid and attempt=$3 and budget_reservation_ref=$4 and status='leased' and lease_until>clock_timestamp() returning id",[x.jobId,x.subjectId,1,x.reservationRef,x.provider,x.model,x.priceVersion,x.reservedMicroUsd,true]);
+  if(attempt.rows.length!==1)throw Error('CHILD_COST_RESERVATION_BINDING_FAILED');
+  await worker.query('COMMIT');
+ }catch(e){await worker.query('ROLLBACK');throw e;}finally{await worker.end();}
+ process.stdout.write('WORKER_RESERVED_BEFORE_DISPATCH\\n');
+ setInterval(()=>{},1000);
+})().catch(e=>{process.stderr.write(String(e&&e.stack||e));process.exit(1);});
+`;
+  const child=spawn(process.execPath,['-e',childScript,JSON.stringify({
+   port,db:dbname,memberPassword,workerPassword,authId,subjectId,jobId,
+   leaseUntil:new Date(Date.now()+60000).toISOString(),reservationRef:req.costReservationRef,
+   provider:'synthetic-fake',model:'deepseek-flash',priceVersion:deepseekNarrativePriceV1('deepseek-flash').priceVersion,
+   reservedMicroUsd:50000,
+  })],{cwd:process.cwd(),stdio:['ignore','pipe','pipe']});
+  let stdout='',stderr='';
+  const marker='WORKER_RESERVED_BEFORE_DISPATCH';
+  await new Promise<void>((resolve,reject)=>{
+   const timer=setTimeout(()=>{child.kill();reject(new Error('CHILD_WORKER_RESERVATION_TIMEOUT '+stderr));},20000);
+   child.stdout.on('data',(chunk:Buffer|string)=>{
+    stdout+=chunk.toString();
+    if(stdout.includes(marker)){clearTimeout(timer);resolve();}
+   });
+   child.stderr.on('data',(chunk:Buffer|string)=>{stderr+=chunk.toString();});
+   child.once('error',error=>{clearTimeout(timer);reject(error);});
+   child.once('exit',(code,signal)=>{
+    if(!stdout.includes(marker)){clearTimeout(timer);reject(new Error('CHILD_WORKER_EXITED_BEFORE_RESERVATION '+code+' '+signal+' '+stderr));}
+   });
+  });
+  const exitPromise=once(child,'exit') as Promise<[number|null,NodeJS.Signals|null]>;
+  expect(child.kill('SIGKILL')).toBe(true);
+  const [exitCode,exitSignal]=await exitPromise;
+  expect(exitCode===null||exitSignal!==null).toBe(true);
+  const before=dispatches;
+  await admin.query("update public.saju_narrative_generation_jobs_v1 set lease_until=clock_timestamp()-interval '1 second' where job_id=$1",[jobId]);
+  expect(await h.run()).toMatchObject({state:'held',code:'EXPIRED_BEFORE_DISPATCH'});
+  expect((await h.run()).state).toBe('ready');
+  expect(dispatches-before).toBe(1);
+  const ledger=await admin.query("select attempt,state,dispatch from narrative_cost_private.attempts_v1 where job_id=$1 order by attempt",[jobId]);
+  expect(ledger.rows).toEqual([{attempt:1,state:'released',dispatch:'not_dispatched'},{attempt:2,state:'settled',dispatch:'observed'}]);
+ },30000);
+ const crashCases = [
+  ['job_registered','queued','none','retry'],
+  ['execution_claimed','leased','none','retry'],
+  ['before_provider_dispatch','generating','not_dispatched','retry'],
+  ['provider_in_flight','generating','unknown','hold'],
+  ['provider_response_received','generating','observed','failed'],
+  ['validation_completed','validating','observed','failed'],
+  ['artifact_insert_uncommitted','validating','observed','failed'],
+  ['artifact_saved','validating','observed','ready'],
+  ['cost_settled','generating','observed','failed'],
+  ['job_ready','ready','observed','ready'],
+ ] as const;
+ it.each(crashCases)('kills the actual generation process at %s and reconciles persisted state',async(phase,status,dispatch,outcome)=>{
+  const original=fixtures.find(f=>f.specialty==='health')!;
+  const f={...original,readingId:randomUUID(),legacy:false};f.grantId=await issueFixtureGrant(f.readingId,f.specialty,base);
+  const h=make(f),pointer=process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!;
+  const marker=join(dirname(pointer),'crash-'+randomUUID()+'.json');
+  const child=spawn(process.execPath,['node_modules/vitest/vitest.mjs','run','apps/api/src/saju-narrative-postgres-integration-v1.test.ts','--pool=threads','--maxWorkers=1','-t','isolated generation crash child checkpoint'],{
+   cwd:process.cwd(),env:{...process.env,MYEONGHA_NARRATIVE_CRASH_CHILD:JSON.stringify({phase,marker,port,db:dbname,memberPassword,workerPassword,fixture:f,keyring:initialKeyring})},stdio:['ignore','ignore','pipe'],
+  });
+  const exited=once(child,'exit') as Promise<[number|null,NodeJS.Signals|null]>;
+  let diagnostics='';
+  child.stderr.on('data',c=>{diagnostics+=String(c);});
+  try {
+   for(let i=0;i<300&&!existsSync(marker)&&child.exitCode===null&&child.signalCode===null;i++)await new Promise(r=>setTimeout(r,50));
+   if(!existsSync(marker))throw Error('CRASH_CHECKPOINT_NOT_REACHED '+phase+' '+diagnostics.slice(-1500));
+   const reached=JSON.parse(readFileSync(marker,'utf8'));
+   expect(reached).toMatchObject({phase,pid:child.pid});
+   expect(child.kill('SIGKILL')).toBe(true);
+   const [code,signal]=await exited;expect(code===null||signal!==null).toBe(true);
+   const j=await admin.query("select job_id::text,status,attempt from public.saju_narrative_generation_jobs_v1 where source_reading_id=$1",[f.readingId]);
+   expect(j.rows).toHaveLength(1);expect(j.rows[0].status).toBe(status);
+   const jobId=j.rows[0].job_id;
+   const ledger=()=>admin.query("select attempt,state,dispatch,estimated_micro_usd::text as amount from narrative_cost_private.attempts_v1 where job_id=$1 order by attempt",[jobId]);
+   const beforeLedger=(await ledger()).rows;
+   if(dispatch==='none')expect(beforeLedger).toHaveLength(0);
+   else {expect(beforeLedger).toHaveLength(1);expect(beforeLedger[0].dispatch).toBe(dispatch);}
+   const artifacts=()=>admin.query("select count(*)::int n from public.saju_narrative_artifacts_v1 where job_id=$1",[jobId]);
+   expect((await artifacts()).rows[0].n).toBe(phase==='artifact_saved'||phase==='job_ready'?1:0);
+   if(status!=='ready')await admin.query("update public.saju_narrative_generation_jobs_v1 set lease_until=clock_timestamp()-interval '1 second' where job_id=$1 and lease_until is not null",[jobId]);
+   const before=dispatches;
+   const recovery=await h.run();
+   if(outcome==='retry'){
+    if(status==='queued')expect(recovery.state).toBe('ready');
+    else {expect(recovery).toMatchObject({state:'held',code:'EXPIRED_BEFORE_DISPATCH'});expect((await h.run()).state).toBe('ready');}
+    expect(dispatches-before).toBe(1);
+    expect((await read(f)).state).toBe('ready');
+    expect((await artifacts()).rows[0].n).toBe(1);
+    expect((await ledger()).rows.filter(x=>x.state==='settled')).toHaveLength(1);
+   }else{
+    expect(dispatches).toBe(before);
+    if(outcome==='ready'){expect(recovery.state).toBe('already_ready');expect((await read(f)).state).toBe('ready');}
+    else {expect(recovery.state).toBe('held');expect((await read(f)).state).toBe('not_found');expect((await h.run()).state).toBe('held');}
+    expect(dispatches).toBe(before);
+    expect((await ledger()).rows).toEqual([{attempt:1,state:outcome==='hold'?'reserved':'settled',dispatch,amount:outcome==='hold'?null:'842'}]);
+   }
+  }finally{
+   if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited.catch(()=>{});}
+   if(existsSync(marker))unlinkSync(marker);
+  }
+ },30000);
+ it('keeps unknown-cost timeout reserved and never calls again, costs a malformed observed response',async()=>{
+  const old=fixtures.find(f=>f.specialty==='health')!;
+  for(const behavior of ['timeout','bad'] as const){
+   const f={...old,readingId:randomUUID(),legacy:false};f.grantId=await issueFixtureGrant(f.readingId,f.specialty,base);
+   const h=make(f,SAJU_NARRATIVE_PROMPT_VERSION_V1,{behavior});const before=dispatches;
+   expect((await h.run()).state).toBe('held');expect((await h.run()).state).toBe('held');expect(dispatches-before).toBe(1);
+   expect((await read(f)).state).toBe('not_found');
+   const r=await admin.query("select a.state,a.dispatch,a.estimated_micro_usd::text cost from narrative_cost_private.attempts_v1 a join public.saju_narrative_generation_jobs_v1 j on j.job_id=a.job_id where j.source_reading_id=$1",[f.readingId]);
+   expect(r.rows[0]).toEqual(behavior==='timeout'?{state:'reserved',dispatch:'unknown',cost:null}:{state:'settled',dispatch:'observed',cost:'842'});
+  }
+ });
+ it('recovers a committed artifact with missing completion acknowledgement; duplicate requests dispatch once',async()=>{
+  const old=fixtures.find(f=>f.specialty==='health')!,f={...old,readingId:randomUUID(),legacy:false};f.grantId=await issueFixtureGrant(f.readingId,f.specialty,base);
+  const h=make(f,SAJU_NARRATIVE_PROMPT_VERSION_V1,{lostReady:true});const before=dispatches;
+  const pair=await Promise.all([h.run(),h.run()]);
+  expect(pair.some(r=>r.state==='held')).toBe(true);expect(dispatches-before).toBe(1);
+  expect((await read(f)).state).toBe('not_found');
+  await admin.query("update public.saju_narrative_generation_jobs_v1 set lease_until=clock_timestamp()-interval '1 second' where source_reading_id=$1",[f.readingId]);
+  expect((await make(f).run()).state).toBe('already_ready');expect((await read(f)).state).toBe('ready');expect(dispatches-before).toBe(1);
+ });
+ it('blocks concurrent budget reservations at the actual database limit',async()=>{
+  const old=fixtures.find(f=>f.specialty==='health')!;
+  const a={...old,readingId:randomUUID(),legacy:false},b={...old,readingId:randomUUID(),legacy:false};
+  a.grantId=await issueFixtureGrant(a.readingId,a.specialty,base);b.grantId=await issueFixtureGrant(b.readingId,b.specialty,base);
+  await admin.query("update narrative_cost_private.budget_v1 set cap_micro_usd=spent_micro_usd+reserved_micro_usd+50000 where id");
+  const before=dispatches;const r=await Promise.all([make(a).run(),make(b).run()]);
+  expect(r.filter(x=>x.state==='ready')).toHaveLength(1);expect(dispatches-before).toBe(1);
+  await admin.query("update narrative_cost_private.budget_v1 set cap_micro_usd=5000000 where id");
+ });
+ it('revokes the chapter grant and deletes encrypted body while retaining cost ledger',async()=>{
+  const f=fixtures.find(x=>x.target.kind==='chapter')!;
+  const r=await read(f);expect(r.state).toBe('ready');if(r.state!=='ready')throw Error('no artifact');
+  await admin.query("update public.entitlement_grants set status='revoked',revision=revision+1 where id=$1",[f.grantId]);
+  expect((await read(f)).state).toBe('not_found');
+  await repository().actual.deleteArtifact({subjectId,artifactId:r.artifactId});
+  const q=await admin.query("select status,body_ciphertext is null as removed,key_ref is null as no_key,metadata_jsonb from public.saju_narrative_artifacts_v1 where artifact_id=$1",[r.artifactId]);
+  expect(q.rows[0]).toEqual({status:'deleted',removed:true,no_key:true,metadata_jsonb:{}});
+  const c=await admin.query("select count(*)::int n from narrative_cost_private.attempts_v1 where job_id in(select job_id from public.saju_narrative_artifacts_v1 where artifact_id=$1) and state='settled'",[r.artifactId]);expect(c.rows[0].n).toBe(1);
+ });
+
+ async function verifiedCommerceFixture(ui=false,v11=false,foundation=false,retentionPolicy=false){
+  const password=randomBytes(24).toString('hex');
+  await admin.query("create role narrative_fixture_commerce login noinherit password '"+password+"'; grant myeongha_commerce_internal_executor to narrative_fixture_commerce with inherit false,set true,admin false");
+  const commerce=pool('narrative_fixture_commerce',password);
+  try{
+   const record=await admin.query('select id::text from public.commerce_saju_records_v1 where subject_id=$1 order by id limit 1',[subjectId]);
+   let recordId=record.rows[0].id as string;
+   const identity={kind:'member' as const,verifiedAuthUserId:authId};
+   const mode='isolated_rehearsal' as const;
+   const seed=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,released=true)=>{
+    const product=randomUUID(),cap=randomUUID(),offer=randomUUID(),edition=getSajuNarrativeEditionRefV1(specialty,target),external='narrative-test-'+offer;
+    await admin.query("insert into public.products(id,product_key,product_type,enabled,created_at) values($1,$2,'reading',true,now())",[product,edition]);
+    await admin.query("insert into public.product_capability_sets(id,product_id,definition_version,definition_hash,created_at) values($1,$2,'fixture-v1','fixture-hash',now())",[cap,product]);
+    await admin.query("insert into public.product_capability_items(capability_set_id,item_key,entitlement_key,scope_mode,validity_mode) values($1,'narrative',$2,'saju_narrative','unbounded')",[cap,target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter']);
+    await admin.query("insert into public.product_offers(id,product_id,platform,provider,external_product_id,currency,display_price_minor,enabled,capability_set_id,created_at) values($1,$2,'web','portone_v2',$3,'KRW',1,true,$4,now())",[offer,product,external,cap]);
+    await admin.query("insert into public.product_offer_charge_terms(id,product_offer_id,terms_version,amount_minor,currency) values($1,$2,'fixture-v1',1,'KRW')",[randomUUID(),offer]);
+    if(released)await admin.query("insert into commerce_saju_private.narrative_offer_release_v1(offer_id,capability_set_id,specialty,chapter_id) values($1,$2,$3,$4)",[offer,cap,specialty,target.kind==='chapter'?target.chapterId:null]);
+    return offer;
+   };
+   const buy=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,baseReadingId?:string,defer=false,buyer={subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true})=>{
+    const {subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty}=buyer;
+    const identity={kind:'member' as const,verifiedAuthUserId:authId};
+    const offerId=await seed(specialty,target);
+    const args={pool:adapt(member),verifiedEvidence:identity,mode,offerId,recordId,idempotencyKey:randomUUID(),...(baseReadingId?{baseReadingId}:{})};
+    await expect(admitSajuNarrativePurchaseV1({...args,mode:'approved_release'})).rejects.toThrow('NARRATIVE_SALE_HELD');
+    await expect(admitSajuNarrativePurchaseV1({...args,verifiedEvidence:{kind:'member',verifiedAuthUserId:otherAuthId}})).rejects.toThrow('NARRATIVE_RECORD_UNAVAILABLE');
+    const admitted=await admitSajuNarrativePurchaseV1(args);
+    expect(await admitSajuNarrativePurchaseV1(args)).toEqual({...admitted,replayed:true});
+    await expect(admitSajuNarrativePurchaseV1({...args,idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_PURCHASE_ALREADY_EXISTS');
+    if(process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'&&specialty==='wealth'){
+     const {createIsolatedV11CheckoutConsent}=await import('./saju-v11-checkout-consent.js');
+     const consent=createIsolatedV11CheckoutConsent(admin,async req=>req.headers.get('authorization')==='Bearer owner'?{userId:authId,subjectId}:req.headers.get('authorization')==='Bearer other'?{userId:otherAuthId,subjectId:otherSubjectId}:null);
+     const call=(step:string,b:unknown,who='owner')=>consent(new Request('http://127.0.0.1/isolated/v11/notice/'+step,{method:'POST',headers:{authorization:'Bearer '+who},body:JSON.stringify(b)}));
+     const p=await call('present',{purchaseIntentId:admitted.intentId});expect(p.status).toBe(200);
+     const offer=await p.json();expect(offer.notice).toContain('1년');expect(offer.notice).toContain('PDF');
+     const accepted={purchaseIntentId:admitted.intentId,revision:offer.revision,challenge:offer.challenge,accepted:true};
+     expect((await call('confirm',accepted,'other')).status).toBe(409);
+     expect((await call('confirm',{...accepted,accepted:false})).status).toBe(400);
+     expect((await call('confirm',{...accepted,challenge:randomBytes(32).toString('hex')})).status).toBe(409);
+     await expect(scoped(authId).query("select * from public.cmd_create_payment_attempt_v1($1::uuid,$2::uuid,$3::uuid,'production',$4,$5)",[subjectId,randomUUID(),admitted.intentId,randomUUID(),'fixture-denied-'+randomUUID()])).rejects.toThrow();
+     expect((await call('confirm',accepted)).status).toBe(200);
+     expect((await call('confirm',accepted)).status).toBe(200);
+     console.log('V11_EXPERT_CUSTOMER_CONSENT_PASS',target.kind);
+    }else if((retentionPolicy&&specialty==='wealth'&&target.kind==='base')||process.env.MYEONGHA_V3_RETENTION_UI==='1'){
+     await expect(admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,otherSubjectId,'saju-v11-retention-20261206'])).rejects.toThrow('V3_CHECKOUT_RETENTION_DENIED');
+     for(let i=0;i<2;i++)await admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,subjectId,'saju-v11-retention-20261206']);
+    }
+    const attempt=randomUUID(),paymentId='fixture-pay-'+attempt,tx='fixture-tx-'+attempt,verifiedAt=(await admin.query<{now:Date}>('select clock_timestamp() as now')).rows[0]!.now.toISOString();
+    await scoped(authId).query("select * from public.cmd_create_payment_attempt_v1($1::uuid,$2::uuid,$3::uuid,'production',$4,$5)",[subjectId,attempt,admitted.intentId,randomUUID(),paymentId]);
+    await scoped(authId).query("select * from public.cmd_transition_payment_attempt_v1($1::uuid,$2::uuid,'handed_off',null,null)",[subjectId,attempt]);
+    const fingerprint='hmac-sha256:k1:'+randomBytes(32).toString('hex');
+    const adapter=(bad=false):CommercePaymentVerificationAdapterV1=>({async verify(ctx){return {providerRequestId:ctx.providerRequestId,evidence:{schemaVersion:'commerce-evidence-v2',provider:ctx.provider,platform:ctx.platform,environment:ctx.environment,externalTransactionId:tx,externalEventId:'fixture-event-'+attempt,externalProductId:ctx.expectedExternalProductId,currentState:'active',ownerBinding:{kind:'purchase_intent',purchaseIntentId:ctx.purchaseIntentId},evidenceFingerprint:fingerprint,verifierRevision:'synthetic-narrative-v1',verifiedAmountMinor:ctx.expectedAmountMinor+(bad?1:0),verifiedCurrency:ctx.expectedCurrency,verifiedAt}};}});
+    const input={pool:adapt(member),commercePool:adapt(commerce),verifiedEvidence:identity,paymentAttemptId:attempt,privateNarrativeCommerceMode:mode,verificationAdapter:adapter()};
+    await expect(executeSubjectOwnedCommercePaymentCompletionV1({...input,verificationAdapter:adapter(true)})).rejects.toThrow();
+    const providerCompletion=(initial=false)=> executeAuthenticatedCommerceProviderPaymentCompletionV1({pool:adapt(commerce),ingress:{},authenticator:{async authenticate(){return {provider:'portone_v2',environment:'production',providerRequestId:paymentId,...(initial?{}:{providerTransactionId:tx})};}},verificationAdapter:adapter(),privateNarrativeCommerceMode:mode});
+    if(target.kind==='chapter')await expect(providerCompletion()).rejects.toThrow('Provider payment verification context is unavailable.');
+    const paid=target.kind==='chapter'?await providerCompletion(true):await executeSubjectOwnedCommercePaymentCompletionV1(input);
+    expect(paid.narrativeFulfillment).toBe('granted');
+    const replay=await executeSubjectOwnedCommercePaymentCompletionV1(input);
+    expect(replay).toMatchObject({receiptId:paid.receiptId,narrativeFulfillment:'replayed',replayed:true});
+    const callback=await providerCompletion();
+    expect(callback).toMatchObject({receiptId:paid.receiptId,narrativeFulfillment:'replayed',replayed:true});
+    const rows=await admin.query("select id::text,entitlement_key,scope_key from public.entitlement_grants where source_receipt_id=$1",[paid.receiptId]);
+    expect(rows.rows).toHaveLength(1);
+    const grant=rows.rows[0];
+    expect(grant.scope_key).toBe('narrative:'+admitted.readingId+(target.kind==='base'?':base:'+specialty:':chapter:'+target.chapterId));
+    expect(grant.entitlement_key).toBe(target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter');
+    const f:Fixture={subjectId,authId,readingId:admitted.readingId,grantId:grant.id,specialty,legacy:false,target};
+    const library=()=>scoped(authId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[subjectId]);
+    const same=(r:Record<string,unknown>)=>r.reading_id===f.readingId&&r.chapter_id===(target.kind==='chapter'?target.chapterId:null);
+    expect((await library()).rows.find(same)).toMatchObject({specialty,job_status:'purchased',job_id:null});
+    const otherRows=(await scoped(otherAuthId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[otherSubjectId])).rows;
+    if(otherLibraryEmpty)expect(otherRows).toEqual([]);else expect(otherRows.find(same)).toBeUndefined();
+    await expect(scoped(otherAuthId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[subjectId])).rejects.toThrow();
+    if(!defer){
+    const before=dispatches;
+    expect((await make(f).run()).state).toBe('ready');
+    expect((await library()).rows.find(same)).toMatchObject({specialty,job_status:'held'});
+    expect((await make(f).run()).state).toBe('already_ready');
+    expect(dispatches-before).toBe(1);
+    expect((await read(f)).state).toBe('ready');
+    expect((await read(f,'synthetic_fixture',otherAuthId)).state).toBe('not_found');
+    expect(await grants(f).resolve({subjectId,readingId:randomUUID(),specialtyId:specialty,target,originatingGrantId:f.grantId})).toBeNull();
+    }
+    const cancel=async()=>{
+     const evidence={paymentId,transactionId:tx,cancellationId:'fixture-cancel-'+attempt,environment:'production' as const,cancelledAt:(await admin.query<{now:Date}>('select clock_timestamp() as now')).rows[0]!.now.toISOString(),verifiedAmountMinor:1,verifiedCurrency:'KRW',evidenceFingerprint:'hmac-sha256:k1:'+randomBytes(32).toString('hex'),verifierRevision:'synthetic-narrative-v1'};
+     const args={pool:adapt(commerce),evidence,privateNarrativeCommerceMode:mode};
+     const cancelled=await applyVerifiedPortOneV2ReaderFullCancellationV1(args);
+     expect(cancelled).toMatchObject({kind:'revoked',receiptId:paid.receiptId,grantCount:1});
+     expect(await applyVerifiedPortOneV2ReaderFullCancellationV1(args)).toEqual(cancelled);
+     expect((await read(f)).state).toBe('not_found');
+     expect((await library()).rows.find(same)).toBeUndefined();
+     expect((await admin.query('select status from public.entitlement_grants where id=$1',[f.grantId])).rows[0].status).toBe('revoked');
+    };
+    console.log('NARRATIVE_VERIFIED_PURCHASE '+specialty+' '+target.kind);
+    return {f,cancel,intentId:admitted.intentId};
+   };
+   if(v11){
+    const {loadPinnedExpertV11,pinnedExpertV11Root,expertV11Digest}=await import('./saju-expert-v11-service-adapter.js');
+    const {IsolatedExpertV11ArchiveRepository}=await import('./saju-expert-v11-isolated-archive.js');
+    const {projectExpertV11ChapterForIsolatedNarrative}=await import('./saju-expert-v11-isolated-narrative-bridge.js');
+    const {handleCurrentSubjectBirthProfileRequestV1}=await import('./current-subject-birth-profile-http.js');
+    const {SAJU_EXPERT_V11_COMMIT}=await import('../../../packages/domain/src/saju-expert-v11-product-registry.generated.js');
+    // Append a complete synthetic revision; never alter the original V1 fixture or its Record.
+    const self=(await admin.query("select id::text,current_revision_id::text from public.birth_profiles where subject_id=$1 and profile_kind='self'",[subjectId])).rows[0];
+    const nextRevision=randomUUID();
+    await admin.query("insert into public.birth_profile_revisions(id,birth_profile_id,subject_id,revision_no,calendar_type,birth_date,birth_time,time_known,is_leap_month,sex,input_hash,created_at) select $1,id,subject_id,(select max(revision_no)+1 from public.birth_profile_revisions where birth_profile_id=$2),'solar','1974-02-06','04:30',true,false,'male',$3,now() from public.birth_profiles where id=$2",[nextRevision,self.id,'v11-synthetic-'+nextRevision]);
+    await admin.query("update public.birth_profiles set current_revision_id=$1 where id=$2",[nextRevision,self.id]);
+    recordId=randomUUID();
+    await admin.query("insert into public.commerce_saju_records_v1(id,subject_id,birth_revision_id) values($1,$2,$3)",[recordId,subjectId,nextRevision]);
+    const response=await handleCurrentSubjectBirthProfileRequestV1({request:new Request('http://localhost/api/me/birth-profile'),requestId:randomUUID(),serverTime:new Date().toISOString(),identityEvidenceVerifier:{verifyRequestIdentity:async()=>identity},pool:adapt(member)});
+    expect(response.status).toBe(200);
+    const body=await response.json();const profile=body.data.birthProfile;
+    expect(profile?.currentRevision?.revisionId).toBeTruthy();
+    if(retentionPolicy){
+     const fresh=await buy('wealth',base,undefined,true);
+     const finalCheckout=process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1';
+     const chapter=finalCheckout?await buy('wealth',{kind:'chapter',chapterId:'wealth.acquire'},fresh.f.readingId,true):undefined;
+     const old=await buy('business',base,undefined,true);
+     const policy='saju-v11-retention-20261206';
+     await expect(admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[old.intentId,subjectId,policy])).rejects.toThrow('V3_CHECKOUT_RETENTION_DENIED');
+     const apiPassword=randomBytes(24).toString('hex');
+     await admin.query("alter role expert_v11_fixture_api password '"+apiPassword+"'");
+     const apiPool=pool('expert_v11_fixture_api',apiPassword);
+     try{
+      const {ExpertV11V3Postgres}=await import('./saju-expert-v11-v3-postgres.js');
+      const {EXPERT_V11_V3_VERSION}=await import('./saju-expert-v11-v3-adapter.js');
+      const api=new ExpertV11V3Postgres(apiPool,'api');
+      const actor={userId:authId,subjectId};
+      const spec=(p:typeof fresh)=>({deliveryVersion:EXPERT_V11_V3_VERSION,readingId:p.f.readingId,grantId:p.f.grantId,specialtyId:p.f.specialty,target:p.f.target,birthRevisionId:nextRevision,referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:1986,month:2},monthCount:1}});
+      await expect(api.enqueue({userId:otherAuthId,subjectId:otherSubjectId},spec(fresh))).rejects.toThrow();
+      const job=await api.enqueue(actor,spec(fresh));
+      expect(await api.enqueue(actor,spec(fresh))).toEqual(job);
+      const chapterJob=chapter?await api.enqueue(actor,spec(chapter)):undefined;
+      const historical=await api.enqueue(actor,spec(old));
+      const r=await admin.query('select job_id::text,terms_revision,checkout_purchase_intent_id::text,issued_at,evidence_expires_at,report_expires_at from expert_v11_foundation_private.v3_retention where job_id in ($1,$2)',[job.jobId,historical.jobId]);
+      expect(r.rows).toEqual([{job_id:job.jobId,terms_revision:policy,checkout_purchase_intent_id:fresh.intentId,issued_at:null,evidence_expires_at:null,report_expires_at:null}]);
+      await expect(apiPool.query('select * from expert_v11_foundation_private.v3_checkout_retention')).rejects.toThrow(/permission denied/i);
+      await expect(apiPool.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[old.intentId,subjectId,policy])).rejects.toThrow(/permission denied/i);
+      if(finalCheckout&&chapterJob){
+       // Execute the two purchased scopes through the existing restricted V3 worker.
+       const {ExpertV11V3Worker,ExpertV11V3Reader}=await import('./saju-expert-v11-v3-worker.js');
+       const {loadPinnedExpertV11V3,v3Trust}=await import('./saju-expert-v11-v3-adapter.js');
+       const workerPassword=randomBytes(24).toString('hex');
+       await admin.query("alter role expert_v11_fixture_worker password '"+workerPassword+"'");
+       const wp=pool('expert_v11_fixture_worker',workerPassword);
+       const source=generateKeyPairSync('ed25519'),request=generateKeyPairSync('ed25519'),issuer=generateKeyPairSync('ed25519');
+       const engine=loadPinnedExpertV11V3(),trust=v3Trust(source.publicKey,request.publicKey);
+       const {SAJU_NARRATIVE_ARTIFACT_KEY_ENV_V1:k}=await import('./saju-narrative-keyring-v1.js');
+       const keys=createSajuNarrativeEnvironmentKeyProviderV1({[k.activeKeyRef]:'fixture-checkout-final',[k.keyringJson]:JSON.stringify({'fixture-checkout-final':randomBytes(32).toString('base64')})});
+       const config={engine,trust,keys,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer.privateKey,verificationKey:issuer.publicKey}};
+       try{
+        // Keep the historical purchase unprocessed; its enrollment check above is the non-retroactivity proof.
+        const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{...config,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey});
+        const reader=new ExpertV11V3Reader(api,config);
+        for(const j of [job,chapterJob]){
+         expect(await worker.runOnce()).toBe('ready');
+         const m=await reader.metadata(actor,j.jobId);expect(m?.pdfAvailable).toBe(true);
+         const pdf=await reader.pdf(actor,j.jobId);expect(pdf.subarray(0,5).toString()).toBe('%PDF-');
+         expect((await admin.query("select evidence_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 month') at time zone 'Asia/Seoul' as month_ok,report_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok from expert_v11_foundation_private.v3_retention where job_id=$1",[j.jobId])).rows[0]).toEqual({month_ok:true,year_ok:true});
+         await expect(reader.pdf({userId:otherAuthId,subjectId:otherSubjectId},j.jobId)).rejects.toThrow();
+         console.log('V11_EXPERT_CHECKOUT_ISSUE_PDF_PASS',j===job?'base':'chapter',pdf.length);
+        }
+       }finally{await wp.end()}
+      }
+      if(process.env.MYEONGHA_V11_COMBINED_RECOVERY==='1'){console.log('COMBINED_EXPERT_FIXTURES_READY');return}
+      await fresh.cancel();
+      await expect(api.enqueue(actor,spec(fresh))).rejects.toThrow();
+      console.log('V3_CHECKOUT_RETENTION_AUTO_LINK_PASS');
+     }finally{await apiPool.end()}
+     return;
+    }
+    if(foundation&&ui){
+     const {runExpertV11UserRehearsal}=await import('../../../scripts/local/expert-v11-user-rehearsal.js');
+     await runExpertV11UserRehearsal({admin,pool:adapt(member),owner:{userId:authId,subjectId},
+      other:{userId:otherAuthId,subjectId:otherSubjectId},birthRevisionId:nextRevision,
+      purchase:(specialty,target,readingId)=>buy(specialty,target,readingId,true),
+      readLibrary:async(userId,sub)=>(await scoped(userId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[sub])).rows,
+      async erase(){
+       const deletionJobId=randomUUID(),outboxEventId=randomUUID();
+       await admin.query("update public.outbox_events set status='processed',processed_at=coalesce(processed_at,clock_timestamp()),locked_at=null,lock_owner=null,lease_expires_at=null where status<>'processed'");
+       await admin.query("select * from public.cmd_start_account_deletion_v1($1::uuid,$2::uuid,$3::text,$4::uuid)",[subjectId,deletionJobId,'v11-ui-erasure-'+deletionJobId,outboxEventId]);
+       const runtime=createAccountDeletionWorkerRuntimeV1({ports:createPostgresAccountDeletionWorkerPortsV1({pool:adapt(admin)}),authDeletionPort:{async deleteUser({authUserId:target}){expect(target).toBe(authId);await admin.query('delete from auth.users where id=$1',[target]);return {outcome:'deleted' as const}}}});
+       expect((await runtime.run({outboxEventId,lockOwner:'v11-ui-erasure-'+randomUUID(),leaseExpiresAt:new Date(Date.now()+120000).toISOString()})).worker.status).toBe('completed');
+       expect((await admin.query('select count(*)::int n from expert_v11_foundation_private.job where subject_id=$1',[subjectId])).rows[0].n).toBe(0);
+       expect((await admin.query('select count(*)::int n from expert_v11_foundation_private.pair_consent where subject_id=$1 or counterpart_subject_id=$1',[subjectId])).rows[0].n).toBe(0);
+       expect((await admin.query('select status from public.subjects where id=$1',[otherSubjectId])).rows[0].status).toBe('active');
+       console.log('EXPERT_V11_UI_ERASURE_PASS');
+      }});
+     return;
+    }
+    if(foundation){
+     const {verifyExpertV11FoundationPg}=await import('../../../scripts/local/verify-saju-expert-v11-foundation-pg.js');
+     const basePurchase=await buy('romance',base,undefined,true);
+     const pairPurchase=await buy('romance',{kind:'chapter',chapterId:'romance.develop'},basePurchase.f.readingId,true);
+     const singlePurchase=await buy('wealth',base,undefined,true);
+     for(const fixturePool of [admin,member,worker,owner,commerce])fixturePool.on('error',()=>{});
+     const restart=async()=>{
+      docker(['restart',containerName]);
+      for(let attempt=0;attempt<60;attempt++){
+       try{
+        docker(['exec',containerName,'pg_isready','-h','127.0.0.1','-U','postgres','-d',dbname]);
+        if(docker(['port',containerName,'5432/tcp'])!=='127.0.0.1:'+port)throw Error('EXPERT_V11_RESTART_PORT_CHANGED');
+        await admin.query('select 1');return;
+       }catch{await new Promise(resolve=>setTimeout(resolve,500));}
+      }
+      throw Error('EXPERT_V11_RESTART_UNAVAILABLE');
+     };
+     const preservation=await verifyExpertV11FoundationPg({admin,owner:{userId:authId,subjectId},
+      other:{userId:otherAuthId,subjectId:otherSubjectId},birthRevisionId:nextRevision,basePurchase,pairPurchase,singlePurchase,restart,
+      async purchaseOther(revisionId){
+       const otherRecordId=randomUUID();
+       await admin.query("insert into public.commerce_saju_records_v1(id,subject_id,birth_revision_id) values($1,$2,$3)",[otherRecordId,otherSubjectId,revisionId]);
+       return buy('academic',base,undefined,true,{subjectId:otherSubjectId,authId:otherAuthId,recordId:otherRecordId,
+        otherSubjectId:subjectId,otherAuthId:authId,otherLibraryEmpty:false});
+      }});
+     const deletionJobId=randomUUID(),outboxEventId=randomUUID();
+     await admin.query("update public.outbox_events set status='processed',processed_at=coalesce(processed_at,clock_timestamp()),locked_at=null,lock_owner=null,lease_expires_at=null where status<>'processed'");
+     await admin.query("select * from public.cmd_start_account_deletion_v1($1::uuid,$2::uuid,$3::text,$4::uuid)",[subjectId,deletionJobId,'foundation-v11-erasure-'+deletionJobId,outboxEventId]);
+     const runtime=createAccountDeletionWorkerRuntimeV1({ports:createPostgresAccountDeletionWorkerPortsV1({pool:adapt(admin)}),authDeletionPort:{async deleteUser({authUserId:target}){expect(target).toBe(authId);await admin.query('delete from auth.users where id=$1',[target]);return {outcome:'deleted' as const}}}});
+     expect((await runtime.run({outboxEventId,lockOwner:'foundation-v11-erasure-'+randomUUID(),
+      leaseExpiresAt:new Date(Date.now()+120000).toISOString()})).worker.status).toBe('completed');
+     expect((await admin.query('select id::text from expert_v11_foundation_private.job')).rows)
+      .toEqual([{id:preservation.otherJobId}]);
+     for(const table of ['archive','packet','raw_part','artifact']){
+      expect((await admin.query('select distinct job_id::text from expert_v11_foundation_private.'+table)).rows)
+       .toEqual([{job_id:preservation.otherJobId}]);
+     }
+     expect((await admin.query('select count(*)::int n from expert_v11_foundation_private.pair_consent')).rows[0].n).toBe(0);
+     await preservation.assertPreserved();
+     expect((await admin.query('select state from expert_v11_foundation_private.dispatch where job_id is null order by state')).rows)
+      .toEqual([{state:'settled'},{state:'settled'},{state:'unknown'}]);
+     expect((await admin.query('select status from public.subjects where id=$1',[otherSubjectId])).rows[0].status).toBe('active');
+     console.log('EXPERT_V11_FOUNDATION_PG_ERASURE_PASS');
+     return;
+    }
+    const person={subjectId,profile};
+    const engine=loadPinnedExpertV11(pinnedExpertV11Root());
+    const engineKey=generateKeyPairSync('ed25519'),serviceKey=generateKeyPairSync('ed25519');
+    const engineTrust={issuer:'saju-engine-synthetic',audience:'myeongha-adapter-synthetic',keyId:'synthetic-db-v11',engineCommit:SAJU_EXPERT_V11_COMMIT,verificationKey:engineKey.publicKey};
+    const issuer={keyId:'isolated-db-v11',verificationKey:serviceKey.publicKey,signingKey:serviceKey.privateKey};
+    const archives=new IsolatedExpertV11ArchiveRepository(admin,keyProvider);
+    const paidBase=await buy('wealth',base,undefined,true);
+    const paidChapter=await buy('wealth',chapter,paidBase.f.readingId,true);
+    const createArgs=(f:Fixture)=>({engine,person,grants:grants(f),engineTrust,engineSigningKey:engineKey.privateKey,issuer,binding:{subjectId,readingId:f.readingId,grantId:f.grantId,attemptId:randomUUID(),specialtyId:f.specialty,target:f.target,birthRevisionId:profile.currentRevision.revisionId,referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:1986,month:2},monthCount:1}}});
+    const ba=createArgs(paidBase.f),ca=createArgs(paidChapter.f);
+    const reunion=await seed('romance',{kind:'chapter',chapterId:'romance.reunion'});
+    await expect(admitSajuNarrativePurchaseV1({pool:adapt(member),verifiedEvidence:identity,mode,offerId:reunion,recordId,baseReadingId:paidBase.f.readingId,idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_OFFER_HELD');
+    const baseIssue=await archives.issue(ba);
+    expect(baseIssue.projection.length).toBe(4);
+    const savedBase=await archives.reopen(ba);
+    expect(savedBase.source).toBe(expertV11Digest(baseIssue.stored.issue));
+    console.log('EXPERT_V11_DB_BASE '+JSON.stringify({...baseIssue.metrics,...baseIssue.storage,chapters:baseIssue.projection.length}));
+    const issued=await archives.issue(ca);
+    expect(issued.projection.length).toBe(1);
+    await expect(archives.issue(ca)).rejects.toThrow();
+    const reopened=await archives.reopen(ca);
+    expect(reopened.source).toBe(expertV11Digest(issued.stored.issue));
+    expect(reopened.projection).toEqual(issued.projection);
+    console.log('EXPERT_V11_DB_CHAPTER '+JSON.stringify({...issued.metrics,...issued.storage,chapters:issued.projection.length,panelState:issued.projection[0]?.chapter.panel.state,coverage:issued.projection[0]?.chapter.panel.coverage}));
+    const beforeHeld=dispatches;
+    await expect(projectExpertV11ChapterForIsolatedNarrative({...ca,stored:reopened.stored})).rejects.toThrow('EXPERT_V11_PANEL_NOT_COMPATIBLE');
+    expect(dispatches).toBe(beforeHeld);
+    console.log('EXPERT_V11_WITHHELD_NO_DISPATCH');
+    const familyBase=await buy('family',base,undefined,true);
+    const familyTarget={kind:'chapter',chapterId:'family.parents'} as const;
+    const familyChapter=await buy('family',familyTarget,familyBase.f.readingId,true);
+    const fa=createArgs(familyChapter.f);
+    const familyIssued=await archives.issue(fa);
+    const familyReopened=await archives.reopen(fa);
+    expect(familyReopened.source).toBe(expertV11Digest(familyIssued.stored.issue));
+    console.log('EXPERT_V11_DB_POSITIVE '+JSON.stringify({...familyIssued.metrics,...familyIssued.storage,panelState:familyIssued.projection[0]?.chapter.panel.state,coverage:familyIssued.projection[0]?.chapter.panel.coverage}));
+    const src=await projectExpertV11ChapterForIsolatedNarrative({...fa,stored:familyReopened.stored});
+    const generation=make(familyChapter.f,SAJU_NARRATIVE_PROMPT_VERSION_V1,{source:src});
+    const before=dispatches;
+    const result=await generation.run();expect(result.state).toBe('ready');
+    expect((await generation.run()).state).toBe('already_ready');expect(dispatches-before).toBe(1);
+    const preview=await read(familyChapter.f);
+    expect(preview).toMatchObject({state:'ready',authority:'preview_only',sourcePayloadHash:'sha256:v1:'+familyReopened.source});
+    expect((await readSajuNarrativeArtifactV1({subjectId,readingId:familyChapter.f.readingId,specialtyId:'family',target:familyTarget,grants:grants(familyChapter.f),repository:repository().actual,keyProvider})).state).toBe('not_found');
+    await expect(archives.reopen({...fa,grants:grants(familyChapter.f,scoped(otherAuthId))})).rejects.toThrow();
+    await familyChapter.cancel();await expect(archives.reopen(fa)).rejects.toThrow();
+    await paidChapter.cancel();await expect(archives.reopen(ca)).rejects.toThrow();
+    expect((await archives.reopen(ba)).source).toBe(savedBase.source);
+    const deletionJobId=randomUUID(),outboxEventId=randomUUID();
+    await admin.query("update public.outbox_events set status='processed',processed_at=coalesce(processed_at,clock_timestamp()),locked_at=null,lock_owner=null,lease_expires_at=null where status<>'processed'");
+    await admin.query("select * from public.cmd_start_account_deletion_v1($1::uuid,$2::uuid,$3::text,$4::uuid)",[subjectId,deletionJobId,'expert-v11-erasure-'+deletionJobId,outboxEventId]);
+    const runtime=createAccountDeletionWorkerRuntimeV1({ports:createPostgresAccountDeletionWorkerPortsV1({pool:adapt(admin)}),authDeletionPort:{async deleteUser({authUserId:target}){expect(target).toBe(authId);await admin.query('delete from auth.users where id=$1',[target]);return {outcome:'deleted' as const}}}});
+    const deleted=await runtime.run({outboxEventId,lockOwner:'expert-v11-erasure-'+randomUUID(),leaseExpiresAt:new Date(Date.now()+120000).toISOString()});
+    expect(deleted.worker.status).toBe('completed');
+    expect((await admin.query('select count(*)::int n from expert_v11_private.issue_v1')).rows[0].n).toBe(0);
+    expect((await admin.query('select count(*)::int n from expert_v11_private.part_v1')).rows[0].n).toBe(0);
+    await expect(archives.reopen(ba)).rejects.toThrow();
+    console.log('EXPERT_V11_DB_E2E_PASS');
+    return;
+   }
+   if(ui){
+    const {runNarrativeUiRehearsal}=await import('../../../scripts/local/narrative-rehearsal-server.js');
+    const purchased: Awaited<ReturnType<typeof buy>>[]=[];
+    const pending=new Set<Promise<unknown>>();
+    const find=(id:string,specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft)=>purchased.find(x=>x.f.readingId===id&&x.f.specialty===specialty&&JSON.stringify(x.f.target)===JSON.stringify(target));
+    const owner=(e:unknown)=>typeof e==='object'&&e!==null&&'verifiedAuthUserId' in e&&e.verifiedAuthUserId===authId;
+    const readLibrary=async(e:unknown)=>{
+     const id=owner(e)?authId:otherAuthId,sub=owner(e)?subjectId:otherSubjectId;
+     const rows=await scoped(id).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[sub]);
+     return Promise.all(rows.rows.map(async row=>{
+      const target=row.chapter_id===null?base:{kind:'chapter' as const,chapterId:String(row.chapter_id)};
+      const f=find(String(row.reading_id),row.specialty as SajuNarrativeSpecialtyIdV1,target)?.f;
+      const result=f&&row.job_status==='held'?await read(f,'synthetic_fixture',id):null;
+      return {readingId:row.reading_id,specialtyId:row.specialty,chapterId:row.chapter_id,jobId:row.job_id,status:result?.state==='ready'?'ready':row.job_status,purchasedAt:new Date(row.purchased_at as string).toISOString()};
+     }));
+    };
+    const legacyMode=process.env.MYEONGHA_LEGACY_UI_FIXTURE==='explicit-local-only';
+    const legacyRows=legacyMode?(await admin.query("select substring(p.idempotency_key from 8) offer,p.id::text purchase_intent_id,p.subject_id::text,s.auth_user_id::text from public.purchase_intents p join public.subjects s on s.id=p.subject_id where p.idempotency_key in ('atomic-career','atomic-business','atomic-wealth','atomic-relationship','atomic-year','atomic-month','atomic-first-counterpart','atomic-additional-counterpart','atomic-relationship-plus-first','atomic-career-economy','atomic-basic','atomic-basic-year','atomic-basic-month','atomic-basic-year-month') order by p.idempotency_key")).rows:[];
+    if(legacyMode){expect(legacyRows).toHaveLength(14);expect(new Set(legacyRows.map(x=>x.subject_id)).size).toBe(1)}
+    try{
+     await runNarrativeUiRehearsal({
+      pool:adapt(member),ownerId:legacyMode?String(legacyRows[0].auth_user_id):authId,otherId:otherAuthId,ownerSubject:legacyMode?String(legacyRows[0].subject_id):subjectId,otherSubject:otherSubjectId,
+      ...(legacyMode?{legacyOrders:legacyRows.map(x=>({offer:String(x.offer),purchaseIntentId:String(x.purchase_intent_id)}))}:{}),
+      active:async id=>(await admin.query("select 1 from public.subjects where auth_user_id=$1 and status='active'",[id])).rowCount===1,
+      async purchase(specialty,target,readingId){
+       const existing=purchased.find(x=>x.f.specialty===specialty&&JSON.stringify(x.f.target)===JSON.stringify(target)&&(target.kind==='base'||x.f.readingId===readingId));
+       if(existing)throw Error('ALREADY_PURCHASED');
+       purchased.push(await buy(specialty,target,readingId,true));
+      },
+      library:{read:readLibrary},
+      reader:{async read(i){
+       const f=find(i.readingId,i.specialtyId,i.target)?.f;
+       return f?read(f,'synthetic_fixture',owner(i.identityEvidence)?authId:otherAuthId):{state:'not_found'};
+      }},
+      generation:{async request(i){
+       if(!owner(i.identityEvidence))return {state:'not_found'};
+       const f=find(i.readingId,i.specialtyId,i.target)?.f;if(!f)return {state:'not_found'};
+       if(!await grants(f).resolve({subjectId,readingId:f.readingId,specialtyId:f.specialty,target:f.target,originatingGrantId:f.grantId}))return {state:'not_found'};
+       const run=make(f,SAJU_NARRATIVE_PROMPT_VERSION_V1,{duringTransport:()=>new Promise(r=>setTimeout(r,f.specialty==='business'?30000:1800))});
+       let resolveJob!:(id:string)=>void,rejectJob!:(e:unknown)=>void;
+       const registered=new Promise<string>((r,j)=>{resolveJob=r;rejectJob=j});
+       const task=generateSajuNarrativeSyntheticArtifactV1({...run.input,onPhase:(phase,id)=>{if(phase==='job_registered')resolveJob(id)}});
+       pending.add(task);void task.then(result=>{console.log('UI_DB_GENERATION_RESULT',result.state);if(result.state==='held')rejectJob(Error(result.code));},rejectJob).finally(()=>pending.delete(task));
+       const jobId=await registered;
+       return {state:'queued',jobId};
+      }},
+      jobs:{async read(i){
+       const id=owner(i.identityEvidence)?authId:otherAuthId,sub=owner(i.identityEvidence)?subjectId:otherSubjectId;
+       const r=await scoped(id).query("select j.job_id::text,j.status,j.attempt,j.failure_code,(select a.artifact_id::text from public.saju_narrative_artifacts_v1 a where a.job_id=j.job_id and a.status='ready' limit 1) artifact_id from public.saju_narrative_generation_jobs_v1 j where j.subject_id=$1 and j.job_id=$2",[sub,i.jobId]);
+       const row=r.rows[0];if(!row)return {state:'not_found'};
+       return {state:'found',jobId:String(row.job_id),status:row.status as 'ready',attempt:Number(row.attempt),failureCode:row.failure_code as string|null,artifactId:row.artifact_id as string|null};
+      }},
+      async cancelChapter(){const c=purchased.find(x=>x.f.target.kind==='chapter');if(!c)throw Error('NO_CHAPTER');await c.cancel();},
+      async cancelBase(){
+        if(legacyMode){
+         const order=legacyRows.find(x=>x.offer==='wealth');expect(order).toBeDefined();
+         const c=await admin.connect();
+         try{
+          expect((await c.query('select current_database() name')).rows[0].name).toBe('myeongha_saju_sandbox_v1');
+          const source=readFileSync('test/db/approved_saju_purchase_fixtures.sql','utf8').replace(/\r\n/g,'\n');
+          const start=source.indexOf('create function pg_temp.approved_fixture_full_cancellation(');
+          const end=source.indexOf('\n$function$;',start)+'\n$function$;'.length;
+          expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start);
+          await c.query(source.slice(start,end));
+          const receipt=await c.query('select id::text from public.commerce_receipts where purchase_intent_id=$1::uuid',[order!.purchase_intent_id]);
+          expect(receipt.rows).toHaveLength(1);
+          const result=await c.query('select pg_temp.approved_fixture_full_cancellation($1::uuid,clock_timestamp()) result',[receipt.rows[0].id]);
+          expect(result.rows[0].result.disposition).toBe('revoked');
+         }finally{c.release()}
+         return;
+        }
+        const b=purchased.find(x=>x.f.specialty==='business'&&x.f.target.kind==='base');if(!b)throw Error('NO_BASE');await b.cancel();
+       },
+      async erase(){
+       await Promise.all([...pending]);
+       expect((await admin.query("select status from public.subjects where id=$1",[otherSubjectId])).rows[0].status).toBe('active');
+       await admin.query("update public.outbox_events set status='processed',processed_at=coalesce(processed_at,clock_timestamp()),locked_at=null,lock_owner=null,lease_expires_at=null where status<>'processed'");
+       const deletionJobId=randomUUID(),outboxEventId=randomUUID();
+       await admin.query("select * from public.cmd_start_account_deletion_v1($1::uuid,$2::uuid,$3::text,$4::uuid)",[subjectId,deletionJobId,'ui-erasure-'+deletionJobId,outboxEventId]);
+       const runtime=createAccountDeletionWorkerRuntimeV1({ports:createPostgresAccountDeletionWorkerPortsV1({pool:adapt(admin)}),authDeletionPort:{async deleteUser({authUserId:target}){expect(target).toBe(authId);await admin.query('delete from auth.users where id=$1',[target]);return {outcome:'deleted' as const}}}});
+       const result=await runtime.run({outboxEventId,lockOwner:'ui-erasure-'+randomUUID(),leaseExpiresAt:new Date(Date.now()+120000).toISOString()});
+       expect(result.worker).toMatchObject({status:'completed',dbFinalizerInvoked:true,authDeletionInvoked:true});
+       expect((await admin.query('select count(*)::int n from public.saju_narrative_artifacts_v1 where subject_id=$1',[subjectId])).rows[0].n).toBe(0);
+       expect((await admin.query('select count(*)::int n from public.saju_narrative_generation_jobs_v1 where subject_id=$1',[subjectId])).rows[0].n).toBe(0);
+       expect((await admin.query("select status from public.subjects where id=$1",[otherSubjectId])).rows[0].status).toBe('active');
+       expect((await admin.query('select 1 from auth.users where id=$1',[otherAuthId])).rowCount).toBe(1);
+       console.log('UI_DB_ERASURE_VERIFIED');
+      },
+      async audit(){
+       const rows=await admin.query("select count(*)::int as artifacts,count(*) filter(where body_ciphertext is not null and body_auth_tag is not null and key_ref is not null)::int as encrypted,count(*) filter(where metadata_jsonb ? 'validatedSections')::int as plaintext from public.saju_narrative_artifacts_v1 where subject_id=$1",[subjectId]);
+       return {...rows.rows[0],dispatches,grants:purchased.length};
+      }
+     });
+    }finally{await Promise.allSettled([...pending]);}
+    return;
+   }
+   const results=[];
+   const unboughtChapter={kind:'chapter',chapterId:'wealth.accumulate'} as const;
+   const unboughtOffer=await seed('wealth',unboughtChapter);
+   const unboughtArgs={pool:adapt(member),verifiedEvidence:identity,mode,offerId:unboughtOffer,recordId,idempotencyKey:randomUUID()};
+   await expect(admitSajuNarrativePurchaseV1({...unboughtArgs,baseReadingId:randomUUID()})).rejects.toThrow('NARRATIVE_BASE_PURCHASE_REQUIRED');
+   for(const p of SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1)results.push(await buy(p.specialtyId,base));
+   expect(results).toHaveLength(9);
+   const wealth=results.find(r=>r.f.specialty==='wealth')!;
+   const business=results.find(r=>r.f.specialty==='business')!;
+   await expect(admitSajuNarrativePurchaseV1({...unboughtArgs,baseReadingId:business.f.readingId})).rejects.toThrow('NARRATIVE_BASE_PURCHASE_REQUIRED');
+   expect(await grants(wealth.f).resolve({subjectId,readingId:wealth.f.readingId,specialtyId:'wealth',target:chapter,originatingGrantId:wealth.f.grantId})).toBeNull();
+   const add=await buy('wealth',chapter,wealth.f.readingId);
+   expect(add.f.grantId).not.toBe(wealth.f.grantId);
+   expect(await grants(add.f).resolve({subjectId,readingId:add.f.readingId,specialtyId:'wealth',target:unboughtChapter,originatingGrantId:add.f.grantId})).toBeNull();
+   expect(await grants(add.f).resolve({subjectId,readingId:add.f.readingId,specialtyId:'wealth',target:base,originatingGrantId:add.f.grantId})).toBeNull();
+   expect((await read({...add.f,target:unboughtChapter})).state).toBe('not_found');
+   await add.cancel();
+   expect((await read(wealth.f)).state).toBe('ready');
+   await wealth.cancel();
+   expect((await read(fixtures.find(f=>f.specialty==='wealth'&&f.legacy)!)).state).toBe('ready');
+   const heldOffer=await seed('health',{kind:'chapter',chapterId:'health.sleep'},false);
+   await expect(admitSajuNarrativePurchaseV1({pool:adapt(member),verifiedEvidence:identity,mode,offerId:heldOffer,recordId,baseReadingId:randomUUID(),idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_OFFER_HELD');
+  }finally{await commerce.end();}
+ }
+ if(process.env.MYEONGHA_V3_RETENTION_POLICY==='1')it('V11 checkout retention policy linkage',()=>verifiedCommerceFixture(false,true,true,true),process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'?600000:90000);
+ it('issues nine new base purchases and an independent chapter through verified Commerce, replays and revokes exact grants',()=>verifiedCommerceFixture(),60000);
+ if(process.env.MYEONGHA_EXPERT_V11_DB==='explicit-local-only')it('V11 actual engine purchase archive',()=>verifiedCommerceFixture(false,true),240000);
+ if(process.env.MYEONGHA_EXPERT_V11_FOUNDATION_PG==='explicit-local-only')it('V11 foundation PG pair issuance and recovery',()=>verifiedCommerceFixture(false,true,true),600000);
+ if(process.env.MYEONGHA_EXPERT_V11_USER_UI==='explicit-local-only')it('V11 foundation live user surfaces',()=>verifiedCommerceFixture(true,true,true),1800000);
+  if(process.env.MYEONGHA_LOCAL_NARRATIVE_REHEARSAL==='explicit-local-only')it('live UI to DB narrative rehearsal',()=>verifiedCommerceFixture(true),process.env.MYEONGHA_LEGACY_UI_FIXTURE==='explicit-local-only'?1200000:600000);
+ it('runs the real account-deletion worker and erases narrative bodies while retaining anonymized cost evidence',async()=>{
+  const f=fixtures[0]!;
+  const attemptsBefore=await admin.query("select count(*)::int n from narrative_cost_private.attempts_v1 where job_id in(select job_id from public.saju_narrative_generation_jobs_v1 where subject_id=$1)",[subjectId]);
+  const budgetBefore=await admin.query("select reserved_micro_usd::text reserved,spent_micro_usd::text spent from narrative_cost_private.budget_v1 where id");
+  await admin.query("update public.outbox_events set status='processed',processed_at=coalesce(processed_at,clock_timestamp()),locked_at=null,lock_owner=null,lease_expires_at=null where status<>'processed'");
+  const deletionJobId=randomUUID(),outboxEventId=randomUUID(),lockOwner='narrative-erasure-'+randomUUID();
+  const started=await admin.query("select * from public.cmd_start_account_deletion_v1($1::uuid,$2::uuid,$3::text,$4::uuid)",[subjectId,deletionJobId,'narrative-erasure-'+deletionJobId,outboxEventId]);
+  expect(started.rows[0]).toMatchObject({deletion_job_id:deletionJobId,deletion_job_status:'running',replayed:false});
+  expect((await read(f)).state).toBe('not_found');
+  let authDeleteCalls=0;
+  const runtime=createAccountDeletionWorkerRuntimeV1({
+   ports:createPostgresAccountDeletionWorkerPortsV1({pool:adapt(admin)}),
+   authDeletionPort:{async deleteUser({authUserId:target}){expect(target).toBe(authId);authDeleteCalls++;await admin.query('delete from auth.users where id=$1',[target]);return {outcome:'deleted' as const};}},
+  });
+  const result=await runtime.run({outboxEventId,lockOwner,leaseExpiresAt:new Date(Date.now()+120000).toISOString()});
+  expect(result.worker).toMatchObject({status:'completed',dbFinalizerInvoked:true,authDeletionInvoked:true,authDeletionOutcome:'deleted',completionInvoked:true});
+  expect(authDeleteCalls).toBe(1);
+  const subject=await admin.query("select status,auth_user_id::text from public.subjects where id=$1",[subjectId]);
+  expect(subject.rows[0]).toEqual({status:'deleted',auth_user_id:null});
+  expect((await admin.query('select count(*)::int n from commerce_saju_private.narrative_purchase_scope_v1 where subject_id=$1',[subjectId])).rows[0].n).toBe(0);
+  const deletion=await admin.query("select status,finalization_policy_version,db_finalized_at is not null finalized from public.data_deletion_jobs where id=$1",[deletionJobId]);
+  expect(deletion.rows[0]).toEqual({status:'completed',finalization_policy_version:'account-deletion-finalization-v1',finalized:true});
+  const jobs=await admin.query("select count(*)::int n from public.saju_narrative_generation_jobs_v1 where subject_id=$1",[subjectId]);
+  const artifacts=await admin.query("select count(*)::int n from public.saju_narrative_artifacts_v1 where subject_id=$1",[subjectId]);
+  expect(jobs.rows[0].n).toBe(0);expect(artifacts.rows[0].n).toBe(0);
+  const retained=await admin.query("select count(*)::int total,count(*) filter(where job_id is null)::int detached,count(*) filter(where erasure_job_ref ~ '^[a-f0-9]{64}$')::int anonymized,count(*) filter(where dispatch='unknown' and state='reserved')::int unknown_reserved from narrative_cost_private.attempts_v1 where erasure_job_ref is not null");
+  expect(retained.rows[0]).toMatchObject({total:attemptsBefore.rows[0].n,detached:attemptsBefore.rows[0].n,anonymized:attemptsBefore.rows[0].n,unknown_reserved:2});
+  const budgetAfter=await admin.query("select reserved_micro_usd::text reserved,spent_micro_usd::text spent from narrative_cost_private.budget_v1 where id");
+  expect(budgetAfter.rows[0]).toEqual(budgetBefore.rows[0]);
+  const auth=await admin.query("select count(*)::int n from auth.users where id=$1",[authId]);expect(auth.rows[0].n).toBe(0);
+  const other=await admin.query("select status,auth_user_id::text from public.subjects where id=$1",[otherSubjectId]);
+  expect(other.rows[0]).toEqual({status:'active',auth_user_id:otherAuthId});
+  const event=await admin.query("select status from public.outbox_events where id=$1",[outboxEventId]);expect(event.rows[0].status).toBe('processed');
+ });
+});
+
+it.skipIf(!enabled||!crashChild)('isolated generation crash child checkpoint',async()=>{
+ const x=JSON.parse(crashChild!);
+ const pointer=process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!;
+ const cfg=JSON.parse(readFileSync(pointer,'utf8'));
+ if(!/^myeongha-narrative-fixture-[a-f0-9]{12}$/.test(cfg.name)||cfg.database!=='myeongha_saju_sandbox_v1'||x.db!==cfg.database||!/^crash-[a-f0-9-]{36}\.json$/.test(x.marker.split(/[\\/]/).pop())||dirname(x.marker)!==dirname(pointer))throw Error('CRASH_CHILD_FIXTURE_INVALID');
+ if(!['default','desktop-linux'].includes(docker(['context','show'])))throw Error('CRASH_CHILD_NONLOCAL_DOCKER');
+ const info=JSON.parse(docker(['inspect',cfg.name]))[0];
+ if(info.Config.Labels['myeongha.narrative']!=='disposable-local-only'||info.NetworkSettings.Ports['5432/tcp'][0].HostIp!=='127.0.0.1'||Number(info.NetworkSettings.Ports['5432/tcp'][0].HostPort)!==x.port)throw Error('CRASH_CHILD_UNSAFE_TARGET');
+ port=x.port;dbname=x.db;subjectId=x.fixture.subjectId;authId=x.fixture.authId;
+ member=pool('narrative_fixture_member',x.memberPassword);worker=pool('narrative_fixture_worker',x.workerPassword);
+ if(x.phase==='read_rotated'){
+  try{const keys=createSajuNarrativeEnvironmentKeyProviderV1({MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'fixture-key-2',MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:x.keyring});
+   expect((await read(x.fixture,'synthetic_fixture',authId,keys)).state).toBe('ready');
+   expect((await read(x.rotated,'synthetic_fixture',authId,keys)).state).toBe('ready');
+  }finally{await member.end();await worker.end();}return;
+ }
+ const checkpoint=async(phase:string)=>{
+  if(x.phase!==phase)return;
+  writeFileSync(x.marker,JSON.stringify({phase,pid:process.pid}),{flag:'wx'});
+  await new Promise<void>(()=>{});
+ };
+ const h=make(x.fixture,SAJU_NARRATIVE_PROMPT_VERSION_V1,{duringTransport:()=>checkpoint('provider_in_flight')});
+ const keyProvider=createSajuNarrativeEnvironmentKeyProviderV1({MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'fixture-key-1',MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:x.keyring});
+ const repo={...h.input.repository};
+ if(x.phase==='artifact_insert_uncommitted'){
+  const sql:SajuNarrativeSqlClientV1={async query<R extends Record<string,unknown>>(query:string,values?:readonly unknown[]){
+   return executePostgresSubjectTransactionV1({pool:adapt(member),verifiedEvidence:{kind:'member',verifiedAuthUserId:authId},execute:async({client})=>{
+    const result=await client.query<R>(query,values);
+    if(query.startsWith('insert into public.saju_narrative_artifacts_v1')&&result.rows.length===1)await checkpoint('artifact_insert_uncommitted');
+    return result;
+   }});
+  }};
+  const real=new PostgresSajuNarrativeArtifactRepositoryV1(sql,true);
+  repo.saveArtifact=i=>real.saveArtifact(i);
+ }
+ try{
+  await generateSajuNarrativeSyntheticArtifactV1({...h.input,keyProvider,repository:repo,onPhase:(phase)=>checkpoint(phase)});
+  throw Error('EXPECTED_CRASH_CHECKPOINT_NOT_REACHED');
+ }finally{await member.end();await worker.end();}
+},60000);

@@ -642,3 +642,46 @@ export {
   type CharacterMemoryRetrievedRecordV1,
   type RetrieveCharacterWorkingMemoryInputV1,
 } from './character-memory-retrieval-v1.js';
+
+export {
+  SAJU_NARRATIVE_BASE_SECTIONS_V1,
+  SAJU_NARRATIVE_COMPATIBILITY_EXTENSION_V1,
+  SAJU_NARRATIVE_ENGINE_CHAPTER_CANDIDATES_V1,
+  SAJU_NARRATIVE_ENGINE_SNAPSHOT_V1,
+  SAJU_NARRATIVE_LEGACY_APPROVED_OFFER_COUNT_V1,
+  SAJU_NARRATIVE_LEGACY_OVERALL_OFFER_IDS_V1,
+  SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1,
+  SAJU_NARRATIVE_TEMPORAL_PRODUCTS_V1,
+  getSajuNarrativeChapterSupportCountsV1,
+  getSajuNarrativeCharacterPolicyV1,
+  getSajuNarrativeEditionRefV1,
+  getSajuNarrativeNarratorPolicyRefV1,
+  getSajuNarrativeEngineChapterCandidateV1,
+  getSajuNarrativeSpecialtyProductV1,
+  isLegacyOfferRetainedForHistoricalAccessV1,
+  isLegacyOverallSajuOfferHiddenFromNarrativeCatalogV1,
+  isSajuNarrativeEngineChapterSellableV1,
+  type SajuNarrativeBaseSectionV1,
+  type SajuNarrativeChapterSupportV1,
+  type SajuNarrativeEngineChapterCandidateV1,
+  type SajuNarrativeSpecialtyIdV1,
+  type SajuNarrativeSpecialtyProductV1,
+} from './saju-narrative-product-policy-v1.js';
+
+
+export {
+  SAJU_NARRATIVE_COMPATIBILITY_AUTHORITY_V1,
+  SAJU_NARRATIVE_ENGINE_CHAPTER_AUTHORITY_MATRIX_V1,
+  SAJU_NARRATIVE_ENGINE_SUPPORT_MATRIX_VERSION_V1,
+  SAJU_NARRATIVE_ENGINE_SUPPORT_MATRIX_V1,
+  getSajuNarrativeEngineChapterAuthorityCountsV1,
+  getSajuNarrativeEngineSupportEntryV1,
+  isSajuNarrativeSpecialtyOfficiallySupportedV1,
+  type SajuNarrativeEngineChapterAuthorityEntryV1,
+  type SajuNarrativeEngineSupportEntryV1,
+  type SajuNarrativeOfficialSourceModeV1,
+  type SajuNarrativeOfficialSupportStateV1,
+} from './saju-narrative-engine-support-matrix-v1.js';
+
+export * from './saju-v11-retention-policy-v1.js';
+export * from './saju-v11-temporal-product-policy-v1.js';

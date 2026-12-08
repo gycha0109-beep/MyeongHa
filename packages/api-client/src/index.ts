@@ -56,6 +56,7 @@ export {
   type MemoryPageV1,
   type ReadingHistoryItemV1,
   readOfficialReadingRecordV1,
+  recordTimestampOrderV1,
   readApprovedSajuPurchaseReadingsV1,
   parseOfficialReadingIdV1,
   type OfficialReadingRecordV1,
@@ -103,6 +104,19 @@ export {
   type GuestPromotionReceiptV1,
 } from './guest-promotion.js';
 
+
+export {
+  readSajuNarrativeCatalogV1,
+  requestSajuNarrativeGenerationV1,
+  readSajuNarrativeArtifactV1,
+  readSajuNarrativeJobStatusV1,
+  type SajuNarrativeCatalogV1,
+  type SajuNarrativeGenerationRequestV1,
+  type SajuNarrativeGenerationReceiptV1,
+  type SajuNarrativeReaderResponseV1,
+  type SajuNarrativeJobStatusV1,
+} from './saju-narrative.js';
+export * from './saju-narrative-surface.js';
 
 export {
   SAJU_PREVIEW_READING_TEXTS_V1,
@@ -183,3 +197,5 @@ export {
   type DigitalReadingWithdrawalClaimStatusV1,
   type DigitalReadingWithdrawalClaimStatusResponseV1,
 } from './withdrawal-claims.js';
+
+export * from './saju-temporal-retention.js';

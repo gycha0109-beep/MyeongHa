@@ -9,6 +9,7 @@ const htmlEntries = [
   'index.html',
   'error.html',
   'hall.html',
+  'narrative.html',
   'auth.html',
   'birth.html',
   'chat-hub.html',
@@ -22,13 +23,17 @@ const htmlEntries = [
   'owner-portone-sandbox.html',
 ] as const;
 
-export default defineConfig({
+export default defineConfig(({command,mode}) => {
+ const rehearsal=mode==='narrative-rehearsal';
+ if(rehearsal&&(command!=='serve'||process.env.MYEONGHA_LOCAL_NARRATIVE_REHEARSAL!=='explicit-local-only'))throw Error('LOCAL_REHEARSAL_ONLY');
+ return {
   root: webRoot,
-  plugins: [react()],
+  plugins: [react(), ...(rehearsal?[{name:'isolated-narrative-rehearsal',enforce:'pre' as const,resolveId(id:string){if(id.endsWith('/narrative-rehearsal.js'))return resolve(repositoryRoot,'scripts/local/narrative-rehearsal-client.ts');}}]:[])],
   server: {
     host: '127.0.0.1',
     port: 4173,
     strictPort: true,
+    ...(rehearsal?{proxy:{'/api/':'http://127.0.0.1:4179','/__narrative_rehearsal':'http://127.0.0.1:4179'}}:{}),
   },
   preview: {
     host: '127.0.0.1',
@@ -45,4 +50,5 @@ export default defineConfig({
       ),
     },
   },
+ };
 });

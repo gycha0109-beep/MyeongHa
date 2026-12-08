@@ -19,7 +19,7 @@
 | `P0-SA-01` | Saju transport | **DECIDED** | authenticated internal HTTP service; calculation-only V1; no `/api/readings` activation |
 | `P0-CM-01` | Commerce launch rail | **DECIDED** | Web + one-off only for launch MVP; no subscription/bundle/native-store billing |
 | `P0-CM-02` | Web payment provider / PSP | **DECIDED** | PortOne V2; canonical provider key `portone_v2`; server lookup authority at `api.portone.io`; live merchant/credential/Production activation remains separately gated |
-| `P0-CM-03` | Saju-page-wide launch scope / paid Product & Capability catalog | **OPEN-P0 (activation)** | Product Owner direction: 사주 페이지 전체 공개 및 유료 서비스 운영 준비, 단일 최초 상품 한정 출시 아님. 현재 구체화된 inactive Product = `standard.love_relationship`, 정가 KRW 8,900 결정; 다른 상품의 가격·제공 조건은 개별 결정. Reader 별도 선택; Offer/Charge Terms 및 각 상품의 판매 활성화는 미승인; 역사적 `saju.general_natal.deep.v1` 후보는 폐기 |
+| `P0-CM-03` | V1.1 launch product pricing and period / individual activation | **DECIDED (policy) / OPEN-P0 (activation)** | 2026-12-05 승인 정본: 기본 9,900원 / 단일 심화 4,900원 / 양자 심화 9,900원 / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. [승인 정본](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) |
 | `P0-CM-04` | Guest purchase ownership / continuity | **SUPERSEDED** | 2026-11-07 `P0-CM-05`로 대체. Guest 유료 구매 허용은 더 이상 유효하지 않으며 기존 기록의 owner/provenance 보존에만 역사적으로 적용 |
 | `P0-CM-05` | Guest free access / Member-only paid purchase | **DECIDED** | Guest는 무료 오늘의 운세와 추후 지정할 무료 사주 상품 1종만 이용. 모든 유료 구매는 활성 로그인 Member 필수. Guest 유료 Purchase Intent·Payment Attempt·결제·권한 발급 금지 |
 | `P0-AI-01` | AI provider/model/fallback | **OPEN-P0** | provider, model family, fallback, grounded-response validation implementation |
@@ -238,79 +238,35 @@ rollback_or_change_policy: replacing PortOne V2, adding an equal launch provider
 record: docs/COMMERCE_WEB_PSP_DECISION_V1.md
 ```
 
-### P0-CM-03 — Saju page full-scope launch direction / individual Product activation HOLD
+### P0-CM-03 — V1.1 상품 가격·제공 기간 승인 / 개별 판매 활성화 HOLD
+
+[2026-12-05 상품 정책 승인 정본](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md)
 
 ```yaml
 id: P0-CM-03
-status: OPEN-P0
-candidate_updated_at: 2026-09-19
-scope_direction_approved_at: 2026-10-16
-scope_direction: saju_page_full_public_opening_and_paid_services_preparation
-scope_boundary: all_saju_page_sections_in_launch_plan_not_automatic_sale_activation
-pricing_boundary: existing_8900_krw_applies_only_to_standard_love_relationship
-current_candidate:
-  product_key: standard.love_relationship
-  consumer_name: 연애·관계
-  product_type: reading
-  enabled: false
-  reading_intent:
-    domain: relationship
-    period: natal
-    variant: general
-  reader_selection:
-    mode: required
-    product_reader_separation: true
-    purchase_unit: topic_reader_reading
-    persistence: purchase_intent_reader_selections
-  capability:
-    capability_set_version: v1
-    entitlement_key: reading.standard.love_relationship.unit.v1
-    meaning: one purchased Reader-bound Standard Reading unit
-  price_authority:
-    status: decided_product_owner
-    decided_at: 2026-09-19
-    currency: KRW
-    list_price_minor: 8900
-    offer_created: false
-    charge_terms_created: false
-    executable_charge_authority: false
-stale_candidate:
-  product_key: saju.general_natal.deep.v1
-  historical_price: KRW_9900
-  disposition: forward_retired
-  historical_migration_rewritten: false
-catalog_activation:
-  product_enabled: false
-  saleable_offer_exists: false
-  checkout_activation: forbidden
-upstream_gate:
-  repository: gycha0109-beep/Saju
-  evidence: docs/product/22-production-interpretation-authority-audit.md
-  fresh_state: PRODUCTION_INTERPRETATION_AUTHORITY_BLOCKED
-  public_reading_runtime: BLOCKED
-activation_requires:
-  - production-authorized relationship + natal/general interpretation authority
-  - public Product Reading transport/finalization/grounding admission
-  - atomic Purchase Intent + Reader selection command/runtime
-  - verified payment -> purchase-backed grant -> Reader-bound Reading unit fulfillment
-  - entitlement-gated Reading creation and immutable artifact binding
-  - reread/reference authorization for owned Reading artifacts
-  - Offer/charge-terms materialization for the decided KRW 8,900 Product price
-  - PortOne sandbox E2E for the exact enabled Offer
-invariants:
-  - Product is the Topic; Reader is not encoded into Product/Offer SKU identity
-  - all normal eligible Characters may use the same Standard Topic contract
-  - Reader lens must not change Saju source truth
-  - unpaid or PLUS-only access cannot create this paid Reading
-  - existing Reading reference does not authorize another Reader to regenerate it
-  - Commerce must not invent missing Saju claims
-  - historical migrations are never rewritten to erase stale candidates
-record: docs/STANDARD_LOVE_RELATIONSHIP_PRODUCT_V1.md
-tracking: issue #1068
+policy_status: DECIDED
+policy_approved_at: 2026-12-05
+activation_status: OPEN-P0
+currency: KRW
+purchase_type: one_off
+base_price_minor: 9900
+single_chapter_price_minor: 4900
+pair_chapter_price_minor: 9900
+year_price_minor: 5900
+month_price_minor: 1900
+base_and_chapter_forecast_months: 12
+year_period: applicable_year
+month_period: applicable_month
+purchased_artifact_access: no_time_expiry_subject_to_existing_authority
+new_reference_time: separate_purchase
+new_comprehensive_sale: excluded
+new_reunion_sale: excluded
+subscription: excluded_at_launch
+forced_bundles: excluded
+operating_sale_and_official_issuance: HOLD
 ```
 
-The Product Owner now plans the **entire Saju page** as the public opening and paid-service preparation scope, rather than limiting launch planning to one 'first paid Product'. The existing `standard.love_relationship` record remains the currently specified inactive Commerce Product, with its KRW 8,900 list price decided; no price is implied for other Saju-page products. This record still deliberately leaves **sale activation, executable Charge Terms, Offer creation, and Product Reading runtime blocked**. Migration `1120_paid_general_natal_product_candidate.sql` remains immutable history; the supersession is forward-only in migration `1130_standard_love_relationship_reader_authority.sql`.
-
+신규 상품의 가격·제공 기간은 확정됐다. 실행 가능한 Offer/Charge Terms, 실제 판매 및 공식 발급은 별도 승인·검증이 필요하다. 기존 V1 상품과 결제/권한/발급 기록 및 마이그레이션 1120/1130은 변경하지 않는다. 기존 Product/Capability/Offer와 발급 권한, 구매권·환불·개인정보 및 Reader 무결성 계약은 그대로 유지한다. 새 상품별 12개월 실행 검증, 서버 가격 권한, 결제 sandbox E2E, 실제 운영 서명·권한·배포 승인은 별도 출시 조건이다.
 ### P0-CM-04
 
 ```yaml
@@ -660,7 +616,7 @@ record: docs/operations/POSTGRES_DR_READINESS_STATUS_V1.md
 
 `P0-CM-02` exact Web PSP is now **DECIDED: PortOne V2**. This closes provider selection only; live merchant/PG/channel/credential readiness and Production activation remain independent gates.
 
-`P0-CM-03` remains explicitly open for **individual Product sale activation**. The Product Owner's launch plan covers the entire Saju page, not only a first paid Product. The currently specified inactive Commerce v2 Product is `standard.love_relationship`, with Reader identity selected separately and stored as sparse Purchase Intent provenance. The former `saju.general_natal.deep.v1` / KRW 9,900 candidate is historical and forward-retired. Product Owner list price is now **DECIDED: KRW 8,900**. No current saleable Offer or immutable Charge Terms exists, so the decided list price is not executable charge authority. Current Saju relationship Product Reading authority remains blocked, so Product activation must stay fail-closed.
+P0-CM-03: 2026-12-05 승인 정본: 기본 9,900원 / 단일 심화 4,900원 / 양자 심화 9,900원 / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. Policy approval is distinct from executable charge terms and individual operational activation. Existing historical commerce records remain immutable. See [SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md).
 
 `P0-CM-04` is a historical decision and is superseded by `P0-CM-05` for Guest paid-purchase eligibility. Current policy permits Guest access only to 무료 오늘의 운세 and one additional free Saju Product explicitly designated later; all paid Purchase Intent and Payment Attempt creation requires an active authenticated Member. Existing historical Guest-owned Commerce provenance is not rewritten.
 

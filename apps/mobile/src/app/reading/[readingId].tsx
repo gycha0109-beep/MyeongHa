@@ -1,11 +1,13 @@
 import {
   MyeongHaApiClientErrorV1,
   type OfficialReadingRecordV1,
+  type TemporalReadingRetentionV1,
 } from '@myeongha/api-client';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -15,6 +17,7 @@ import {
   View,
 } from 'react-native';
 
+import { saveAndOpenReadingPdf } from '@/features/narrative/narrative-pdf-storage';
 import { MobileOfficialReadingReaderEntry } from '@/features/reading/MobileOfficialReadingReaderEntry';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { mobileRecordsServiceV1 } from '@/features/records/native-mobile-records-service';
@@ -22,6 +25,7 @@ import {
   formatRecordDateV1,
   readingReaderLabelV1,
   readingTitleV1,
+  approvedReadingTitleV1,
 } from '@/features/records/records-view-model';
 import { mobileColors } from '@/ui/mobile-colors';
 import { MobileUiText } from '@/ui/MobileUiText';
@@ -32,7 +36,8 @@ import { useMobilePullRefreshV1 } from '@/ui/use-mobile-pull-refresh';
 
 type DetailStateV1 =
   | Readonly<{ kind: 'loading' }>
-  | Readonly<{ kind: 'ready'; record: OfficialReadingRecordV1 }>
+  | Readonly<{ kind: 'ready'; record: OfficialReadingRecordV1; retention?:TemporalReadingRetentionV1 }>
+  | Readonly<{kind:'expired'}>
   | Readonly<{ kind: 'error'; message: string; retryable: boolean }>;
 
 function errorState(error: unknown): Extract<DetailStateV1, { kind: 'error' }> {
@@ -79,6 +84,7 @@ function errorState(error: unknown): Extract<DetailStateV1, { kind: 'error' }> {
   });
 }
 
+const isExpired=(m:TemporalReadingRetentionV1)=>m.state==='expired'||m.reportDeleted||(m.expiresAt!==null&&Date.parse(m.expiresAt)<=Date.now());
 export default function OfficialReadingDetailScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
@@ -87,18 +93,27 @@ export default function OfficialReadingDetailScreen() {
   const [state, setState] = useState<DetailStateV1>({ kind: 'loading' });
   const focused = useRef(false);
   const requestEpoch = useRef(0);
+  const credentialEpoch=useRef(0),pdfOperation=useRef(false);
+  const [pdfNotice,setPdfNotice]=useState(''),[pdfBusy,setPdfBusy]=useState(false);
 
   const load = useCallback(async () => {
     const epoch = ++requestEpoch.current;
     setState(Object.freeze({ kind: 'loading' as const }));
     try {
       const record = await mobileRecordsServiceV1.readOfficialReading(readingId);
+      let retention:TemporalReadingRetentionV1|undefined;
+      if(record.approvedComponent==='year'||record.approvedComponent==='month'){
+        try{retention=await mobileRecordsServiceV1.readTemporalRetention?.(readingId)}catch(error){if(!(error instanceof MyeongHaApiClientErrorV1)||error.status!==404)throw error}
+      }
       if (focused.current && epoch === requestEpoch.current) {
-        setState(Object.freeze({ kind: 'ready' as const, record }));
+        setState(retention&&isExpired(retention)?{kind:'expired'}:Object.freeze({ kind: 'ready' as const, record,...(retention?{retention}:{}) }));
       }
     } catch (error) {
       if (focused.current && epoch === requestEpoch.current) {
-        setState(errorState(error));
+        if(error instanceof MyeongHaApiClientErrorV1&&error.status===404){
+          try{const m=await mobileRecordsServiceV1.readTemporalRetention?.(readingId);if(m&&isExpired(m)){if(focused.current&&epoch===requestEpoch.current)setState({kind:'expired'});return}}catch{}
+        }
+        if(focused.current&&epoch===requestEpoch.current)setState(errorState(error));
       }
     }
   }, [readingId]);
@@ -108,6 +123,8 @@ export default function OfficialReadingDetailScreen() {
   useFocusEffect(useCallback(() => {
     focused.current = true;
     const unsubscribe = subscribeMobileSubjectCredentialChangesV1(() => {
+      credentialEpoch.current++;
+      setPdfNotice('');
       // A verified credential mutation immediately hides the old archived
       // Reading, including while this route remains focused.
       requestEpoch.current += 1;
@@ -124,6 +141,28 @@ export default function OfficialReadingDetailScreen() {
     };
   }, [load]));
 
+  useEffect(()=>{credentialEpoch.current++;setPdfNotice('')},[readingId]);
+  useEffect(()=>{const sub=AppState.addEventListener('change',s=>{if(s==='active'&&focused.current)void load();else if(s!=='active'){requestEpoch.current++;setState({kind:'loading'})}});return()=>sub.remove()},[load]);
+  useEffect(()=>{
+    if(state.kind!=='ready'||!state.retention)return;
+    const epoch=requestEpoch.current;let stopped=false,busy=false;
+    const timer=setInterval(async()=>{if(stopped||busy||!focused.current)return;busy=true;
+      try{const next=await mobileRecordsServiceV1.readTemporalRetention?.(readingId);if(!stopped&&epoch===requestEpoch.current){if(!next||isExpired(next)){requestEpoch.current++;setState(next?{kind:'expired'}:{kind:'error',message:'현재 열람 권한을 확인할 수 없습니다.',retryable:true})}}}
+      catch{if(!stopped&&epoch===requestEpoch.current){requestEpoch.current++;setState({kind:'error',message:'현재 열람 권한을 확인할 수 없습니다.',retryable:true})}}finally{busy=false}
+    },10000);return()=>{stopped=true;clearInterval(timer)}
+  },[state,readingId]);
+  const download=async(m:TemporalReadingRetentionV1)=>{
+    if(pdfOperation.current||!focused.current)return;pdfOperation.current=true;setPdfBusy(true);setPdfNotice('');
+    const epoch=requestEpoch.current,credential=credentialEpoch.current;
+    try{
+      const latest=await mobileRecordsServiceV1.readTemporalRetention?.(readingId);
+      if(!latest||isExpired(latest)){if(epoch===requestEpoch.current)setState({kind:'expired'});return}
+      const bytes=await mobileRecordsServiceV1.downloadTemporalPdf?.(latest);
+      if(!bytes||epoch!==requestEpoch.current||credential!==credentialEpoch.current||!focused.current||AppState.currentState!=='active')return;
+      await saveAndOpenReadingPdf(bytes,'myeongha-'+m.component,()=>{if(credential===credentialEpoch.current)setPdfNotice('PDF를 저장했습니다.')});
+    }catch{if(credential===credentialEpoch.current)setPdfNotice('PDF를 저장하지 못했습니다.')}
+    finally{pdfOperation.current=false;setPdfBusy(false)}
+  };
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}
@@ -145,7 +184,7 @@ export default function OfficialReadingDetailScreen() {
         </Pressable>
 
         {state.kind === 'loading' ? (
-          <View style={styles.stateCard}>
+          <View accessibilityLiveRegion="polite" style={styles.stateCard}>
             <ActivityIndicator color={mobileColors.navy} />
             <MobileUiText style={styles.muted}>저장된 공식 풀이를 불러오는 중입니다…</MobileUiText>
           </View>
@@ -153,7 +192,7 @@ export default function OfficialReadingDetailScreen() {
 
         {state.kind === 'error' ? (
           <View style={styles.stateCard}>
-            <Text style={styles.error}>{t(state.message)}</Text>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" testID="official-reading-error" style={styles.error}>{t(state.message)}</Text>
             {state.retryable ? (
               <Pressable
                 accessibilityRole="button"
@@ -166,19 +205,22 @@ export default function OfficialReadingDetailScreen() {
           </View>
         ) : null}
 
+        {pdfNotice?<View style={styles.stateCard}><Text accessibilityLiveRegion="polite">{pdfNotice}</Text></View>:null}
+        {state.kind === 'expired' ? <View testID='official-temporal-expired' style={styles.stateCard}><MobileUiText>온라인 보관기간이 만료되었습니다. 이미 내려받은 PDF는 계속 소장할 수 있습니다.</MobileUiText></View>:null}
         {state.kind === 'ready' ? (
           <>
-            <View style={styles.headerCard}>
+            <View testID="official-reading-ready" style={styles.headerCard}>
               <Text style={styles.eyebrow}>OFFICIAL READING ARCHIVE</Text>
-              <Text style={styles.title}>{readingTitleV1(state.record.sajuDomain)}</Text>
+              <Text style={styles.title}>{approvedReadingTitleV1(state.record.sajuDomain,state.record.approvedComponent,locale) ?? t(readingTitleV1(state.record.sajuDomain))}</Text>
               <Text style={styles.meta}>
-                {formatRecordDateV1(state.record.completedAt)} · {readingReaderLabelV1(state.record.readerCharacterIds)}
+                {formatRecordDateV1(state.record.completedAt, locale)} · {readingReaderLabelV1(state.record.readerCharacterIds, locale)}
               </Text>
               <MobileUiText style={styles.authority}>
                 기록 · 당시 저장된 공식 사주 풀이를 그대로 다시 읽고 있습니다.
               </MobileUiText>
             </View>
 
+            {state.retention?<View style={styles.stateCard}><Text>{state.retention.expiresAt?'온라인 열람 기한: '+formatRecordDateV1(state.retention.expiresAt,locale):'기존 구매 조건 유지'}</Text>{state.retention.notices.length>0?<MobileUiText>만료 안내: PDF를 미리 저장해 주세요.</MobileUiText>:null}<Pressable testID="official-temporal-download" accessibilityRole="button" disabled={pdfBusy} onPress={()=>void download(state.retention!)} style={styles.retryButton}><MobileUiText style={styles.retryText}>무료 PDF 다운로드</MobileUiText></Pressable></View>:null}
             <View style={styles.readerCard}>
               <MobileUiText style={styles.readerCardTitle}>이 공식 Reading과 Reader</MobileUiText>
               <Text style={styles.readerCardText}>
@@ -206,7 +248,7 @@ export default function OfficialReadingDetailScreen() {
             {state.record.display.steps.map((step, index) => (
               <View key={`${String(index)}:${step.title}`} style={styles.readingCard}>
                 <Text style={styles.stepIndex}>{formatMobileUiCopy('읽기 {index}', { index: String(index + 1) }, locale)}</Text>
-                <Text style={styles.stepTitle}>{step.title}</Text>
+                <Text accessibilityRole="header" style={styles.stepTitle}>{step.title}</Text>
                 <Text style={styles.primaryText}>{step.primary}</Text>
 
                 {step.structure.length > 0 ? (

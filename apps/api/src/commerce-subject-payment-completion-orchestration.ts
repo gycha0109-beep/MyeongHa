@@ -1,3 +1,4 @@
+import { assertNarrativeCommerceModeV1, fulfillVerifiedSajuNarrativeReceiptV1, type NarrativeReceiptFulfillmentV1, type NarrativeCommerceModeV1 } from './commerce-verified-narrative-fulfillment-v1.js';
 import { fulfillVerifiedReaderReceiptV1 } from './commerce-verified-reader-fulfillment.js';
 import {
   fulfillVerifiedApprovedSajuReceiptV1,
@@ -38,6 +39,7 @@ export interface SubjectOwnedCommercePaymentCompletionV1 {
   readonly providerEventId: string;
   readonly replayed: boolean;
   readonly sajuFulfillment?: ApprovedSajuReceiptFulfillmentV1;
+  readonly narrativeFulfillment?: NarrativeReceiptFulfillmentV1;
   readonly readerFulfillment?: 'issued' | 'already_bound' | 'not_reader';
   /**
    * Safe product navigation ONLY, not live entitlement or an interpretation.
@@ -64,11 +66,16 @@ export async function executeSubjectOwnedCommercePaymentCompletionV1(input: {
   /** Explicit internal S2 only; public subject completion remains inactive. */
   readonly privateReaderReceiptFulfillmentEnabled?: boolean;
   readonly privateApprovedSajuReceiptFulfillmentEnabled?: boolean;
+  readonly privateNarrativeCommerceMode?: NarrativeCommerceModeV1;
 }): Promise<SubjectOwnedCommercePaymentCompletionV1> {
   if (input.approvedSajuSandbox === true && (input.commercePool === undefined || input.commercePool === input.pool)) {
     throw new Error('Approved Saju sandbox verification requires separate receipt persistence authority.');
   }
   const commercePool = input.commercePool ?? input.pool;
+  if (input.privateNarrativeCommerceMode !== undefined) {
+    const mode = input.privateNarrativeCommerceMode;
+    await executePostgresCommerceInternalTransactionV1({pool:commercePool,execute:({client})=>assertNarrativeCommerceModeV1(client,mode)});
+  }
   const verificationContext = await executePostgresSubjectTransactionV1({
     pool: input.pool,
     verifiedEvidence: input.verifiedEvidence,
@@ -100,13 +107,16 @@ export async function executeSubjectOwnedCommercePaymentCompletionV1(input: {
       }),
   });
 
-  const sajuFulfillment = input.privateApprovedSajuReceiptFulfillmentEnabled === true
+  const narrativeFulfillment = input.privateNarrativeCommerceMode === undefined ? undefined
+    : await fulfillVerifiedSajuNarrativeReceiptV1({pool:commercePool,receiptId:persisted.receiptId,evidence,mode:input.privateNarrativeCommerceMode});
+  const narrativeClaimed = narrativeFulfillment === 'granted' || narrativeFulfillment === 'replayed';
+  const sajuFulfillment = !narrativeClaimed && input.privateApprovedSajuReceiptFulfillmentEnabled === true
     ? await fulfillVerifiedApprovedSajuReceiptV1({
         pool: commercePool, receiptId: persisted.receiptId, evidence,
         ...(input.approvedSajuSandbox === true ? { isolatedOwnerSandbox: true } : {}),
       })
     : undefined;
-  const readerFulfillment = input.privateReaderReceiptFulfillmentEnabled === true
+  const readerFulfillment = !narrativeClaimed && input.privateReaderReceiptFulfillmentEnabled === true
     && (sajuFulfillment === undefined || sajuFulfillment === 'not_approved_saju')
     ? await fulfillVerifiedReaderReceiptV1({
         pool: commercePool,
@@ -120,6 +130,7 @@ export async function executeSubjectOwnedCommercePaymentCompletionV1(input: {
     providerEventId: persisted.providerEventId,
     replayed: persisted.replayed,
     ...(sajuFulfillment === undefined ? {} : { sajuFulfillment }),
+    ...(narrativeFulfillment === undefined ? {} : { narrativeFulfillment }),
     ...(input.privateReaderReceiptFulfillmentEnabled === true
       ? { readerFulfillment: readerFulfillment?.kind ?? 'not_reader' as const }
       : {}),

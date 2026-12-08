@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 import {
   APPROVED_SAJU_CATALOG_V1, getApprovedSajuOfferV1, SAJU_READING_COMPONENTS_V1,
 } from '../../../../packages/contracts/src/approved-saju-catalog.js';
@@ -281,6 +282,7 @@ export function ApprovedSajuCheckoutPanel({ ports, selection }: {
             </select>
           </div>
         )}
+        {offer&&(offer.id==='year'||offer.id==='month')&&!verified&&<section aria-label="신규 해설서 보관 정책 안내"><p>신규 판매 예정 보관 조건 (현재 테스트 결제에는 소급 적용되지 않습니다)</p><p>{READING_RETENTION_DISCLOSURE}</p></section>}
         {(!refunded && (!verified || ports.readArchive !== undefined)) && (
           <button className="saju-primary-button" type="submit" disabled={busy || !offer || (needsTarget && !targetId)}>
             {busy ? '확인 중…' : verified ? '보관함 상태 다시 확인' : verifyOnly ? '결제 확인 다시 시도' : '결제창 열기'}

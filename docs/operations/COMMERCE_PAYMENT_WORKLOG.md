@@ -1,5 +1,7 @@
 # Commerce Payment Track — Worklog
 
+> **Historical commerce verification; not current V1.1 price or launch authority.** Current approved policy: [2026-12-05 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Historical amounts/fixture results below are not new-sale terms. Existing operational HOLD and legacy evidence remain unchanged.
+
 **작성 시작:** 2026-10-31 (KST)
 **관리 범위:** 명하 결제 트랙 P1–P5 실제 구현과 검증, 배포 경계
 **기록 원칙:** 확인한 사실만 적습니다. PR 병합·CI·테스트·운영 적용을 구분하고, 완료하지 않은 것은 완료로 표시하지 않습니다. 작업 때마다 이 파일 끝에 날짜·수행·증거·남은 과제를 추가합니다.

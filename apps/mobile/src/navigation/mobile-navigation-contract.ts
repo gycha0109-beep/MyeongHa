@@ -35,7 +35,7 @@ export const MOBILE_READING_DEFAULT_SUBTAB: MobileReadingSubtab = 'saju';
 export const MOBILE_READING_SUBTAB_ROUTES = Object.freeze({
   saju: '/reading',
   face: '/reading/face',
-} satisfies Record<MobileReadingSubtab, string>);
+} as const satisfies Record<MobileReadingSubtab, string>);
 
 export function resolveMobileReadingSubtab(pathname: string): MobileReadingSubtab {
   return pathname === MOBILE_READING_SUBTAB_ROUTES.face || pathname.startsWith('/reading/face/')

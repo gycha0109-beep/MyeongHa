@@ -1,3 +1,4 @@
+import { assertNarrativeCommerceModeV1, type NarrativeCommerceModeV1 } from './commerce-verified-narrative-fulfillment-v1.js';
 import { ApiCommandError } from './api-error.js';
 import { executePostgresCommerceInternalTransactionV1 } from './postgres-commerce-internal-execution.js';
 import type { PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
@@ -110,6 +111,7 @@ export async function applyVerifiedPortOneV2ReaderFullCancellationV1(input: {
   readonly pool: PostgresSubjectPoolV1;
   readonly evidence: VerifiedPortOneV2FullCancellationV1;
   readonly privateApprovedSajuFullCancellationEnabled?: boolean;
+  readonly privateNarrativeCommerceMode?: NarrativeCommerceModeV1;
   /** Never set outside the isolated Owner-only 127.0.0.1 Saju TEST host. */
   readonly isolatedOwnerSandbox?: true;
 }): Promise<AppliedPortOneV2ReaderFullCancellationV1> {
@@ -140,8 +142,15 @@ export async function applyVerifiedPortOneV2ReaderFullCancellationV1(input: {
         e.verifiedAmountMinor,e.verifiedCurrency,e.environment,
         e.evidenceFingerprint,e.verifierRevision,
       ];
-      if (input.privateApprovedSajuFullCancellationEnabled === true) {
-        const approved = cancellationResult((await client.query<{result?: unknown}>(APPLY_APPROVED_SAJU_SQL, args)).rows);
+      const dispatches: string[] = [];
+      if (input.privateNarrativeCommerceMode !== undefined) {
+        if(input.isolatedOwnerSandbox) throw Error("NARRATIVE_COMMERCE_MODE_CONFLICT");
+        await assertNarrativeCommerceModeV1(client,input.privateNarrativeCommerceMode);
+        dispatches.push(APPLY_APPROVED_SAJU_SQL.replace("internal_apply_approved_saju_full_cancellation_v1","internal_apply_narrative_full_cancellation_v1"));
+      }
+      if (input.privateApprovedSajuFullCancellationEnabled === true) dispatches.push(APPLY_APPROVED_SAJU_SQL);
+      for (const sql of dispatches) {
+        const approved = cancellationResult((await client.query<{result?: unknown}>(sql, args)).rows);
         if (approved.disposition !== 'unrelated_commerce') {
           const { disposition: kind, receiptId, providerEventId, grantCount } = approved;
           if (typeof receiptId === 'string' && UUID.test(receiptId)

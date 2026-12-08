@@ -1,5 +1,7 @@
 # Commerce Payment continuation — 2026-10-28
 
+> **Historical commerce verification; not current V1.1 price or launch authority.** Current approved policy: [2026-12-05 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Historical amounts/fixture results below are not new-sale terms. Existing operational HOLD and legacy evidence remain unchanged.
+
 Track: `commerce-payment`. Starting main: `39fc280b393d15e39c47fa24596573eacd697f47`.
 
 ## SDK restoration

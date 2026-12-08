@@ -177,22 +177,24 @@ describe('Official Reading record HTTP adapter', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it('rejects unsupported methods before identity resolution or PostgreSQL', async () => {
+  it('returns explicit Luna unavailability for an exact readingId POST before PostgreSQL when provider ports are not installed', async () => {
     const connect = vi.fn(async () => {
       throw new Error('must not connect');
     });
     const identityEvidenceVerifier = verifier();
     const response = await handleOfficialReadingRecordRequestV1({
-      request: request(`readingId=${READING_ID}`, 'POST'),
+      request: new Request('https://myeongha.internal/api/readings?readingId='+READING_ID,{
+        method:'POST',headers:{Authorization:'Bearer member-token',Origin:'https://myeongha.internal','Content-Type':'application/json'},body:'{}',
+      }),
       requestId: 'req-official-reading-record-method',
       serverTime: '2026-09-23T00:02:00.000Z',
       identityEvidenceVerifier,
       pool: { connect },
     });
 
-    expect(response.status).toBe(405);
-    expect(response.headers.get('allow')).toBe('GET');
-    expect(identityEvidenceVerifier.verifyRequestIdentity).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+    expect((await response.json() as {error:{code:string}}).error.code).toBe('WEALTH_LUNA_UNAVAILABLE');
+    expect(identityEvidenceVerifier.verifyRequestIdentity).toHaveBeenCalledTimes(1);
     expect(connect).not.toHaveBeenCalled();
   });
 
@@ -391,10 +393,9 @@ describe('Official Reading separate Wealth Luna route', () => {
           calls++;
           expect(source.chapters).toHaveLength(6);
           const chapters = source.chapters.map(chapter => {
-            const sourceAnchor = '이 명식의 실제 승인된 해석은 사람마다 적용되는 구조와 조건이 다르다는 점을 전제합니다.';
+            const sourceAnchor = chapter.excerpts[0]!.slice(chapter.excerpts[0]!.indexOf('sections.'));
             const paragraphs = [1,2,3].map(part =>
-              sourceAnchor + ' 이 장의 고유한 질문은 ' + chapter.title +
-              ' 입니다. '+ part + '번째 장면에서는 해당 근거를 다른 해석으로 넓히기보다 그 안에서 어떤 조건과 대가가 구별되는지 확인합니다. 공식 원문에 없는 실제 소득이나 미래 자산을 알아맞힌다고 주장하지 않으며, 이 장의 해석을 앞뒤 장과 혼동하지 않고 이해할 필요가 있습니다.');
+              'The ' + chapter.title + ' interpretation focuses on a distinct documented circumstance and explains how it affects the available choices. Detail ' + part + ' considers a separate practical implication without adding a prediction.');
             return {index:chapter.index,title:chapter.title,sourceAnchor,paragraphs};
           });
           return validateDraft({chapters});

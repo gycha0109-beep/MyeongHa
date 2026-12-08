@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 
 export function ReadingDetailPage() {
   useEffect(() => {
@@ -13,6 +14,7 @@ export function ReadingDetailPage() {
         <span className="reading-route-kicker" data-reading-product-title>사주 읽기</span>
         <h1 data-reading-state-title>읽기를 확인하는 중입니다.</h1>
         <p data-reading-state-copy>요청한 주제와 범위를 확인하고 있습니다.</p>
+        {typeof window!=='undefined'&&['year','month'].includes(new URLSearchParams(window.location.search).get('scope')??'')&&<p>신규 판매 예정 보관 조건: {READING_RETENTION_DISCLOSURE}</p>}
         <a className="reading-route-action" data-reading-route-action href="reading.html">다른 사주 읽기 보기 <span aria-hidden="true">→</span></a>
       </section>
 
@@ -30,6 +32,11 @@ export function ReadingDetailPage() {
             <div><dt>현재 명식록 차수</dt><dd data-official-report-birth-current>확인할 수 없음</dd></div>
           </dl>
         </header>
+        <section className="official-report-provenance-note" data-temporal-retention hidden aria-label="해설서 보관 기간">
+          <p data-temporal-retention-copy role="status" />
+          <button type="button" data-temporal-pdf>무료 PDF 다운로드</button>
+          <p data-temporal-pdf-notice role="status" />
+        </section>
         <section className="official-report-provenance-note" aria-label="원문과 출생정보 기준">
           <p data-official-report-birth-status role="status">이 기록에 제공된 출생정보 차수가 없어 변경 여부는 확인할 수 없습니다.</p>
           <p>이 보고서의 본문·발행일은 현재 명식록 변경으로 다시 작성되지 않습니다.</p>
@@ -74,7 +81,7 @@ export function ReadingDetailPage() {
         <footer className="official-report-actions">
           <button type="button" data-official-report-step-mode>단계별 읽기</button>
           <a href="records.html?tab=saju">사주 보고서 보관함으로 돌아가기</a>
-          <a href="chat-hub.html">대화 상대 선택 (별도 이용)</a>
+          <a href="narrative.html">전문 해설 둘러보기</a>
         </footer>
       </article>
 
@@ -178,10 +185,7 @@ export function ReadingDetailPage() {
             <h2 data-reading-completion-title><span data-reader-name>세연</span>이 이번 사주 읽기를 마쳤습니다.</h2>
             <p data-reading-completion-copy>이 프리뷰는 공식 풀이 기록에 저장되지 않습니다. 다른 사주 읽기는 사주 페이지에서 선택할 수 있습니다.</p>
             <div className="reading-completion-actions">
-              <a className="reading-completion-primary" data-reading-chat-link href="chat-hub.html">
-                대화 상대 선택
-                <span aria-hidden="true">→</span>
-              </a>
+              <a className="reading-completion-primary" data-reading-chat-link href="narrative.html">전문 해설 둘러보기</a>
               <a className="reading-completion-secondary" data-reading-records-link href="reading.html">
                 <span data-reading-completion-secondary-label>다른 사주 읽기</span>
                 <span aria-hidden="true">↗</span>

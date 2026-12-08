@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <script src="/ui-i18n-boot.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="명하 홈 — 오늘의 흐름, 사주 읽기, 캐릭터 대화를 한 화면에서 이어갑니다." />
+  <title>홈 · 명하</title>
+  <link rel="stylesheet" href="product.css" vite-ignore />
+  <link rel="stylesheet" href="golden-master.css" vite-ignore />
+  <link rel="stylesheet" href="product-theme.css" data-product-theme="true" vite-ignore />
+  <link rel="stylesheet" href="golden-master-lock.css" data-golden-master-lock="true" vite-ignore />
+  <link rel="stylesheet" href="reading-reader-picker.css" vite-ignore />
+  <link rel="stylesheet" href="fortune-cookie.css" vite-ignore />
+  <link rel="stylesheet" href="home-moonlight.css" vite-ignore />
+  <script src="product-theme.js"></script>
+  <link rel="stylesheet" href="ui-i18n.css" vite-ignore />
+  <link rel="stylesheet" href="product-clarity.css" vite-ignore />
+  <link rel="stylesheet" href="shared-product-header.css" vite-ignore />
+  <script type="module" src="/ui-i18n.js"></script>
+</head>
+<body class="product-page gm-page" data-page="home">
+  <header class="product-header">
+    <div class="product-shell product-header-inner">
+      <a class="product-brand" href="hall.html" aria-label="명하 홈">
+        <span class="product-brand-name">명하</span>
+        <span class="product-brand-seal" aria-hidden="true">命河</span>
+        <span class="product-brand-sub">MyeongHa</span>
+      </a>
+
+      <nav class="product-nav" aria-label="주요 메뉴">
+        <a class="product-nav-link" href="hall.html">홈</a>
+        <a class="product-nav-link" href="reading.html">사주</a>
+        <a class="product-nav-link" href="face-reading.html">관상</a>
+        <a class="product-nav-link" href="narrative.html">전문 해설</a>
+        <a class="product-nav-link" href="records.html">기록</a>
+
+      </nav>
+
+      <div class="product-utilities">
+        <button class="product-theme-toggle" type="button" aria-label="다크 모드로 전환" aria-pressed="false" title="다크 모드"><span class="product-theme-toggle-mark" aria-hidden="true"></span></button>
+        <button class="product-icon-button" type="button" aria-label="알림" title="알림"></button>
+        <a class="product-profile" id="home-profile-link" href="my.html" aria-label="내 프로필" title="마이페이지">
+          <span class="product-profile-mark" aria-hidden="true">之</span>
+        </a>
+        <label class="ui-locale-picker" data-ui-locale-picker>
+          <span class="ui-locale-sr-only">언어 선택</span>
+          <select class="ui-locale-select" aria-label="언어 선택" title="언어 변경">
+            <option value="ko-KR">한국어</option>
+            <option value="en-US">English</option>
+            <option value="ja-JP">日本語</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="zh-CN">简体中文</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main id="narrative-react-root"></main>
+
+  <nav class="mobile-bottom-nav" aria-label="모바일 주요 메뉴">
+    <a class="mobile-nav-link" href="hall.html"><span class="mobile-nav-icon" aria-hidden="true">⌂</span><span>홈</span></a>
+    <a class="mobile-nav-link" href="reading.html"><span class="mobile-nav-icon" aria-hidden="true">✦</span><span>사주</span></a>
+    <a class="mobile-nav-link" href="face-reading.html"><span class="mobile-nav-icon" aria-hidden="true">相</span><span>관상</span></a>
+    <a class="mobile-nav-link" href="narrative.html"><span class="mobile-nav-icon" aria-hidden="true">◌</span><span>전문 해설</span></a>
+    <a class="mobile-nav-link" href="records.html"><span class="mobile-nav-icon" aria-hidden="true">▤</span><span>기록</span></a>
+    <a class="mobile-nav-link" href="my.html"><span class="mobile-nav-icon" aria-hidden="true">♙</span><span>마이</span></a>
+  </nav>
+  <script type="module" src="/src/narrative/main.tsx"></script>
+  
+</body>
+</html>

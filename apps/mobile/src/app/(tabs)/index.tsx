@@ -1,4 +1,6 @@
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
+import { Pressable, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   HomeBrandHeader,
@@ -17,6 +19,7 @@ import { MobileFortuneCookie } from '@/features/home/MobileFortuneCookie';
 export default function HomeScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { colors } = useMobileTheme();
+  const { t } = useMobileUiLocale();
   const { snapshot, refresh } = useMobileHomeV1();
   const view = createMobileHomeViewModelV1(snapshot.state);
 
@@ -36,8 +39,8 @@ export default function HomeScreen() {
         <HomeCharacterFeature />
         <HomeTodayCard card={view.today} />
         <MobileFortuneCookie />
-        <HomeContinuationCard card={view.continuation} />
-        <HomeReadingTopics topics={view.readingTopics} />
+
+
       </ScrollView>
     </View>  );
 }

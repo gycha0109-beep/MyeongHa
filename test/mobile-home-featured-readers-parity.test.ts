@@ -23,10 +23,11 @@ describe('mobile Home Reader introduction follows the current Web featured trio'
     }
   });
 
-  it('keeps featured cards as presentation and navigates via Chat Hub rather than opening an unauthorized Thread', async () => {
+  it('keeps featured cards as presentation and navigates to specialist catalog rather than opening an unauthorized Thread', async () => {
     const native = await read('apps/mobile/src/features/home/HomeCharacterFeature.tsx');
     expect(native).toContain('MOBILE_READER_VISIBLE_LAUNCH_PRESENTATIONS_V1.filter');
-    expect(native).toContain("onPress={() => router.push('/chat')}");
+    expect(native).toContain("onPress={() => router.push('/narrative')}");
+    expect(native).not.toContain("router.push('/chat')");
     expect(native).toContain('accessibilityRole="button"');
     expect(native).not.toContain('openCharacter(');
     expect(native).not.toContain('memberSession');
