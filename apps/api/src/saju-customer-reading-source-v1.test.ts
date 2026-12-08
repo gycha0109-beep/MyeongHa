@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {SAJU_EDITORIAL_PRODUCTS_V2,getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {prepareCustomerBusinessPartnerPreviewV1,projectCustomerReadingSourceV1} from './saju-customer-reading-source-v1.js';
+import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 import {bindBusinessPartnerSelectionV1,assertBusinessPartnerInput,BUSINESS_PARTNER_ROLES,projectCustomerBusinessPartnerSourceV1,type BusinessPartnerRequest} from './saju-customer-independent-reading-source-v1.js';
 
 const enabled=process.env.MYEONGHA_CUSTOMER_READING_SOURCE_REAL==='explicit-local-only';
@@ -30,6 +31,11 @@ describe('customer chapter source contract',()=>{
   expect(result.chapters.every(x=>x.coverage==='linked')).toBe(true);
   expect(result.sourceAuthority).toBe('isolated_research_preview');
   expect(result.maySell).toBe(false);
+  const writing=buildCustomerCharacterFirstPreviewV1(result);
+  expect(writing.character).toBe(result.character);
+  expect(writing.source.sections.map(s=>s.id)).toEqual(result.chapters.map(s=>s.id));
+  expect(writing.source.sourceHash).toBe(result.sourceHash);
+  expect(writing.providerCalls).toBe(0);
   expect(result.coverageSummary.totalChapters).toBe(result.chapters.length);
  },180000);
  it.skipIf(!enabled)('connects the annual product to twelve months of native themes and frames',()=>{
@@ -39,6 +45,11 @@ describe('customer chapter source contract',()=>{
   expect(result.chapters.every(x=>x.evidenceIds.length>0)).toBe(true);
   expect(result.sourceAuthority).toBe('isolated_research_preview');
   expect(result.maySell).toBe(false);
+  const writing=buildCustomerCharacterFirstPreviewV1(result);
+  expect(writing.character).toBe(result.character);
+  expect(writing.source.sections.map(s=>s.id)).toEqual(result.chapters.map(s=>s.id));
+  expect(writing.source.sourceHash).toBe(result.sourceHash);
+  expect(writing.providerCalls).toBe(0);
  },240000);
  it.skipIf(!enabled)('connects the monthly product to its actual monthly frames',()=>{
   const result=projectCustomerReadingSourceV1({productId:'month',independent:{subject,period:monthPeriod,referenceDateTime,requestId:'customer-month'}});
@@ -47,6 +58,11 @@ describe('customer chapter source contract',()=>{
   expect(result.chapters.every(x=>x.evidenceIds.length>0)).toBe(true);
   expect(result.sourceAuthority).toBe('isolated_research_preview');
   expect(result.maySell).toBe(false);
+  const writing=buildCustomerCharacterFirstPreviewV1(result);
+  expect(writing.character).toBe(result.character);
+  expect(writing.source.sections.map(s=>s.id)).toEqual(result.chapters.map(s=>s.id));
+  expect(writing.source.sourceHash).toBe(result.sourceHash);
+  expect(writing.providerCalls).toBe(0);
  },180000);
  it.skipIf(!enabled)('connects all six seasonal health chapters to their native health records',()=>{
   const result=projectCustomerReadingSourceV1({productId:'health.seasonal',seasonal:{personRef:subject.personRef,birth:subject.birth,referenceDateTime,period:yearPeriod}});
@@ -56,6 +72,11 @@ describe('customer chapter source contract',()=>{
   expect(result.chapters.every(x=>x.coverage==='linked'&&x.evidenceIds.length>0)).toBe(true);
   expect(result.sourceAuthority).toBe('isolated_research_preview');
   expect(result.maySell).toBe(false);
+  const writing=buildCustomerCharacterFirstPreviewV1(result);
+  expect(writing.character).toBe(result.character);
+  expect(writing.source.sections.map(s=>s.id)).toEqual(result.chapters.map(s=>s.id));
+  expect(writing.source.sourceHash).toBe(result.sourceHash);
+  expect(writing.providerCalls).toBe(0);
  },240000);
 });
 
@@ -96,6 +117,11 @@ describe('business partner existing native comparison',()=>{
   expect(result.chapters).toHaveLength(5);
   expect(result.chapters[3]?.missingSources).toContain('joint-business-period-judgment');
   expect(result.maySell).toBe(false);
+  const writing=buildCustomerCharacterFirstPreviewV1(result);
+  expect(writing.character).toBe(result.character);
+  expect(writing.source.sections.map(s=>s.id)).toEqual(result.chapters.map(s=>s.id));
+  expect(writing.source.sourceHash).toBe(result.sourceHash);
+  expect(writing.providerCalls).toBe(0);
   expect(result.officialIssueAuthorized).toBe(false);
  },180000);
 
