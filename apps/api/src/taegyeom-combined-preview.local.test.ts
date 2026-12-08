@@ -8,14 +8,16 @@ import {loadPinnedExpertV11V3,v3Trust,executeV3Child,v3TemporaryRoot,v3Cleanup,E
 import type {ChapterId} from './saju-expert-v11-service-adapter.js';
 import {assembleEditorialPlanV2} from './saju-expert-v11-editorial-plan-v2.js';
 import {projectCustomerBusinessPartnerSourceV1,BUSINESS_PARTNER_ROLES} from './saju-customer-independent-reading-source-v1.js';
-it('exports actual matching base and partner readings',async()=>{
+it.skipIf(process.env.MYEONGHA_CHARACTER_PREVIEW_REAL !== 'explicit-local-only')('exports actual matching base and partner readings',async()=>{
  const subject={personRef:'business-a',birth:{calendarType:'solar' as const,date:{year:1971,month:1,day:31},time:{known:true as const,hour:9,minute:30},sexForTraditionalCalculation:'male' as const}};
  const target={personRef:'business-b',birth:{calendarType:'solar' as const,date:{year:1986,month:1,day:13},time:{known:true as const,hour:5,minute:30},sexForTraditionalCalculation:'female' as const}};
  const period={startMonth:{year:2026,month:12},monthCount:12},referenceDateTime='2026-12-01T00:00:00.000Z';
  const p=getEditorialProductV2('business.base'),engine=loadPinnedExpertV11V3(),ek=generateKeyPairSync('ed25519'),rk=generateKeyPairSync('ed25519'),trust=v3Trust(ek.publicKey,rk.publicKey);
  const request:V3Request={version:EXPERT_V11_V3_REQUEST,mode:'isolated_service_delivery',requestId:randomUUID(),attemptId:randomUUID(),requesterRef:'taegyeom-synthetic-preview',referenceDateTime,period,subject:{...subject,birthRevisionId:randomUUID()},domains:['business'],chapters:[...p.engineIds] as ChapterId[]};
  const auth=engine.authorizeServiceRequest(request,trust,rk.privateKey),root=v3TemporaryRoot(),directory=join(root,'delivery');
- const out='D:/MyeongHa-character-reading-v2-20261208/taegyeom-combined-20261209';
+ const outputDirectory=process.env.MYEONGHA_CHARACTER_PREVIEW_OUTPUT;
+ if(!outputDirectory)throw Error('MYEONGHA_CHARACTER_PREVIEW_OUTPUT_REQUIRED');
+ const out=join(outputDirectory,'taegyeom-combined-20261209');
  try{
  const pair=projectCustomerBusinessPartnerSourceV1({subject,target,period,referenceDateTime,requestId:randomUUID(),roles:[{personRef:subject.personRef,roles:BUSINESS_PARTNER_ROLES},{personRef:target.personRef,roles:BUSINESS_PARTNER_ROLES}],resourceArrangement:'shared'});
  writeFileSync(out+'-pair.json',JSON.stringify(pair),'utf8');
