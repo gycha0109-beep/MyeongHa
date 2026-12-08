@@ -382,3 +382,9 @@
 - Academy PC의 원본 288건 평가와 공식 원래 실행 스크립트의 해시·프롬프트·모델·온도 0.7·추론 low·최대 1200 토큰·JSON 형식 및 공급자 정책을 대조했다. DeepSeek 12질문 x 3프롬프트 x 2반복 = 정확히 72개의 기존 평가와 매칭한 비공개 로컬 비교 계획을 생성했다.
 - GEPA 결과에서는 여울 character_expression만 각 기존 시스템 프롬프트 끝에 추가했다. 후보 해시·원본 실행 스크립트 고정 해시·72개 입력 동일성을 검사하는 3개 합성 테스트를 통과했다.
 - OpenRouter 추론·관리 키가 Academy 프로세스 환경과 확인한 실행 프로젝트 최상위 설정에 없으며, 인증된 유료 승인 발행자·검증된 실시간 가격/환율/토큰 상한도 미연결이다. 기존 보안 게이트를 우회하지 않았다. 실제 유료 DeepSeek 호출 0건, 과금 0원, 새 답변 0건, 실제 품질 개선 미검증. 288건 사용자 평가/답변/신규 비교 계획은 GitHub/CI에 업로드하지 않았다.
+
+## 2026-11-17 — GPT-6 Luna research prompt compiler
+
+- Confirmed official model ID `gpt-6-luna`; corrected prior `gpt-5.6-luna` offline settings, and removed incompatible temperature from low-reasoning preview.
+- Implemented deterministic Runtime Draft excerpt selection and A/B/C offline Responses API payload previews; only frozen GEPA packets can enter the C-arm via the pilot adapter. Kept all existing legacy and user worktree files.
+- No provider requests, no paid credit use, no release/promotion. Refer to YEOUL_GPT6_LUNA_RUNTIME_ABC_V1.md.
