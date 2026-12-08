@@ -1,0 +1,75 @@
+import {describe,it,expect} from 'vitest';
+import {SAJU_EDITORIAL_PRODUCTS_V2,getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import {getSajuCharacterFirstWritingV1,listSajuCharacterFirstWritingV1,SAJU_CHARACTER_FIRST_PERSONAS_V1} from '../../../packages/domain/src/saju-character-first-writing-v1.js';
+import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
+import type {projectCustomerReadingSourceV1} from './saju-customer-reading-source-v1.js';
+
+type Source=ReturnType<typeof projectCustomerReadingSourceV1>;
+function fixture(productId:string,pairBusiness=false):Source{
+ const p=getEditorialProductV2(productId);
+ const isBusinessPair=pairBusiness&&p.id==='business.partner';
+ const scope=p.route==='pair'||isBusinessPair?'pair':'single';
+ const chapters=p.sections.map((s,index)=>({id:s.id,title:s.title,mode:s.mode,order:index+1,engineTopics:[...s.engineIds],sourceGroups:[...s.sources],evidenceIds:['e'+index],missingSources:[] as string[],coverage:'linked' as const,sourceStatus:'fixture',...(s.season?{season:s.season}:{})}));
+ const evidence=chapters.map(c=>({id:c.evidenceIds[0]!,value:{meaning:'synthetic source',state:'conditional',conditions:['example condition']}}));
+ const data=isBusinessPair?{values:evidence,roles:[{personRef:'a',roles:['capital']},{personRef:'b',roles:['production']}],resourceArrangement:'shared',jointPeriodJudgment:'not_evaluated'}:
+  p.route==='specialist'?{fields:evidence,nativeTexts:[]}:
+  p.route==='seasonal'?{natal:[],sections:chapters.map(c=>({id:c.id,selected:[{healthClaimIds:c.evidenceIds}],includeNatalContext:false})),sourceRows:[{index:0,paragraphs:evidence.map(e=>({claim:{claimId:e.id},text:'synthetic seasonal paragraph'}))}]}:
+  {sources:evidence,charts:[]};
+ return {version:'myeongha-customer-reading-source-v1',productId:p.id,title:p.title,character:p.character,route:p.route,scope,
+  period:{startMonth:{year:2026,month:1},monthCount:12},engineCommit:'synthetic-fixture',sourceHash:'synthetic-fixture',
+  chapters,coverageSummary:{totalChapters:chapters.length,linkedChapters:chapters.length,partialChapters:0,missingChapters:0},
+  sourceData:data,sourceAuthority:'isolated_test_only',authority:'isolated_preview_only',
+  officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
+}
+describe('character-first saju catalog mapping',()=>{
+ it('maps all approved 45 products, 253 sections and nine existing character identities',()=>{
+  const products=listSajuCharacterFirstWritingV1();
+  expect(products).toHaveLength(45);
+  expect(products.reduce((sum,p)=>sum+p.sections.length,0)).toBe(253);
+  expect(new Set(products.map(p=>p.character)).size).toBe(9);
+  expect(Object.keys(SAJU_CHARACTER_FIRST_PERSONAS_V1)).toHaveLength(9);
+  for(const product of products){
+   const approved=getEditorialProductV2(product.productId);
+   expect(product.character).toBe(approved.character);
+   expect(product.sections).toEqual(approved.sections);
+   expect(product.system.startsWith(SAJU_CHARACTER_FIRST_PERSONAS_V1[product.character])).toBe(true);
+   expect(product.system).toContain('원문을 그대로 옮길 필요는 없다');
+   expect(product.system).not.toContain('전문 사주 해설 편집자');
+  }
+ });
+ it.each(SAJU_EDITORIAL_PRODUCTS_V2.map(p=>p.id))('connects %s to its exact approved outline and selected evidence (synthetic)',id=>{
+  const source=fixture(id);
+  const preview=buildCustomerCharacterFirstPreviewV1(source);
+  expect(preview.character).toBe(source.character);
+  expect(preview.source.sections.map(s=>s.id)).toEqual(source.chapters.map(c=>c.id));
+  expect(preview.source.evidence.map(e=>e.id)).toEqual(source.chapters.flatMap(c=>c.evidenceIds));
+  expect(preview.source.sourceHash).toBe(source.sourceHash);
+  expect(preview.providerCalls).toBe(0);
+  expect(preview.maySell).toBe(false);
+  expect(preview.officialIssueAuthorized).toBe(false);
+ });
+ it('keeps the two-person business scope and the unavailable joint timing judgment',()=>{
+  const preview=buildCustomerCharacterFirstPreviewV1(fixture('business.partner',true));
+  expect(preview.character).toBe('taegyeom');
+  expect(preview.source.scope).toBe('pair');
+  expect(preview.source.context.jointPeriodJudgment).toBe('not_evaluated');
+ });
+ it('keeps multiple scenario rows for the same source ID and preserves partial coverage',()=>{
+  const source=fixture('year');
+  const data=source.sourceData as {sources:{id:string;value:unknown}[]};
+  data.sources.push({id:'e0',value:{scenario:1}});
+  source.chapters[0]={...source.chapters[0]!,coverage:'partial',missingSources:['unavailable-timing']};
+  source.coverageSummary={...source.coverageSummary,linkedChapters:source.chapters.length-1,partialChapters:1};
+  const preview=buildCustomerCharacterFirstPreviewV1(source);
+  expect(preview.source.evidence[0]?.rows).toHaveLength(2);
+  expect(preview.source.sections[0]?.missingSources).toEqual(['unavailable-timing']);
+  expect(preview.source.sections[0]?.coverage).toBe('partial');
+ });
+ it('rejects wrong character, wrong outline, unresolved references and unknown products',()=>{
+  const source=fixture('career.base');
+  expect(()=>buildCustomerCharacterFirstPreviewV1({...source,character:'taegyeom'})).toThrow('CHARACTER_FIRST_PRODUCT_MISMATCH');
+  expect(()=>buildCustomerCharacterFirstPreviewV1({...source,chapters:source.chapters.slice(1)})).toThrow('CHARACTER_FIRST_PRODUCT_MISMATCH');
+  expect(()=>buildCustomerCharacterFirstPreviewV1({...source,chapters:source.chapters.map((c,i)=>i===0?{...c,evidenceIds:['missing-id']}:c)})).toThrow('CHARACTER_FIRST_UNRESOLVED_EVIDENCE');
+  expect(()=>getSajuCharacterFirstWritingV1('unapproved-product')).toThrow();
+ });
+});
