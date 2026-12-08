@@ -24,7 +24,7 @@ export function HomeCharacterFeature() {
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
         <Text style={[styles.kicker, { color: colors.gold }]}>YOUR STORY, MYEONGHA</Text>
-        <MobileUiText style={[styles.sectionTitle, { color: colors.ink }]}>이야기가 머무는 곳</MobileUiText>
+        <MobileUiText style={[styles.sectionTitle, { color: colors.ink }]}>아홉 가지 전문 해설</MobileUiText>
       </View>
       <View style={styles.hero}>
         <View pointerEvents="none" style={styles.imageCrop}>
@@ -36,15 +36,15 @@ export function HomeCharacterFeature() {
         <View pointerEvents="none" style={styles.innerBorder} />
         <View style={styles.heroContent}>
           <MobileUiText style={styles.heroEyebrow}>MEET SEYEON · 세연</MobileUiText>
-          <MobileUiText style={styles.heroTitle}>오늘은 어떤 이야기를 나눠볼까요?</MobileUiText>
-          <MobileUiText style={styles.heroDescription}>여섯 연결자의 이야기를 만나보세요.</MobileUiText>
+          <MobileUiText style={styles.heroTitle}>당신의 삶을 읽는 아홉 가지 시선</MobileUiText>
+          <MobileUiText style={styles.heroDescription}>전문 분야를 선택하고 해설을 기록으로 남기세요.</MobileUiText>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('캐릭터 선택 화면으로 이동')}
-            onPress={() => router.push('/chat')}
+            accessibilityLabel={t('전문 분야 선택 화면으로 이동')}
+            onPress={() => router.push('/narrative')}
             style={({ pressed }) => [styles.heroAction, pressed && styles.actionPressed]}
           >
-            <MobileUiText style={styles.heroActionText}>캐릭터 만나기</MobileUiText>
+            <MobileUiText style={styles.heroActionText}>전문 분야 둘러보기</MobileUiText>
             <Text style={styles.heroActionArrow} accessible={false}>→</Text>
           </Pressable>
         </View>
@@ -57,7 +57,7 @@ export function HomeCharacterFeature() {
               key={reader.key}
               accessibilityRole="button"
               accessibilityLabel={t(reader.name)}
-              onPress={() => router.push('/chat')}
+              onPress={() => router.push('/narrative')}
               style={({ pressed }) => [
                 styles.featuredReaderCard,
                 { backgroundColor: colors.surface, borderColor: colors.border },
@@ -114,7 +114,7 @@ export function HomeCharacterFeature() {
         </Pressable>
       </View>
       <MobileUiText style={[styles.accessNote, { color: colors.muted }]}>
-        대화 가능 여부와 기록 접근은 로그인 및 현재 서비스 상태에 따라 달라집니다.
+        해설 제공 여부와 기록 접근은 로그인 및 현재 서비스 상태에 따라 달라집니다.
       </MobileUiText>
     </View>
   );

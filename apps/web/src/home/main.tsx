@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HomePage } from './HomePage.js';
+import { NarrativeSurface } from '../narrative/NarrativeSurface.js';
 
 const homeRoot = document.getElementById('home-react-root');
 
@@ -10,6 +10,6 @@ if (!(homeRoot instanceof HTMLElement)) {
 
 createRoot(homeRoot).render(
   <StrictMode>
-    <HomePage />
+    <NarrativeSurface home />
   </StrictMode>,
 );

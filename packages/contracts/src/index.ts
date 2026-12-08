@@ -186,3 +186,5 @@ export function parseChatStructuredActionV1(
       throw new ContractViolationError('Unknown chat structured action type.');
   }
 }
+
+export * from './saju-narrative-consumption-draft.js';

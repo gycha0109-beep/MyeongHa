@@ -95,7 +95,8 @@ export function MyMemberAuthCard({
         <Pressable
           accessibilityRole="button"
           disabled={pending}
-          onPress={onSignOut}
+          testID="member-sign-out"
+            onPress={onSignOut}
           style={[themedStyles.secondaryAction, pending && themedStyles.disabledAction]}
         >
           <Text style={themedStyles.secondaryActionText}>
@@ -156,6 +157,7 @@ export function MyMemberAuthCard({
             <View style={themedStyles.authDividerLine} />
           </View>
           <TextInput
+            testID="member-email"
             accessibilityLabel={t('이메일')}
             autoCapitalize="none"
             autoCorrect={false}
@@ -168,6 +170,7 @@ export function MyMemberAuthCard({
             value={email}
           />
           <TextInput
+            testID="member-password"
             accessibilityLabel={t('비밀번호')}
             autoCapitalize="none"
             autoCorrect={false}
@@ -184,6 +187,8 @@ export function MyMemberAuthCard({
           <Pressable
             accessibilityRole="button"
             disabled={pending || email.trim().length === 0 || password.length === 0}
+            testID="member-sign-in"
+            accessibilityState={{disabled: pending || email.trim().length === 0 || password.length === 0}}
             onPress={onSignIn}
             style={[
               themedStyles.primaryAction,
@@ -402,6 +407,7 @@ function MyLocaleSelector() {
           return (
             <Pressable
               key={choice.value}
+              testID={`ui-locale-${choice.value}`}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={choice.label}

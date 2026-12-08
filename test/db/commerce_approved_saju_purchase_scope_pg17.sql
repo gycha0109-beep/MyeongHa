@@ -686,6 +686,7 @@ begin
       end;
       perform pg_temp.approved_fixture_grants(first_intent,first_receipt,array['compatibility']);
       first_reading := pg_temp.approved_fixture_reading(actor,first_intent,'compatibility');
+      raise notice 'LEGACY_OFFER_REOPENED first-counterpart';
       begin
         update commerce_saju_private.comparison_use_approval_v1 set revoked_at=now() where approval_ref='isolated-proof';
         if exists(select 1 from public.qry_approved_saju_component_record_v1(actor,first_reading,null,true)) then
@@ -814,6 +815,21 @@ begin
       if offer_key in ('career','business','wealth','relationship','year','month') then
         perform pg_temp.approved_fixture_reading(actor,intent_id,offer_key);
       end if;
+      if offer_key in ('career','business','wealth','relationship','year','month') then
+        raise notice 'LEGACY_OFFER_REOPENED %',offer_key;
+      end if;
+      if offer_key in ('career-economy','basic','basic-year','basic-year-month') then
+        declare v_field text;
+        begin
+          foreach v_field in array fields loop
+            perform pg_temp.approved_fixture_reading(actor,intent_id,v_field);
+          end loop;
+          if (select count(*) from public.qry_approved_saju_purchase_readings_v1(actor,intent_id)
+            where reading_id is not null and reader_character_id is not null and completed_at is not null)<>cardinality(fields)
+          then raise exception 'Legacy package did not reopen all paid components: %',offer_key; end if;
+          raise notice 'LEGACY_OFFER_REOPENED %',offer_key;
+        end;
+      end if;
       if offer_key='relationship-plus-first' then
         bundle_pair_reading := pg_temp.approved_fixture_reading(actor,intent_id,'compatibility');
         bundle_self_reading := pg_temp.approved_fixture_reading(actor,intent_id,'relationship');
@@ -824,6 +840,7 @@ begin
           or public.qry_approved_saju_source_issue_proof_v1(actor,bundle_self_reading) is not null then
           raise exception 'Combined order did not preserve independent pair and self Reading proofs';
         end if;
+        raise notice 'LEGACY_OFFER_REOPENED relationship-plus-first';
         cancelled_at := clock_timestamp();
         cancel_result := pg_temp.approved_fixture_full_cancellation(receipt_for_offer,cancelled_at);
         if cancel_result->>'disposition'<>'revoked'
@@ -853,6 +870,18 @@ begin
             is distinct from array['month','relationship']::text[] then
           raise exception 'Package archive did not bind its completed components';
         end if;
+        declare v_field text;
+        begin
+          foreach v_field in array fields loop
+            if v_field not in ('month','relationship') then
+              perform pg_temp.approved_fixture_reading(actor,intent_id,v_field);
+            end if;
+          end loop;
+          if (select count(*) from public.qry_approved_saju_purchase_readings_v1(actor,intent_id)
+            where reading_id is not null and reader_character_id is not null and completed_at is not null)<>cardinality(fields)
+          then raise exception 'Legacy monthly package did not reopen all paid components'; end if;
+          raise notice 'LEGACY_OFFER_REOPENED basic-month';
+        end;
         begin
           declare other_subject uuid := gen_random_uuid();
           begin
@@ -876,6 +905,7 @@ begin
       end if;
       if offer_key = 'additional-counterpart' then
         additional_reading := pg_temp.approved_fixture_reading(actor,intent_id,'compatibility');
+        raise notice 'LEGACY_OFFER_REOPENED additional-counterpart';
         select * into strict first_grant from public.entitlement_grants where source_receipt_id=first_receipt;
         cancelled_at := clock_timestamp();
         begin

@@ -1,8 +1,12 @@
 import type {
   LifeRecordFactV1,
   MemoryItemV1,
-  ReadingHistoryItemV1,
+  ReadingHistoryItemV1, TemporalReadingRetentionV1,
 } from '@myeongha/api-client';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { mobileRecordsServiceV1 } from '@/features/records/native-mobile-records-service';
+import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -11,6 +15,7 @@ import {
   readingReaderLabelV1,
   readingStateLabelV1,
   readingTitleV1,
+  approvedReadingTitleV1,
   type RecordsTabV1,
 } from '@/features/records/records-view-model';
 import { mobileColors } from '@/ui/mobile-colors';
@@ -81,6 +86,13 @@ export function ReadingHistoryCard({
 }) {
   const styles = useMobileThemedStyles(staticStyles);
   const openable = readingIsArchiveOpenableV1(item.productResponseState);
+  const [retention,setRetention]=useState<TemporalReadingRetentionV1>();
+  useFocusEffect(useCallback(()=>{let active=true,epoch=0;setRetention(undefined);
+    const refresh=()=>{const n=++epoch;setRetention(undefined);if(item.approvedComponent!=='year'&&item.approvedComponent!=='month')return;void mobileRecordsServiceV1.readTemporalRetention?.(item.readingId).then(m=>{if(active&&n===epoch)setRetention(m)}).catch(()=>{})};
+    refresh();const off=subscribeMobileSubjectCredentialChangesV1(()=>{epoch++;setRetention(undefined)});
+    return()=>{active=false;off();setRetention(undefined)};
+  },[item.readingId,item.approvedComponent]));
+  const expired=retention&&(retention.state==='expired'||retention.reportDeleted||(retention.expiresAt!==null&&Date.parse(retention.expiresAt)<=Date.now()));
   const { t, locale } = useMobileUiLocale();
   const content = (
     <>
@@ -88,11 +100,12 @@ export function ReadingHistoryCard({
         <Text style={styles.symbol}>命</Text>
         <Text style={styles.date}>{formatRecordDateV1(item.completedAt, locale)}</Text>
       </View>
-      <Text style={styles.cardTitle}>{t(readingTitleV1(item.sajuDomain))}</Text>
+      <Text style={styles.cardTitle}>{approvedReadingTitleV1(item.sajuDomain,item.approvedComponent,locale) ?? t(readingTitleV1(item.sajuDomain))}</Text>
       <Text style={styles.cardBody}>{readingReaderLabelV1(item.readerCharacterIds, locale)}</Text>
-      <Text style={styles.state}>{t(readingStateLabelV1(item.productResponseState))}</Text>
+      <Text style={styles.state}>{expired?'온라인 보관기간 종료':t(readingStateLabelV1(item.productResponseState))}</Text>
+      {retention?<Text style={styles.caption}>{expired?'다운로드한 PDF는 계속 소장할 수 있습니다.':retention.expiresAt?'온라인 열람 기한: '+formatRecordDateV1(retention.expiresAt,locale)+(retention.notices.length?' · 만료 전 PDF 저장':''):'기존 구매 조건 유지'}</Text>:null}
       {openable && onOpen !== undefined ? (
-        <MobileUiText style={styles.openHint}>저장된 풀이 다시 읽기 →</MobileUiText>
+        <MobileUiText style={styles.openHint}>{expired?'만료 안내 확인 →':'저장된 풀이 다시 읽기 →'}</MobileUiText>
       ) : null}
       <Text style={styles.caption}>{t('풀이 기록 형식')} · {item.readingContractVersion}</Text>
     </>
@@ -103,6 +116,7 @@ export function ReadingHistoryCard({
   }
   return (
     <Pressable
+      testID={'legacy-reading-'+item.readingId}
       accessibilityRole="button"
       onPress={onOpen}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}

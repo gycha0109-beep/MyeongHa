@@ -1,5 +1,7 @@
 # 명하 Grounded Analysis Allowance Unit Economics — H-R17 v0.1
 
+> **HISTORICAL RESEARCH — SUPERSEDED FOR LAUNCH POLICY.** [2026-12-05 approved V1.1 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Any former MyeongHa SKU prices, membership/allowance/chat monetization hypotheses and launch recommendations below are retired as current launch policy; external research and historical models only.
+
 > Product: **명하 / MyeongHa**  
 > Status: **Sensitivity model — NOT launch quota, NOT pricing authority**  
 > Snapshot: **2026-08-30 KST**

@@ -1,5 +1,7 @@
 # Commerce P3/P4 production Reader schema HOLD — 2026-11-03
 
+> **Historical commerce verification; not current V1.1 price or launch authority.** Current approved policy: [2026-12-05 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Historical amounts/fixture results below are not new-sale terms. Existing operational HOLD and legacy evidence remain unchanged.
+
 Track: commerce-payment. This records a **read-only schema inventory**, not permission to apply SQL or to launch sales.
 
 ## Observed operational database evidence

@@ -31,7 +31,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('홈'), tabBarIcon: ({ color }) => <TabIcon route="index" color={color} /> }} />
       <Tabs.Screen name="reading" options={{ title: t('사주'), tabBarIcon: ({ color }) => <TabIcon route="reading" color={color} /> }} />
-      <Tabs.Screen name="chat" options={{ title: t('대화'), tabBarIcon: ({ color }) => <TabIcon route="chat" color={color} /> }} />
+      <Tabs.Screen name="chat" options={{ href: null, title: t('대화'), tabBarIcon: ({ color }) => <TabIcon route="chat" color={color} /> }} />
       <Tabs.Screen name="records" options={{ title: t('기록'), tabBarIcon: ({ color }) => <TabIcon route="records" color={color} /> }} />
       <Tabs.Screen name="my" options={{ title: t('마이'), tabBarIcon: ({ color }) => <TabIcon route="my" color={color} /> }} />
     </Tabs>

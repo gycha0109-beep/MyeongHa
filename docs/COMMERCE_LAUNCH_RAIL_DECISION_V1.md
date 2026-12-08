@@ -12,7 +12,7 @@
 
 **ACTIVE:** `P0-CM-01` Web one-off launch rail. **SUPERSEDED(상태 기록만):** 아래 §1/§5/§8에서 `P0-CM-02 OPEN-P0`라고 쓴 것은 2026-09-05의 HISTORICAL 스냅샷입니다. [현재 P0 결정 원장](P0_DECISION_REGISTER.md)은 `P0-CM-02 DECIDED` **PortOne V2**로 확정합니다. 이 문서가 이미 완료된 PSP 결정을 다시 열지 않습니다.
 
-`P0-CM-03`은 사주 페이지 전체 공개 방향과 `standard.love_relationship` KRW 8,900 상품/정가 결정이 있어도 **Offer/Charge Terms 및 판매·권한 활성화에 대해서는 OPEN-P0/HOLD**입니다. [Commerce 결제 아키텍처](COMMERCE_PAYMENT_TRACK_ARCHITECTURE_V1.md)와 최신 원장의 결정·구현 근거가 우선하며, 기존 결제 검증·Entitlement fail-closed 경계는 그대로 유지합니다. [설계 충돌 원장](architecture/ARCHITECTURE_AUTHORITY_COLLISION_REGISTER_20261028.md) AR-07/10을 참조합니다.
+P0-CM-03: 2026-12-05 승인 정본: 기본 9,900원 / 단일 심화 4,900원 / 양자 심화 9,900원 / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. [승인 정본](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Offer/Charge Terms 및 판매·권한 활성화는 OPEN-P0/HOLD이고 기존 결제 검증·Entitlement fail-closed 경계는 유지한다.
 
 ## 1. Decision
 

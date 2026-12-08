@@ -1,0 +1,213 @@
+import { describe, it, expect } from 'vitest';
+import { randomUUID, generateKeyPairSync } from 'node:crypto';
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import { SAJU_EXPERT_V11_PRODUCTS } from '../../../packages/domain/src/saju-expert-v11-product-registry.generated.js';
+import type { ChapterId } from './saju-expert-v11-service-adapter.js';
+import type { ExpertV11Product } from './saju-expert-v11-consumption.js';
+import {
+  loadPinnedExpertV11V3, v3Trust, executeV3Child, v3TemporaryRoot, v3Cleanup,
+  EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, type V3Request
+} from './saju-expert-v11-v3-adapter.js';
+import { assembleEditorialPlanV2 } from './saju-expert-v11-editorial-plan-v2.js';
+
+type Domain = typeof SAJU_EXPERT_V11_PRODUCTS[number]['domain'];
+type CoverageTotals = {
+  totalSections: number;
+  sourceAvailableSections: number;
+  partialSections: number;
+  needsSourceSections: number;
+  topicGroupPairs: number;
+  linkedTopicGroupPairs: number;
+  sourceAvailableTopicGroupPairs: number;
+};
+
+const enabled = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_REAL === 'explicit-local-only';
+const periodMonths = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_MONTHS === '1' ? 1 : 12;
+const selectedDomain = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_DOMAIN;
+const pairProduct = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_PAIR_PRODUCT;
+const pairContexts = {'business.partner':'colleague','romance.develop':'romantic_partner','marriage.conjugal':'married_couple'} as const;
+const syntheticBirth = {
+  calendarType: 'solar' as const,
+  date: { year: 1974, month: 2, day: 6 },
+  time: { known: true as const, hour: 4, minute: 30 },
+  sexForTraditionalCalculation: 'male' as const
+};
+
+describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage', () => {
+  it('generates one signed multi-domain archive and verifies all 40 specialist product projections', async () => {
+    const allProducts = SAJU_EDITORIAL_PRODUCTS_V2.filter(p => p.route === 'specialist');
+    expect(allProducts).toHaveLength(40);
+    const products = pairProduct ? allProducts.filter(p => p.id === pairProduct) : selectedDomain ? allProducts.filter(p => p.domain === selectedDomain) : allProducts;
+    const pairContext = pairProduct ? pairContexts[pairProduct as keyof typeof pairContexts] : undefined;
+    if(pairProduct)expect(pairContext).toBeDefined();
+    expect(products.length).toBeGreaterThan(0);
+    const selectedIds = new Set<string>(products.flatMap(p => p.engineIds));
+    const chapters = SAJU_EXPERT_V11_PRODUCTS.map(row => row.id).filter((id): id is ChapterId => selectedIds.has(id));
+    expect(chapters).toHaveLength(selectedDomain || pairProduct ? selectedIds.size : 34);
+    expect(chapters.every(id => selectedIds.has(id))).toBe(true);
+    const domains = [...new Set<Domain>(chapters.map(id => SAJU_EXPERT_V11_PRODUCTS.find(row => row.id === id)!.domain))];
+    const engine = loadPinnedExpertV11V3();
+    const sourceKeys = generateKeyPairSync('ed25519');
+    const requestKeys = generateKeyPairSync('ed25519');
+    const trust = v3Trust(sourceKeys.publicKey, requestKeys.publicKey);
+    expect(trust.engineCommit).toBe(EXPERT_V11_V3_PIN);
+
+    const subjectId = randomUUID();
+    const request: V3Request = {
+      version: EXPERT_V11_V3_REQUEST,
+      mode: 'isolated_service_delivery',
+      requestId: randomUUID(),
+      attemptId: randomUUID(),
+      requesterRef: 'myeongha-local-synthetic-validation',
+      referenceDateTime: '2026-12-01T00:00:00.000Z',
+      period: { startMonth: { year: 2026, month: 12 }, monthCount: periodMonths },
+      subject: { personRef: subjectId, birthRevisionId: randomUUID(), birth: syntheticBirth },
+      ...(pairContext?{target:{personRef:randomUUID(),birthRevisionId:randomUUID(),relationshipContext:pairContext,birth:{calendarType:'solar' as const,date:{year:1987,month:5,day:29},time:{known:true as const,hour:22,minute:30},sexForTraditionalCalculation:'female' as const}}}:{}),
+      domains,
+      chapters
+    };
+    console.log('EDITORIAL_BATCH_BEGIN '+JSON.stringify({domains,periodMonths,products:products.length,chapters:chapters.length}));
+    const authorization = engine.authorizeServiceRequest(request, trust, requestKeys.privateKey);
+    const root = v3TemporaryRoot();
+    const directory = join(root, 'delivery');
+    const started = Date.now();
+    let heartbeatCount = 0;
+    try {
+      const metrics = await executeV3Child(
+        { operation: 'generate', directory, request, authorization },
+        { trust, engineSigningKey: sourceKeys.privateKey, heartbeat: async () => { heartbeatCount++; } }
+      );
+      console.log('EDITORIAL_ARCHIVE_GENERATED '+JSON.stringify({domains,generatedMs:metrics.generatedMs,verifiedMs:metrics.verifiedMs}));
+      const { archive, delivery } = engine.openStoredServiceArchive(directory);
+      expect(engine.verifyServiceReceipt(delivery.receipt, request, trust, authorization)).toBe(true);
+      const reader = engine.openVerifiedServiceDelivery(
+        delivery.receipt, delivery.packets, archive, request, trust, authorization
+      );
+      console.log('EDITORIAL_ARCHIVE_OPENED '+JSON.stringify({domains}));
+      const sourceHash = delivery.receipt.payload.nativeGraphHash;
+      const results: Record<string, unknown>[] = [];
+
+      for (const product of products) {
+        expect(product.engineIds.every(id => request.chapters.includes(id as ChapterId))).toBe(true);
+        const engineProduct: ExpertV11Product = {
+          domain: product.domain as Domain,
+          chapterId: product.kind === 'base' ? null : product.id as ChapterId
+        };
+        const projectionRequest: V3Request = {
+          ...request,
+          domains: [product.domain as Domain],
+          chapters: [...product.engineIds] as ChapterId[]
+        };
+        const plan = assembleEditorialPlanV2(
+          product, engineProduct, projectionRequest, sourceHash, reader
+        );
+        expect(plan.sections).toHaveLength(product.sections.length);
+        expect(plan.sections.map(s => [s.id, s.title])).toEqual(product.sections.map(s => [s.id, s.title]));
+        expect(plan.authority).toBe('isolated_test_only');
+        expect(plan.maySell).toBe(false);
+        expect(plan.engineCommit).toBe(EXPERT_V11_V3_PIN);
+        if(request.target){
+          expect(plan.fields.every(f=>f.ref.role==='subject'||f.ref.role==='target')).toBe(true);
+          expect(plan.nativeTexts.every(t=>t.engineChapter===product.id)).toBe(true);
+        }
+        for (let sectionIndex = 0; sectionIndex < plan.sections.length; sectionIndex++) {
+          expect(plan.sections[sectionIndex]!.topicCoverage.map(t => t.engineChapter))
+            .toEqual(product.sections[sectionIndex]!.engineIds as ChapterId[]);
+        }
+        const result = {
+          productId: product.id,
+          kind: product.kind,
+          domain: product.domain,
+          engineChapters: product.engineIds,
+          sectionCount: plan.sections.length,
+          fields: plan.fields.length,
+          nativeTexts: plan.nativeTexts.length,
+          coverage: plan.coverageSummary,
+          sectionCoverage: plan.sections.map(s => ({
+            id: s.id,
+            coverage: s.coverage,
+            linkedGroups: s.groupCoverage.filter(g => g.meaningfulFieldIds.length > 0).length,
+            totalGroups: s.groupCoverage.length,
+            sourceGroups: s.groupCoverage.map(g => ({chapter: g.engineChapter, group: g.group, state: g.state, reason: g.reason, fieldCount: g.fieldIds.length, meaningfulCount: g.meaningfulFieldIds.length})),
+            topics: s.topicCoverage.map(t => ({
+              engineChapter: t.engineChapter,
+              coverage: t.coverage,
+              linkedGroups: t.linkedGroups.length,
+              missingGroups: t.missingGroups.length
+            }))
+          }))
+        };
+        results.push(result);
+        console.log('SPECIALIST_PRODUCT_PASS ' + JSON.stringify({
+          index: results.length,
+          total: products.length,
+          productId: product.id,
+          engineChapters: product.engineIds.length,
+          sections: plan.sections.length,
+          fields: plan.fields.length,
+          nativeTexts: plan.nativeTexts.length,
+          coverage: plan.coverageSummary
+        }));
+      }
+
+      const coverage = results.reduce<CoverageTotals>((a, row) => {
+        const c = row.coverage as CoverageTotals;
+        return {
+          totalSections: a.totalSections + c.totalSections,
+          sourceAvailableSections: a.sourceAvailableSections + c.sourceAvailableSections,
+          partialSections: a.partialSections + c.partialSections,
+          needsSourceSections: a.needsSourceSections + c.needsSourceSections,
+          topicGroupPairs: a.topicGroupPairs + c.topicGroupPairs,
+          linkedTopicGroupPairs: a.linkedTopicGroupPairs + c.linkedTopicGroupPairs,
+          sourceAvailableTopicGroupPairs: a.sourceAvailableTopicGroupPairs + c.sourceAvailableTopicGroupPairs
+        };
+      }, {
+        totalSections: 0,
+        sourceAvailableSections: 0,
+        partialSections: 0,
+        needsSourceSections: 0,
+        topicGroupPairs: 0,
+        linkedTopicGroupPairs: 0,
+        sourceAvailableTopicGroupPairs: 0
+      });
+      const summary = {
+        version: 'myeongha-specialist-real-engine-retry-v2',
+        periodMonths,
+        scope:pairContext?'pair':'single',
+        relationshipContext:pairContext??null,
+        engineCommit: EXPERT_V11_V3_PIN,
+        productCount: results.length,
+        engineChapterCount: chapters.length,
+        sectionCount: results.reduce((n, r) => n + Number(r.sectionCount), 0),
+        fields: results.reduce((n, r) => n + Number(r.fields), 0),
+        nativeTexts: results.reduce((n, r) => n + Number(r.nativeTexts), 0),
+        coverage,
+        engineMetrics: {
+          generatedMs: metrics.generatedMs,
+          verifiedMs: metrics.verifiedMs,
+          peakRssKiB: metrics.peakRssKiB,
+          maxPacketBytes: metrics.maxPacketBytes,
+          packets: metrics.packets,
+          heartbeatCount
+        },
+        elapsedMs: Date.now() - started,
+        results
+      };
+      const outputPath = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_OUTPUT ?? `D:/MyeongHa-editorial-real-retry-20261208/specialist-${pairProduct??selectedDomain??'all'}-${pairContext?'pair-':''}${periodMonths}m-scoped-results.json`;
+      writeFileSync(outputPath, JSON.stringify(summary, null, 2), 'utf8');
+      console.log('SPECIALIST_40_PRODUCT_REAL_ENGINE_PASS ' + JSON.stringify({
+        productCount: summary.productCount,
+        engineChapterCount: summary.engineChapterCount,
+        sectionCount: summary.sectionCount,
+        coverage: summary.coverage,
+        engineMetrics: summary.engineMetrics,
+        elapsedMs: summary.elapsedMs,
+        outputPath
+      }));
+    } finally {
+      v3Cleanup(root);
+    }
+  }, 2400000);
+});

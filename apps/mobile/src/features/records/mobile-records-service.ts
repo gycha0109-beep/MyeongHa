@@ -3,6 +3,7 @@ import {
   readLifeRecordPageV1,
   readMemoryPageV1,
   readOfficialReadingRecordV1,
+  readTemporalReadingRetentionV1,downloadTemporalReadingPdfV1,type TemporalReadingRetentionV1,
   readReadingHistoryPageV1,
   type LifeRecordPageV1,
   type MemoryPageV1,
@@ -18,6 +19,8 @@ export interface MobileRecordsServiceV1 {
   readLifeRecordPage(options?: RecordsPageOptionsV1): Promise<LifeRecordPageV1>;
   readReadingPage(options?: RecordsPageOptionsV1): Promise<ReadingHistoryPageV1>;
   readOfficialReading(readingId: string): Promise<OfficialReadingRecordV1>;
+  readTemporalRetention?(readingId:string):Promise<TemporalReadingRetentionV1>;
+  downloadTemporalPdf?(retention:TemporalReadingRetentionV1):Promise<Uint8Array>;
   readMemoryPage(options?: RecordsPageOptionsV1): Promise<MemoryPageV1>;
 }
 
@@ -66,6 +69,8 @@ export function createMobileRecordsServiceV1(input: {
         readOfficialReadingRecordV1(input.client, bearer, readingId),
       );
     },
+    readTemporalRetention(readingId:string){return readForCurrentSession(bearer=>readTemporalReadingRetentionV1(input.client,bearer,readingId))},
+    downloadTemporalPdf(retention:TemporalReadingRetentionV1){return readForCurrentSession(bearer=>downloadTemporalReadingPdfV1(input.client,bearer,retention))},
     readMemoryPage(options = {}) {
       return readForCurrentSession((bearer) =>
         readMemoryPageV1(input.client, bearer, options),

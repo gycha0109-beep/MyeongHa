@@ -1,5 +1,7 @@
 # 명하 General Natal Paid Product Proposal V1
 
+> **LEGACY CONTRACT / NOT CURRENT NEW-SALE POLICY.** [2026-12-05 V1.1 approved pricing and period](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) supersedes this document for new sales. The historical amounts, product identities, immutable purchase and migration contracts below are retained only as legacy evidence; do not reuse them for new V1.1 offers.
+
 > Consumer working name: **나의 명식 — 깊이 읽기**  
 > Status: **PRODUCT PROPOSAL / DESIGNABLE / NOT SALEABLE / P0-CM-03 OPEN / NO-BUILD**  
 > Candidate internal key: `saju_general_natal_deep_v1`  

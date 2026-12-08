@@ -1,0 +1,2 @@
+// Local Expo Go UI smoke only. No push registration or token access.
+module.exports = { AndroidImportance:{DEFAULT:3},setNotificationChannelAsync:async()=>undefined,getPermissionsAsync:async()=>({granted:false,status:"denied"}),requestPermissionsAsync:async()=>({granted:false,status:"denied"}),getExpoPushTokenAsync:async()=>{throw new Error("UI smoke has no push authority")},addPushTokenListener:()=>({remove(){}}) };

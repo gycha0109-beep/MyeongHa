@@ -16,7 +16,7 @@ describe('MyeongHa product Home — Golden Master', () => {
     expect(html).toContain('class="product-nav"');
     expect(html).toContain('class="mobile-bottom-nav"');
 
-    for (const label of ['홈', '사주', '대화', '기록', '마이']) {
+    for (const label of ['홈', '사주', '전문 해설', '기록', '마이']) {
       expect(html).toContain(`>${label}<`);
     }
   });

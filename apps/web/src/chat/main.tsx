@@ -7,4 +7,4 @@ if (!(chatRoot instanceof HTMLElement)) {
   throw new Error('Missing Character Room element: chat-react-root');
 }
 
-createRoot(chatRoot).render(<ChatPage />);
+window.location.replace("narrative.html");

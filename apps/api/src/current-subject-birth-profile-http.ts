@@ -175,7 +175,7 @@ function mapBirthProfileRow(
     currentBirthDate: requireNonEmptyString('birth date', row.currentBirthDate),
     currentBirthTime: requireNullableString('birth time', row.currentBirthTime),
     currentTimeKnown: requireBoolean('time-known flag', row.currentTimeKnown),
-    currentIsLeapMonth: requireBoolean('leap-month flag', row.currentIsLeapMonth),
+    currentIsLeapMonth: row.currentIsLeapMonth === null ? null : requireBoolean('leap-month flag', row.currentIsLeapMonth),
     currentSex: requireNullableString('sex', row.currentSex),
     revisionId: requireNonEmptyString('revision id', row.revisionId),
     revisionNo: requirePositiveInteger('revision number', row.revisionNo),

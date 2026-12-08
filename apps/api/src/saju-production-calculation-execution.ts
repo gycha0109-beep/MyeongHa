@@ -29,6 +29,10 @@ export function bindCurrentBirthProfileRevisionForSajuV1(
     return invalidCurrentRevision('Current Birth Profile calendarType is unsupported by Saju V1.');
   }
 
+  if (calendarType === 'lunar' && current.input.isLeapMonth === null) {
+    return invalidCurrentRevision('Lunar Birth Profile leap-month status is required by Saju V1.');
+  }
+
   const sex = current.input.sex;
   if (
     sex !== null &&
@@ -45,7 +49,7 @@ export function bindCurrentBirthProfileRevisionForSajuV1(
     birthDate: current.input.birthDate,
     birthTime: current.input.birthTime,
     timeKnown: current.input.timeKnown,
-    isLeapMonth: current.input.isLeapMonth,
+    isLeapMonth: current.input.isLeapMonth ?? false,
     sex,
   });
 }

@@ -1,8 +1,10 @@
 # MyeongHa Standard Reading Product V1 — 연애·관계 × Reader
 
+> **LEGACY CONTRACT / NOT CURRENT NEW-SALE POLICY.** [2026-12-05 V1.1 approved pricing and period](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) supersedes this document for new sales. The historical amounts, product identities, immutable purchase and migration contracts below are retained only as legacy evidence; do not reuse them for new V1.1 offers.
+
 > Repository: `gycha0109-beep/MyeongHa`  
 > Tracking: #1068  
-> Status: **PRODUCT AUTHORITY DEFINED / LIST PRICE DECIDED / NOT SALEABLE / SAJU HOLD**  
+> Status: **LEGACY PRODUCT AUTHORITY / HISTORICAL LIST PRICE / NOT CURRENT NEW-SALE POLICY / HOLD**
 > Product key: `standard.love_relationship`  
 > Topic: **연애·관계**  
 > Reader: **구매 시 선택한 Character; 공식 Reading identity와 분리**  
@@ -20,7 +22,7 @@
 
 **The twelve Saju topics are peer products in one Standard Reading layer.** This document defines the historical, already-specified relationship Product contract only; it is **not** authority to prioritize, launch, or architect relationship ahead of the other eleven Saju products. The earlier "first Standard Reading Product" wording and CURRENT_FIRST_STANDARD_PRODUCT marker below record the historical sequencing decision, not today's product hierarchy. The separate Saju eight-menu research roadmap is not a catalog reduction.
 
-KRW 8,900 is a **decided list-price decision, not a pending approval request**. Keep the scope of existing price records exact; do not automatically invent executable Offer/Charge Terms or other unconfirmed SKU prices. An inactive Product, Production issuer HOLD, and paid Grant HOLD remain operational gates, not reasons to dilute an engine-supported user's interpretation.
+The earlier list price below is retained solely as historical legacy product provenance. The current approved V1.1 commercial policy is linked above; no new offer or charge terms may use the legacy price decision.
 
 Official interpretation and Reader presentation must explain what the engine actually derived in direct, detailed language, without repeating generic "insufficient evidence / cannot conclude" disclaimers. Any limitation that changes the conclusion is presented concretely at the relevant location. Do not invent conclusions outside the engine.
 
@@ -235,7 +237,7 @@ Payment          = no
 Entitlement      = no
 ```
 
-A future sale-activation slice must materialize the decided KRW 8,900 price into a new immutable Offer/Charge Terms authority without rewriting migration 1130. Until that separate authority exists, clients and payment code must not treat KRW 8,900 as executable charge terms.
+Do not materialize a new V1.1 Offer from the historical list price. New sales must implement the approved 2026-12-05 pricing and period contract with new immutable Offer/Charge Terms and separate activation approval. Migration 1130 remains unchanged.
 
 ## 7. Historical candidate supersession
 
@@ -340,8 +342,8 @@ READER_ACCESS_GRANT_AUTHORITY        = PR_CANDIDATE_FAIL_CLOSED
 CHARACTER_READER_KNOWLEDGE_SOURCE    = INTERNAL_PR_CANDIDATE_FAIL_CLOSED
 LEGACY_READER_BOUND_BINDING_1090     = PRESERVED_IMMUTABLE
 LEGACY_ARTIFACT_SOURCE_1099          = PRESERVED_INTERNAL
-LIST_PRICE_KRW                       = 8900
-PRICE_AUTHORITY                      = DECIDED_PRODUCT_OWNER
+HISTORICAL_LIST_PRICE_KRW            = 8900
+PRICE_AUTHORITY                      = LEGACY_ONLY
 ADDITIONAL_READER_PRICE_AUTHORITY    = NOT_MATERIALIZED
 SALEABLE_OFFER                       = NO
 SAJU_RELATIONSHIP_AUTHORITY          = BLOCKED

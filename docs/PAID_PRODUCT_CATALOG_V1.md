@@ -1,7 +1,9 @@
 # MyeongHa Paid Product Catalog V1 — General Natal Deep Reading
 
+> **LEGACY CONTRACT / NOT CURRENT NEW-SALE POLICY.** [2026-12-05 V1.1 approved pricing and period](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) supersedes this document for new sales. The historical amounts, product identities, immutable purchase and migration contracts below are retained only as legacy evidence; do not reuse them for new V1.1 offers.
+
 > **SUPERSEDED / HISTORICAL CANDIDATE — DO NOT USE AS CURRENT PRODUCT AUTHORITY**  
-> Commerce v2 current first Standard Product authority is `docs/STANDARD_LOVE_RELATIONSHIP_PRODUCT_V1.md` (`standard.love_relationship`).  
+> The previous Standard Product contract is also historical for new V1.1 sales. The current pricing/period authority is linked above.
 > Migration `1120_paid_general_natal_product_candidate.sql` remains immutable history; migration `1130_standard_love_relationship_reader_authority.sql` forward-retires this candidate.
 
 > Repository: `gycha0109-beep/MyeongHa`

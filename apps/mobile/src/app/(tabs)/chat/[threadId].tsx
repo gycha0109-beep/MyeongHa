@@ -95,14 +95,7 @@ function ValidChatThread({ threadId }: { threadId: string }) {
         <ChatReadMessages snapshot={snapshot} />
         <ChatReadMore snapshot={snapshot} onLoadMore={() => void loadMore()} onRetry={() => void refresh()} />
       </ScrollView>
-      <ChatComposer
-        snapshot={snapshot}
-        draft={draft}
-        onChangeDraft={setDraft}
-        onSend={() => void send()}
-        sending={sending}
-        status={sendStatus}
-      />
+      {false ? <ChatComposer snapshot={snapshot} draft={draft} onChangeDraft={setDraft} onSend={() => void send()} sending={sending} status={sendStatus} /> : <MobileUiText style={{padding:16,color:colors.muted}}>신규 상담은 현재 제공하지 않습니다.</MobileUiText>}
     </KeyboardAvoidingView>
   );
 

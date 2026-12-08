@@ -1,5 +1,7 @@
 # 명하 결제 트랙 — 구현 현황, 목적, 엔드포인트 및 종료 조건
 
+> **Historical commerce verification; not current V1.1 price or launch authority.** Current approved policy: [2026-12-05 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Historical amounts/fixture results below are not new-sale terms. Existing operational HOLD and legacy evidence remain unchanged.
+
 > 기준: **2026-10-30 / `feat/commerce-payment/roadmap-continuation-20261030`**
 > 병합 대상: `gycha0109-beep/MyeongHa` → `main` (이번 트랙 구현을 **단일 PR로 통합**)
 > 구분: **저장소 구현 사실 / 샌드박스 실측 / 내부 후보 / 운영 출시**를 혼동하지 않는다.

@@ -3,6 +3,7 @@ import type {AdminAuthPortV1} from './admin-auth-v1.js';
 import {ADMIN_READ_DB_ROLE_V1,ADMIN_READ_PRINCIPAL_SQL_V1} from './admin-postgres-read-v1.js';
 import type {AdminAuditPortV1} from './admin-read-http-v1.js';
 import type {PostgresSubjectPoolV1} from './postgres-subject-execution.js';
+import type {DeepSeekNarrativeObservationV1} from './saju-narrative-deepseek-v1.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const PATH=/^\/api\/admin\/readings\/([0-9a-f-]{36})\/generation-cost$/iu;
@@ -60,10 +61,37 @@ export function createAdminReadingGenerationCostReadV1(pool:PostgresSubjectPoolV
   };
 }
 
+export interface AdminNarrativeGenerationCostRowV1 {
+  readonly observation: DeepSeekNarrativeObservationV1;
+  readonly generationStatus: string;
+  readonly reservationState?: string;
+  readonly dispatchState?: string;
+  readonly reservedMicroUsd?: number;
+}
+
+function projectNarrativeCost(row:AdminNarrativeGenerationCostRowV1,readingId:string){
+  const o=row.observation;
+  const nonnegative=(x:number)=>Number.isSafeInteger(x)&&x>=0;
+  if(o.readingId!==readingId || !UUID.test(o.jobId??'') || !o.attempt || !nonnegative(o.attempt) ||
+      !nonnegative(o.elapsedMs) || !Number.isFinite(Date.parse(o.observedAt)) ||
+      o.usage!==null && (!nonnegative(o.usage.inputTokens)||!nonnegative(o.usage.outputTokens)||!nonnegative(o.usage.cachedInputTokens)||o.usage.cachedInputTokens>o.usage.inputTokens) ||
+      o.estimatedCostMicroUsd!==null && (!nonnegative(o.estimatedCostMicroUsd)||o.usage===null) ||
+      !['queued','leased','generating','validating','ready','retryable_failed','held','terminal_failed','revoked','deleted'].includes(row.generationStatus)) throw Error('Unbound narrative generation cost source');
+  return {readingId,jobId:o.jobId,attempt:o.attempt,specialtyId:o.specialtyId,target:o.target,editionRef:o.editionRef,
+    promptVersion:o.promptVersion,provider:o.provider,model:o.model,documentedModelVersion:o.documentedModelVersion,
+    observedAt:o.observedAt,outcome:o.outcome,generationStatus:row.generationStatus,elapsedMs:o.elapsedMs,
+    inputTokens:o.usage?.inputTokens??null,outputTokens:o.usage?.outputTokens??null,cachedInputTokens:o.usage?.cachedInputTokens??null,
+    estimatedMicroUsd:o.estimatedCostMicroUsd,priceVersion:o.priceVersion,synthetic:o.synthetic,invoiceReconciled:false,
+    ...(row.reservationState?{reservationState:row.reservationState,dispatchState:row.dispatchState,reservedMicroUsd:row.reservedMicroUsd}:{}),
+    cacheMissTokens:o.usage?o.usage.inputTokens-o.usage.cachedInputTokens:null};
+}
+
 export function createAdminReadingGenerationCostHttpV1(input:{
   readonly auth:AdminAuthPortV1;
   readonly audit:AdminAuditPortV1;
   readonly read:ReturnType<typeof createAdminReadingGenerationCostReadV1>;
+  /** Optional independently scoped narrative ledger; production DB composition is deferred. */
+  readonly readNarrative?:(readingId:string,limit:number,offset:number)=>Promise<readonly AdminNarrativeGenerationCostRowV1[]>;
   readonly now?:()=>Date;
 }){
   return async(request:Request):Promise<Response>=>{
@@ -90,8 +118,13 @@ export function createAdminReadingGenerationCostHttpV1(input:{
       }
       const readingId=match[1]!.toLowerCase();
       const result=await input.read(readingId,Number(rawLimit),Number(rawCursor));
+      const narrative=await input.readNarrative?.(readingId,Number(rawLimit)+1,Number(rawCursor));
+      if(narrative && narrative.length>Number(rawLimit)+1)throw Error('Unbounded narrative cost rows');
+      const narrativeCosts=narrative===undefined?undefined:{rows:narrative.slice(0,Number(rawLimit)).map(row=>projectNarrativeCost(row,readingId)),
+        nextCursor:narrative.length>Number(rawLimit)&&Number(rawCursor)+Number(rawLimit)<=10000?String(Number(rawCursor)+Number(rawLimit)):null,
+        coverage:'observed_narrative_attempts_only'};
       await audit('allowed',readingId);
-      return reply(200,{kind:'reading-generation-ai-cost',readingId,...result});
+      return reply(200,{kind:'reading-generation-ai-cost',readingId,...result,...(narrativeCosts?{narrativeCosts}:{})});
     }catch{
       try{await audit('failed',null);}catch{return reply(503,{error:'ADMIN_AUDIT_UNAVAILABLE'});}
       return reply(503,{error:'ADMIN_READING_AI_COST_UNAVAILABLE'});

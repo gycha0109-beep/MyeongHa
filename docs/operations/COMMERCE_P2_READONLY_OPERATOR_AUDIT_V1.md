@@ -1,5 +1,7 @@
 # Commerce P2 — 수동 읽기 전용 상품·가격 점검 실행기
 
+> **Historical commerce verification; not current V1.1 price or launch authority.** Current approved policy: [2026-12-05 pricing and period](../SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md). Historical amounts/fixture results below are not new-sale terms. Existing operational HOLD and legacy evidence remain unchanged.
+
 범위: P0-CM-03, standard.love_relationship, KRW 8,900 표시 가격(판매 승인 아님).
 
 이 스크립트는 운영자가 직접 요청할 때만 상품·Reader 구매 단위·Offer·Charge Terms를 하나의 PostgreSQL REPEATABLE READ READ ONLY 트랜잭션에서 점검합니다. 일반 HTTP/API/CI 자동 실행에 연결되지 않습니다.

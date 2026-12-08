@@ -14,7 +14,7 @@ export interface BirthProfileCurrentRevisionAuthorityRowV1 {
   readonly currentBirthDate: string;
   readonly currentBirthTime: string | null;
   readonly currentTimeKnown: boolean;
-  readonly currentIsLeapMonth: boolean;
+  readonly currentIsLeapMonth: boolean | null;
   readonly currentSex: string | null;
   readonly revisionId: string;
   readonly revisionNo: number;
@@ -65,7 +65,7 @@ export interface BirthProfileReadResponseV1 {
       birthDate: string;
       birthTime: string | null;
       timeKnown: boolean;
-      isLeapMonth: boolean;
+      isLeapMonth: boolean | null;
       sex: string | null;
     }>;
   }>;

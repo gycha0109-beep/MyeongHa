@@ -1,5 +1,6 @@
 import { describe,expect,it,vi } from 'vitest';
 import { createProductionOfficialReadingRecordRuntimeV1 } from './production-official-reading-record-runtime-v1.js';
+import { createProductionReadingHistoryReadRuntimeV1 } from './production-records-read-runtime.js';
 import type { PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 
 const SUBJECT='22222222-2222-4222-8222-222222222222';
@@ -85,12 +86,14 @@ describe('production Official Reading record runtime optional analytics',()=>{
   });
   it('keeps six-chapter POST disabled unless both protected source and writer are installed',async()=>{
     const request=new Request('https://myeongha.internal/api/readings?readingId='+READING,{
-      method:'POST',headers:{'Content-Type':'application/json',Origin:'https://myeongha.internal'},
+      method:'POST',headers:{'Content-Type':'application/json',Origin:'https://myeongha.internal',Authorization:'Bearer fixture.member.token'},
       body:'{}',
     });
-    const closed=createProductionOfficialReadingRecordRuntimeV1({env:ENV,pool:pool()});
+    const memberFetchImpl=async()=>Response.json({id:'11111111-1111-4111-8111-111111111111'});
+    const closed=createProductionOfficialReadingRecordRuntimeV1({env:ENV,pool:pool(),memberFetchImpl});
     const disabled=await closed.handleRequest({request,requestId:'req-no-product-ports',serverTime:'2026-11-20T01:00:00Z'});
-    expect(disabled.status).toBe(405);
+    expect(disabled.status).toBe(503);
+    expect((await disabled.json() as {error:{code:string}}).error.code).toBe('WEALTH_LUNA_UNAVAILABLE');
     await closed.close();
     const installed=createProductionOfficialReadingRecordRuntimeV1({
       env:ENV,pool:pool(),
@@ -99,10 +102,25 @@ describe('production Official Reading record runtime optional analytics',()=>{
       })},
       officialWealthLunaProductSource:{getSixChapterSourceFromApprovedPlan:vi.fn(async()=>null)},
     });
-    const response=await installed.handleRequest({request,requestId:'req-installed-ports-no-owner',serverTime:'2026-11-20T01:00:00Z'});
+    const anonymousRequest=new Request(request.url,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://myeongha.internal'},body:'{}'});
+    const response=await installed.handleRequest({request:anonymousRequest,requestId:'req-installed-ports-no-owner',serverTime:'2026-11-20T01:00:00Z'});
     expect(response.status).toBe(401);
     expect((await response.json() as {error:{code:string}}).error.code).toBe('AUTH_REQUIRED');
     await installed.close();
+  });
+  it('routes owner-specific POST readingId through the guarded Luna handler instead of Reading creation when ports are absent',async()=>{
+    const request=new Request('https://myeongha.internal/api/readings?readingId='+READING,{
+      method:'POST',headers:{'Content-Type':'application/json',Origin:'https://myeongha.internal',Authorization:'Bearer fixture.member.token'},body:'{}',
+    });
+    const memberFetchImpl=async()=>Response.json({id:'11111111-1111-4111-8111-111111111111'});
+    const runtime=createProductionReadingHistoryReadRuntimeV1({env:ENV,pool:pool(),memberFetchImpl});
+    const response=await runtime.handleRequest({
+      request,requestId:'req-records-runtime-no-luna-ports',serverTime:'2026-12-02T00:00:00Z',
+      trustedOriginalOriginV1:true,
+    });
+    expect(response.status).toBe(503);
+    expect((await response.json() as {error:{code:string}}).error.code).toBe('WEALTH_LUNA_UNAVAILABLE');
+    await runtime.close();
   });
   it('rejects invalid production DB/TLS identity before opening an injected pool',()=>{
     const connect=vi.fn(async()=>{throw Error('must not connect');});

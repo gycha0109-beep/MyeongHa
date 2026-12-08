@@ -37,7 +37,7 @@ export function LandingPage() {
 
           <nav className="landing-nav" aria-label="대문 주요 메뉴">
             <a href="#world">세계관</a>
-            <a href="chat-hub.html">연결자들</a>
+            <a href="narrative.html">연결자들</a>
             <a href="#record-method">기록의 방식</a>
             <a href="#experience">이용 안내</a>
             <a href="my.html">로그인</a>

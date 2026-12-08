@@ -1,4 +1,5 @@
 import { ApiCommandError } from './api-error.js';
+import { assertNarrativeCommerceModeV1, fulfillVerifiedSajuNarrativeReceiptV1, type NarrativeReceiptFulfillmentV1, type NarrativeCommerceModeV1 } from './commerce-verified-narrative-fulfillment-v1.js';
 import { fulfillVerifiedReaderReceiptV1 } from './commerce-verified-reader-fulfillment.js';
 import {
   fulfillVerifiedApprovedSajuReceiptV1,
@@ -40,6 +41,7 @@ export interface AuthenticatedCommerceProviderPaymentCompletionV1 {
   readonly providerEventId: string;
   readonly replayed: boolean;
   readonly sajuFulfillment?: ApprovedSajuReceiptFulfillmentV1;
+  readonly narrativeFulfillment?: NarrativeReceiptFulfillmentV1;
   /** Present only when trusted internal Reader fulfillment is explicitly enabled. */
   readonly readerFulfillment?: 'issued' | 'already_bound' | 'not_reader';
   /**
@@ -159,17 +161,20 @@ async function authenticateProviderIngress(input: {
 async function resolveVerificationContext(input: {
   readonly pool: PostgresSubjectPoolV1;
   readonly authenticatedIngress: AuthenticatedCommerceProviderIngressV1;
+  readonly privateNarrativeCommerceMode?: NarrativeCommerceModeV1;
 }): Promise<CommerceProviderPaymentVerificationResolutionV1> {
   return executePostgresCommerceInternalTransactionV1({
     pool: input.pool,
-    execute: async (scope) =>
-      loadCommerceProviderPaymentVerificationContextV1({
+    execute: async (scope) => {
+      if (input.privateNarrativeCommerceMode !== undefined) await assertNarrativeCommerceModeV1(scope.client,input.privateNarrativeCommerceMode);
+      return loadCommerceProviderPaymentVerificationContextV1({
         scope,
         provider: input.authenticatedIngress.provider,
         environment: input.authenticatedIngress.environment,
         providerRequestId: input.authenticatedIngress.providerRequestId,
         providerTransactionId: input.authenticatedIngress.providerTransactionId,
-      }),
+      });
+    },
   });
 }
 
@@ -197,6 +202,7 @@ export async function executeAuthenticatedCommerceProviderPaymentCompletionV1(in
   /** Private, disabled-by-default S2 issuance. Not a paid-response activation. */
   readonly privateReaderReceiptFulfillmentEnabled?: boolean;
   readonly privateApprovedSajuReceiptFulfillmentEnabled?: boolean;
+  readonly privateNarrativeCommerceMode?: NarrativeCommerceModeV1;
 }): Promise<AuthenticatedCommerceProviderPaymentCompletionV1> {
   const authenticatedIngress = await authenticateProviderIngress({
     ingress: input.ingress,
@@ -206,6 +212,7 @@ export async function executeAuthenticatedCommerceProviderPaymentCompletionV1(in
   const resolution = await resolveVerificationContext({
     pool: input.pool,
     authenticatedIngress,
+    ...(input.privateNarrativeCommerceMode === undefined ? {} : {privateNarrativeCommerceMode:input.privateNarrativeCommerceMode}),
   });
 
   const evidence = await executeCommercePaymentVerificationV1({
@@ -222,10 +229,13 @@ export async function executeAuthenticatedCommerceProviderPaymentCompletionV1(in
   // Persisting verified payment evidence commits first. If private Reader
   // fulfillment fails, the provider can retry the same canonical Receipt;
   // replay is idempotent and does not manufacture a second Purchase/Grant.
-  const sajuFulfillment = input.privateApprovedSajuReceiptFulfillmentEnabled === true
+  const narrativeFulfillment = input.privateNarrativeCommerceMode === undefined ? undefined
+    : await fulfillVerifiedSajuNarrativeReceiptV1({pool:input.pool,receiptId:persisted.receiptId,evidence,mode:input.privateNarrativeCommerceMode});
+  const narrativeClaimed = narrativeFulfillment === 'granted' || narrativeFulfillment === 'replayed';
+  const sajuFulfillment = !narrativeClaimed && input.privateApprovedSajuReceiptFulfillmentEnabled === true
     ? await fulfillVerifiedApprovedSajuReceiptV1({ pool: input.pool, receiptId: persisted.receiptId, evidence })
     : undefined;
-  const readerFulfillment = input.privateReaderReceiptFulfillmentEnabled === true
+  const readerFulfillment = !narrativeClaimed && input.privateReaderReceiptFulfillmentEnabled === true
     && (sajuFulfillment === undefined || sajuFulfillment === 'not_approved_saju')
     ? await fulfillVerifiedReaderReceiptV1({
         pool: input.pool,
@@ -239,6 +249,7 @@ export async function executeAuthenticatedCommerceProviderPaymentCompletionV1(in
     providerEventId: persisted.providerEventId,
     replayed: persisted.replayed,
     ...(sajuFulfillment === undefined ? {} : { sajuFulfillment }),
+    ...(narrativeFulfillment === undefined ? {} : { narrativeFulfillment }),
     ...(input.privateReaderReceiptFulfillmentEnabled === true
       ? { readerFulfillment: readerFulfillment?.kind ?? 'not_reader' as const }
       : {}),

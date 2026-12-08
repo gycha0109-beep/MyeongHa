@@ -23,6 +23,8 @@ import {
   createProductionReadingHistoryReadRuntimeV1,
 } from '../apps/api/src/production-records-read-runtime.js';
 import { parseProductionUserDataRuntimeConfigV1 } from '../apps/api/src/production-user-data-runtime-config.js';
+import { createProductionSajuNarrativeApiRuntimeV1 } from '../apps/api/src/production-saju-narrative-api-runtime-v1.js';
+import { handleSajuNarrativeCatalogHttpV1 } from '../apps/api/src/saju-narrative-catalog-http-v1.js';
 
 export const config = Object.freeze({ maxDuration: 60 });
 
@@ -58,6 +60,11 @@ const TARGET_PERSON_ID_PARAM = '__myeongha_target_person_id' as const;
 const DEVICE_INSTALLATION_ACTION_PARAM = '__myeongha_device_installation_action' as const;
 const DEVICE_INSTALLATION_ID_PARAM = '__myeongha_device_installation_id' as const;
 const SAJU_PREVIEW_READING_PARAM = '__myeongha_saju_preview_reading' as const;
+const NARRATIVE_ROUTE_PARAM = '__myeongha_narrative_route' as const;
+const NARRATIVE_JOB_ID_PARAM = '__myeongha_narrative_job_id' as const;
+const NARRATIVE_TARGET_PARAM = 'target' as const;
+const NARRATIVE_SPECIALTY_PARAM = 'specialtyId' as const;
+const NARRATIVE_CHAPTER_ID_PARAM = 'chapterId' as const;
 const VERCEL_DYNAMIC_TARGET_PERSON_PARAM = 'id' as const;
 const VERCEL_SHARE_PARAM = '_vercel_share' as const;
 const NO_STORE_CACHE_CONTROL = 'no-store' as const;
@@ -101,6 +108,9 @@ let deviceInstallationRuntime:
   | undefined;
 let sajuPreviewReadingRuntime:
   | ReturnType<typeof createProductionCurrentSubjectSajuPreviewReadingRuntimeV1>
+  | undefined;
+let sajuNarrativeRuntime:
+  | ReturnType<typeof createProductionSajuNarrativeApiRuntimeV1>
   | undefined;
 
 function getSharedPostgresPool(): ReturnType<typeof createNodePostgresSubjectPoolV1> {
@@ -223,11 +233,34 @@ function getSajuPreviewReadingRuntime(): ReturnType<typeof createProductionCurre
   return sajuPreviewReadingRuntime;
 }
 
+function getSajuNarrativeRuntime(): ReturnType<typeof createProductionSajuNarrativeApiRuntimeV1> | {
+  handleRequest(request: Request): Promise<Response>;
+} {
+  if (sajuNarrativeRuntime !== undefined) return sajuNarrativeRuntime;
+  try {
+    sajuNarrativeRuntime = createProductionSajuNarrativeApiRuntimeV1({
+      env: process.env,
+      pool: () => getSharedPostgresPool(),
+    });
+    return sajuNarrativeRuntime;
+  } catch {
+    return {
+      async handleRequest() {
+        return Response.json({ error: 'NARRATIVE_SERVICE_UNAVAILABLE' }, {
+          status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      },
+    };
+  }
+}
+
 type DispatchTarget =
   | { readonly kind: 'profile'; readonly route: typeof PROFILE_ROUTE }
   | { readonly kind: 'contact-inquiry'; readonly route: typeof CONTACT_INQUIRY_ROUTE }
   | { readonly kind: 'credit-wallet'; readonly route: typeof CREDIT_WALLET_ROUTE }
   | { readonly kind: 'saju-preview-reading'; readonly route: typeof SAJU_PREVIEW_READING_ROUTE }
+  | { readonly kind: 'narrative'; readonly route: string }
   | {
       readonly kind: 'records';
       readonly route: typeof LIFE_RECORD_ROUTE | typeof READINGS_ROUTE | typeof MEMORIES_ROUTE;
@@ -401,6 +434,11 @@ function resolveDispatchTarget(request: Request): DispatchTarget | null {
     DEVICE_INSTALLATION_ACTION_PARAM,
     DEVICE_INSTALLATION_ID_PARAM,
     SAJU_PREVIEW_READING_PARAM,
+    NARRATIVE_ROUTE_PARAM,
+    NARRATIVE_JOB_ID_PARAM,
+    NARRATIVE_TARGET_PARAM,
+    NARRATIVE_SPECIALTY_PARAM,
+    NARRATIVE_CHAPTER_ID_PARAM,
     VERCEL_DYNAMIC_TARGET_PERSON_PARAM,
     VERCEL_SHARE_PARAM,
   ]);
@@ -430,6 +468,38 @@ function resolveDispatchTarget(request: Request): DispatchTarget | null {
       keys.some(key => key !== CREDIT_WALLET_PARAM && key !== VERCEL_SHARE_PARAM)
     ) return null;
     return { kind: 'credit-wallet', route: CREDIT_WALLET_ROUTE };
+  }
+
+  const narrativeRoute = getSingleNonEmptyParam(url.searchParams, NARRATIVE_ROUTE_PARAM);
+  const narrativeJobId = getSingleNonEmptyParam(url.searchParams, NARRATIVE_JOB_ID_PARAM);
+  if (narrativeRoute === null || narrativeJobId === null) return null;
+  if (narrativeRoute !== undefined || narrativeJobId !== undefined) {
+    if (url.pathname !== PROFILE_ROUTE) return null;
+    const allowedNarrativeKeys = new Set<string>([NARRATIVE_ROUTE_PARAM, VERCEL_SHARE_PARAM]);
+    if (narrativeRoute === 'job') allowedNarrativeKeys.add(NARRATIVE_JOB_ID_PARAM);
+    if (narrativeRoute === 'reader') {
+      allowedNarrativeKeys.add(READING_RECORD_ID_PARAM);
+      allowedNarrativeKeys.add(NARRATIVE_SPECIALTY_PARAM);
+      allowedNarrativeKeys.add(NARRATIVE_TARGET_PARAM);
+      allowedNarrativeKeys.add(NARRATIVE_CHAPTER_ID_PARAM);
+    }
+    if (keys.some((key) => !allowedNarrativeKeys.has(key))) return null;
+    let route: string;
+    if (narrativeRoute === 'catalog' && narrativeJobId === undefined && request.method === 'GET') {
+      route = '/api/saju/narrative/catalog';
+    } else if (narrativeRoute === 'library' && narrativeJobId === undefined && request.method === 'GET') {
+      route = '/api/saju/narrative/library';
+    } else if (narrativeRoute === 'generate' && narrativeJobId === undefined && request.method === 'POST') {
+      route = '/api/saju/narrative/generate';
+    } else if (narrativeRoute === 'reader' && narrativeJobId === undefined && request.method === 'GET') {
+      route = '/api/records/narrative';
+    } else if (narrativeRoute === 'job' && narrativeJobId !== undefined &&
+      isUuid(narrativeJobId) && request.method === 'GET') {
+      route = `/api/saju/narrative/jobs/${narrativeJobId}`;
+    } else {
+      return null;
+    }
+    return { kind: 'narrative', route };
   }
 
   const grantRevokeId = getSingleNonEmptyParam(url.searchParams, SEYEON_GRANT_REVOKE_PARAM);
@@ -823,6 +893,12 @@ export function toCanonicalMeRequestForTestV1(
   if (target.kind === 'records' && target.route === READINGS_ROUTE && target.readingId !== undefined) {
     url.searchParams.set(READING_RECORD_ID_PARAM, target.readingId);
   }
+  if (target.kind === 'narrative' && target.route === '/api/records/narrative') {
+    const sourceParams = new URL(request.url).searchParams;
+    for (const key of [READING_RECORD_ID_PARAM, NARRATIVE_SPECIALTY_PARAM, NARRATIVE_TARGET_PARAM, NARRATIVE_CHAPTER_ID_PARAM]) {
+      for (const value of sourceParams.getAll(key)) url.searchParams.append(key, value);
+    }
+  }
 
   const body = request.method === 'GET' || request.method === 'HEAD'
     ? undefined
@@ -888,6 +964,13 @@ function runtimeForTarget(target: DispatchTarget) {
       return getCreditWalletRuntime();
     case 'saju-preview-reading':
       return getSajuPreviewReadingRuntime();
+    case 'narrative':
+      return target.route === '/api/saju/narrative/catalog'
+        ? { handleRequest: ({ request }: { request: Request }) => handleSajuNarrativeCatalogHttpV1(request) }
+        : {
+            handleRequest: ({ request }: { request: Request }) =>
+              getSajuNarrativeRuntime().handleRequest(request),
+          };
     case 'records':
       if (target.route === LIFE_RECORD_ROUTE) return getLifeRecordRuntime();
       if (target.route === READINGS_ROUTE) return getReadingsRuntime();
@@ -956,6 +1039,11 @@ export default {
           serverTime,
           ...(admittedOriginalOriginV1 ? { trustedOriginalOriginV1: true as const } : {}),
         });
+
+        if (target.kind === 'narrative') {
+          const payload = await result.json() as unknown;
+          return Response.json(result.ok ? { ok: true, data: payload } : { ok: false, error: { code: typeof payload === 'object' && payload !== null && 'error' in payload && typeof payload.error === 'string' ? payload.error : 'NARRATIVE_SERVICE_UNAVAILABLE' } }, { status: result.status, headers: { 'Cache-Control': 'private, no-store', Vary: 'authorization, cookie' } });
+        }
 
         // Last Vercel Fetch dispatch defense: a refactor removing the earlier
         // pre-Provider G3 HOLD must NOT turn a generated assistant answer into

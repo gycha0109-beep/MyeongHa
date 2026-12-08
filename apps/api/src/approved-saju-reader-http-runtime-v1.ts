@@ -14,6 +14,7 @@ import {
 } from './approved-saju-t10-pair-reader-http-v1.js';
 import type { SajuT10ProductionPairTrustV1 } from './saju-t10-production-pair-issue-source-v1.js';
 import type { PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
+import { createIsolatedTemporalReadingPdfHttpV1, TEMPORAL_READING_PDF_PATH_V1, TEMPORAL_RETENTION_PATH_V1 } from './saju-temporal-reading-pdf-http-v1.js';
 
 type SceneRuntime = Parameters<typeof executeReaderInterpretationPreviewPostgresV1>[0];
 type QuestionRuntime = NonNullable<Parameters<typeof handleApprovedSajuReaderQuestionHttpV1>[0]['runtime']>;
@@ -45,6 +46,7 @@ export function createApprovedSajuReaderHttpRuntimeV1(input: Readonly<{
   delivery: DeliveryRuntime;
   /** Explicitly opt in to T10 archive re-read; paid product activation remains separate. */
   pairReader?: Readonly<{ pool: PostgresSubjectPoolV1; trusts: readonly SajuT10ProductionPairTrustV1[] }>;
+  temporalPdf?: Omit<Parameters<typeof createIsolatedTemporalReadingPdfHttpV1>[0], 'origin'|'trusts'|'verifyRequestIdentity'>;
 }>) {
   const origin = new URL(input.origin);
   const { question, scene, delivery } = input;
@@ -63,6 +65,8 @@ export function createApprovedSajuReaderHttpRuntimeV1(input: Readonly<{
       [pool,protectedPool,issuanceProofPool].includes(input.pairReader.pool)) {
     throw new Error('T10 Reader requires an independently provisioned read-only DB pool.');
   }
+  if(input.temporalPdf&&[pool,protectedPool,issuanceProofPool].includes(input.temporalPdf.pool))throw Error('Temporal PDF requires an independently provisioned read-only DB pool.');
+  const temporalPdf=input.temporalPdf?createIsolatedTemporalReadingPdfHttpV1({...input.temporalPdf,origin:input.origin,trusts:productionIssueProofTrusts,verifyRequestIdentity:async request=>identityEvidenceVerifier.verifyRequestIdentity(request)}):undefined;
   const deliveryTokenSecret = new Uint8Array(delivery.deliveryTokenSecret);
   const t10PairReader = input.pairReader === undefined ? undefined :
     createApprovedSajuT10PairReaderHttpV1({
@@ -74,6 +78,7 @@ export function createApprovedSajuReaderHttpRuntimeV1(input: Readonly<{
     async handleRequest(context: { request: Request; requestId: string; serverTime: string }): Promise<Response | null> {
       const { request, requestId, serverTime } = context;
       const url = new URL(request.url);
+      if(url.pathname===TEMPORAL_READING_PDF_PATH_V1||url.pathname===TEMPORAL_RETENTION_PATH_V1)return temporalPdf?temporalPdf.handleRequest(request):failure(404,'NOT_FOUND');
       if (url.pathname === APPROVED_SAJU_PAIR_READER_PATH_V1) {
         return t10PairReader === undefined ? failure(404,'NOT_FOUND') :
           t10PairReader.handleRequest(request);

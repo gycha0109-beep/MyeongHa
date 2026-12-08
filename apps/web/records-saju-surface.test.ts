@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webRoot = resolve(process.cwd(), 'apps/web');
-const readWeb = (name: string) => readFileSync(resolve(webRoot, name), 'utf8');
+const readWeb = (name: string) => readFileSync(resolve(webRoot, name), 'utf8').replace(/\r\n/g, '\n');
 
 describe('Records Saju history surface', () => {
   const html = `${readWeb('records.html')}\n${readWeb('src/records/RecordsPage.tsx')}`;
