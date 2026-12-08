@@ -1,0 +1,17 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const [input,output]=process.argv.slice(2);
+if(!input||!output)throw Error('Expected existing base export and new preview output path');
+const bytes=readFileSync(input),data=JSON.parse(bytes);
+const id=data.character.characterId;
+if(!['yeoul','taegyeom'].includes(id))throw Error('Unsupported preview character');
+const directions=JSON.parse(readFileSync(new URL('./character-reading-directions-v2.json',import.meta.url),'utf8'));
+const persona=directions[id]?.identity;
+if(!persona||data.base.sections.length!==8||data.base.coverageSummary.sourceAvailableSections!==8)throw Error('Incomplete preview source');
+const system=[persona,'고객 한 사람에게 직접 이야기하듯 해설한다. 평소에는 자연스럽게 말하고, 신경 쓰이는 내용에서 자신의 관심과 감정과 의견이 드러나게 한다. 말버릇이나 감정 표현을 반복하지 않는다.','사주 자료의 뜻과 조건은 정확하게 유지하되 자료의 문구를 그대로 옮길 필요는 없다. 상반되는 근거는 양쪽의 뜻을 살려 설명하고, 불확실한 부분을 새로운 사실이나 사건으로 만들지 않는다. 원래 해석에 없는 과거 사건, 미래 날짜, 능력이나 결과를 추측하지 않는다.','주어진 목차마다 그 질문에 답하는 해설을 자유롭게 구성한다. 고객에게 필요한 구체적인 설명과 예시는 자신의 말로 풀어낸다. 계산 과정이나 내부 연구 상태를 낭독하지 않는다.'].join('\n\n');
+const texts=new Map(data.base.nativeTexts.map(t=>[t.id,t]));
+const fields=new Map(data.base.fields.map(f=>[f.id,f]));
+const selected=data.base.sections.map(s=>({id:s.id,title:s.title,evidence:s.nativeTextIds.map(x=>{const t=texts.get(x);if(!t)throw Error('Missing native text');return {chapter:t.engineChapter,title:t.title,paragraphs:t.paragraphs}}),findings:s.fieldIds.flatMap(x=>{const f=fields.get(x);if(!f)throw Error('Missing selected field');if(!Array.isArray(f.value)||f.value.length>100)return [];return f.value.flatMap(v=>{const q=v?.finding??v;return typeof q?.meaning==='string'&&typeof q?.state==='string'?[{meaning:q.meaning,state:q.state,reason:q.reason??null}]:[];});})}));
+const packet={previewOnly:true,providerCalls:0,system,source:{birth:data.subject.birth,period:data.period,sections:selected,frames:data.frames.scenarios.map(s=>s.frames.filter(f=>f.layers.length===3).map(f=>({start:f.start,end:f.endExclusive,layers:f.layers.map(({kind,pillar,start,endExclusive})=>({kind,pillar,start,endExclusive}))})))},trace:{sourceSha256:createHash('sha256').update(bytes).digest('hex'),coverage:data.base.coverageSummary,sections:data.base.sections.map(s=>({id:s.id,fieldIds:s.fieldIds,nativeTextIds:s.nativeTextIds})),scope:'native texts, selected bounded findings and primary combined chronology; full underlying records remain in original local export; no official generation'}};
+writeFileSync(output,JSON.stringify(packet,null,2),{encoding:'utf8',flag:'wx'});
+console.log(JSON.stringify({character:id,sections:selected.length,sourceHash:packet.trace.sourceSha256,providerCalls:0,output}));
