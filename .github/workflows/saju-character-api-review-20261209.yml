@@ -1,0 +1,48 @@
+name: Nine character real API quality pilot 20261209
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/saju-character-api-review-20261209.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: saju-nine-character-api-pilot-20261209-lifetime-once
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: ${{ github.actor == 'gycha0109-beep' && github.run_attempt == 1 && github.ref == 'refs/heads/main' }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - name: Require first and only pilot execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/saju-character-api-review-20261209.yml/runs?branch=main&event=push" --jq '.total_count')"
+          [[ "$count" == 1 ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate fixed examples and source
+        run: node .github/saju-character-api-review-20261209/run.mjs
+      - name: Generate nine synthetic reports once
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MYEONGHA_NINE_API_APPROVAL: nine-synthetic-once-20261209
+          MYEONGHA_REVIEW_OUTPUT: ${{ runner.temp }}/nine-character-api-review
+        run: node .github/saju-character-api-review-20261209/run.mjs --live
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: nine-character-real-api-review
+          path: ${{ runner.temp }}/nine-character-api-review/
+          if-no-files-found: warn
+          retention-days: 7
