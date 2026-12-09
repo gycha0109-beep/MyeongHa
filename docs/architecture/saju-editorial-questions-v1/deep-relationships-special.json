@@ -1,0 +1,1688 @@
+{
+  "version": "saju-editorial-questions-v1",
+  "status": "design",
+  "products": [
+    {
+      "productId": "romance.new",
+      "title": "새로운 인연",
+      "character": "seyeon",
+      "sections": [
+        {
+          "sectionId": "romance.new.01",
+          "title": "나는 어떤 인연운을 타고났을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.new"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "새 인연의 형성에 관여하는 원국의 상징과 실제 기능은 무엇인가?",
+            "전통 인연 표지 중 조건이 충족되거나 충족되지 않는 것은 무엇인가?",
+            "새로운 만남의 가능성과 실제 만남의 성립은 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.new.02",
+          "title": "새로운 인연과 가까워지는 방식",
+          "mode": "application",
+          "engineTopics": [
+            "romance.new"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "새 관계를 형성하는 데 도움이 되는 연결은 무엇인가?",
+            "친밀해지는 기능과 만남의 성립에 필요한 조건은 어떻게 다른가?",
+            "실제 성격이나 연애 경험을 가정하지 않고 어떤 교류 상황을 예시로 들 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.new.03",
+          "title": "좋은 인연을 놓치게 되는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.new"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "새 인연의 성립을 제한하는 구조와 상반되는 조건은 무엇인가?",
+            "인연 표지가 있어도 관계 형성이 분명하지 않을 수 있는 이유는 무엇인가?",
+            "실제 인연을 놓쳤다고 단정하지 않고 어떤 관계 조건을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.new.04",
+          "title": "새로운 인연의 가능성을 살펴볼 시기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.new"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 인연 표지와 새 관계 관련 기능의 변화는 무엇인가?",
+            "새로운 조건의 성립과 기존 구조의 유지가 구분되는 시기는 언제인가?",
+            "만남 날짜를 확정하지 않고 기간별 차이를 어디까지 이야기할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.new.05",
+          "title": "새로운 사랑을 시작하려면",
+          "mode": "advice",
+          "engineTopics": [
+            "romance.new"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "새 인연을 알아가는 데 활용할 수 있는 개인의 관계 기능은 무엇인가?",
+            "확인된 제한을 실제 교류에서 살펴보는 방법은 무엇인가?",
+            "현재 시기와 실제 상대의 의사를 함께 고려할 때 어떤 선택지가 있는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "romance.develop",
+      "title": "관계 발전",
+      "character": "seyeon",
+      "sections": [
+        {
+          "sectionId": "romance.develop.01",
+          "title": "나는 사랑을 어떻게 키워가는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.develop"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "기존 관계를 이어 가거나 깊게 만드는 원국 기능은 무엇인가?",
+            "친밀한 교류의 중심과 다른 관계 기능이 실제 이어지는가?",
+            "관계 발전의 기반과 실제 애정의 크기는 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.develop.02",
+          "title": "두 사람 사이가 깊어지는 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.develop"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "관계의 지속과 친밀한 교류를 뒷받침하는 작용은 무엇인가?",
+            "서로 마음을 주고받는 상황에 필요한 연결 중 확인되는 것은 무엇인가?",
+            "상대의 감정을 추정하지 않고 어떤 관계 발전 조건을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.develop.03",
+          "title": "관계가 좀처럼 진전되지 않는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.develop"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "친밀한 관계의 기능을 제한하는 연결은 무엇인가?",
+            "관계 유지와 관계 진전이 서로 다르게 나타날 수 있는 조건은 무엇인가?",
+            "실제 정체나 이별을 단정하지 않고 어떤 교류상의 어려움을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "romance.develop.04",
+          "title": "앞으로의 관계 발전 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "romance.develop"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 기존 관계 기능이 이어지거나 달라지는 시기는 언제인가?",
+            "관계 유지와 깊어짐의 관련 근거는 서로 어떻게 다른가?",
+            "관계 유형이나 상대 의사가 없는 경우 어느 수준의 시기 설명이 가능한가?"
+          ]
+        },
+        {
+          "sectionId": "romance.develop.05",
+          "title": "지금의 인연을 소중히 이어가려면",
+          "mode": "advice",
+          "engineTopics": [
+            "romance.develop"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "기존 관계에서 살려 볼 수 있는 기능과 보완할 조건은 무엇인가?",
+            "실제로 가까워지고 있는지 두 사람이 확인할 방법은 무엇인가?",
+            "현재 흐름을 관계의 대화·선택에 적용하되 상대의 마음을 단정하지 않는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "marriage.spouse",
+      "title": "배우자 구조",
+      "character": "rahyeon",
+      "sections": [
+        {
+          "sectionId": "marriage.spouse.01",
+          "title": "내 사주에서 배우자는 어떤 의미일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.spouse"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "배우자 관련 상징의 위치와 실제 기능은 무엇인가?",
+            "배우자성의 기반과 배우자궁의 독립 기능은 어떻게 구분되는가?",
+            "실제 배우자의 존재·성격과 전통적 상징을 어떻게 구별하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.spouse.02",
+          "title": "배우자와의 관계에서 중요하게 작용하는 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.spouse"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "배우자성의 작용을 지원하거나 제한하는 연결은 무엇인가?",
+            "배우자궁과의 동일 성 또는 실제 통근 연결이 있는가?",
+            "이 구조가 자원·생활·책임과 관련하여 갖는 전통적 의미는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.spouse.03",
+          "title": "배우자와 관계를 맺을 때의 강점과 어려움",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.spouse"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "배우자 관련 기능의 강점과 제약은 무엇인가?",
+            "배우자성의 작용과 공동 생활의 기능이 엇갈리는 조건은 무엇인가?",
+            "실제 상대의 특성이나 행동을 추정하지 않고 개인의 관계 조건을 설명할 방법은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.spouse.04",
+          "title": "앞으로의 배우자운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.spouse"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 배우자성의 기반과 배우자궁의 관련 작용은 어떻게 변하는가?",
+            "기존 배우자 관련 구조의 유지와 새로운 관계 성립은 어떻게 다른가?",
+            "시기별 차이가 실제 배우자 등장이나 혼인 날짜를 뜻하지 않는 이유는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.spouse.05",
+          "title": "평생 함께할 인연을 생각한다면",
+          "mode": "advice",
+          "engineTopics": [
+            "marriage.spouse"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "함께 생활할 인연을 고려할 때 개인의 명식에서 설명할 수 있는 조건은 무엇인가?",
+            "자원·책임·생활의 합의를 실제로 확인해야 하는 부분은 무엇인가?",
+            "시기 흐름을 상대를 선택하거나 관계를 점검하는 참고로 어떻게 활용하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "marriage.timing",
+      "title": "결혼운",
+      "character": "rahyeon",
+      "sections": [
+        {
+          "sectionId": "marriage.timing.01",
+          "title": "나는 어떤 결혼운을 타고났을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.timing"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "혼인 관련 원국의 기반과 배우자 관계 구조는 어떻게 나타나는가?",
+            "혼인 조건의 성립을 뒷받침하는 연결은 무엇인가?",
+            "결혼 가능성과 실제 혼인 여부는 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.timing.02",
+          "title": "결혼운이 좋아지는 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.timing"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "혼인 관련 작용을 뒷받침하는 배우자성·궁위·다른 기능의 연결은 무엇인가?",
+            "조건에 따라 혼인 관련 구조가 달라지는 근거는 무엇인가?",
+            "관계 성립의 현실적인 조건과 명리의 조건을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.timing.03",
+          "title": "결혼을 어렵게 만드는 사주 속 요인",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.timing"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "혼인 구조의 연결을 제한하거나 상충시키는 작용은 무엇인가?",
+            "기존 배우자 상징이 있어도 혼인 조건이 성립하지 않을 수 있는 이유는 무엇인가?",
+            "미확정 상태를 결혼 불가나 불행으로 해석하지 않으려면 무엇을 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.timing.04",
+          "title": "결혼운이 강해지는 시기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.timing"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 혼인 관련 기반과 실제 조건이 달라지는 구간은 무엇인가?",
+            "기존 배우자성 유지와 새로운 혼인 조건을 어떻게 구별하는가?",
+            "정확한 시기 판정이 없는 경우 무엇을 관찰 범위로만 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.timing.05",
+          "title": "결혼을 결정하기 전에",
+          "mode": "advice",
+          "engineTopics": [
+            "marriage.timing"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "결혼을 검토할 때 확인된 혼인 관련 구조가 제시하는 질문은 무엇인가?",
+            "현재 관계 여부에 맞춰 실제 생활 조건을 어떻게 비교하는가?",
+            "확인된 시기 자료를 상대의 동의나 혼인 성사를 보장하는 말로 바꾸지 않는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "marriage.conjugal",
+      "title": "부부관계",
+      "character": "rahyeon",
+      "sections": [
+        {
+          "sectionId": "marriage.conjugal.01",
+          "title": "나는 결혼생활에서 어떤 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.conjugal"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "공동 생활과 부부관계에 관련된 원국의 기능은 무엇인가?",
+            "배우자성·배우자궁과 관계 기능이 연결되는지 무엇이 확인되는가?",
+            "실제 결혼 여부나 개인의 행동을 단정하지 않고 어떤 전통적 의미를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.conjugal.02",
+          "title": "부부가 서로를 보완하는 방식",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.conjugal"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "부부관계에 관련하여 서로를 뒷받침할 수 있는 구조는 무엇인가?",
+            "자원·생활·역할이 조화를 이루는 조건은 무엇인가?",
+            "한 사람의 명식만으로 실제 배우자의 보완 기능을 확정할 수 없는 이유는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.conjugal.03",
+          "title": "부부 사이에서 갈등이 생기는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.conjugal"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "부부관계에서 역할·자원·책임 사이에 제약을 주는 구조는 무엇인가?",
+            "서로 다른 생활 요구가 충돌할 수 있는 조건을 어떻게 설명하는가?",
+            "실제 부부 싸움이나 상대의 잘못을 가정하지 않고 어떤 상황을 예시로 들 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.conjugal.04",
+          "title": "앞으로의 부부관계 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "marriage.conjugal"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 부부관계 관련 기능이 유지되거나 달라지는 시기는 언제인가?",
+            "선언된 관계 유형이 있을 때와 없을 때 의미를 어떻게 구별하는가?",
+            "개인의 흐름과 부부 공동 관계의 실제 사건을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "marriage.conjugal.05",
+          "title": "오래도록 행복한 부부가 되려면",
+          "mode": "advice",
+          "engineTopics": [
+            "marriage.conjugal"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "공동 생활에 활용할 수 있는 관계 기능과 보완할 조건은 무엇인가?",
+            "배우자가 있는 경우 생활과 역할을 함께 점검할 방법은 무엇인가?",
+            "관계 상황이 미확정일 때에도 현실의 선택을 존중하며 설명할 수 있는 내용은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "interpersonal.benefactor",
+      "title": "귀인",
+      "character": "doyun",
+      "sections": [
+        {
+          "sectionId": "interpersonal.benefactor.01",
+          "title": "내 사주에는 귀인의 기운이 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.benefactor"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "귀인 표지는 어떤 기준과 위치에서 확인되는가?",
+            "전통 귀인 조건의 충족과 실제 도움의 성립은 어떻게 다른가?",
+            "원국의 도움 관련 구조 중 무엇이 확정되고 무엇이 미확정인가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.benefactor.02",
+          "title": "내게 도움이 되는 인연의 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.benefactor"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "도움이 개인에게 전달되고 실제 활용되기 위해 필요한 기능은 무엇인가?",
+            "귀인 표지와 지원의 기능이 연결되는 조건은 무엇인가?",
+            "실제 인물을 예언하지 않고 어떤 유형의 도움을 예시로 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.benefactor.03",
+          "title": "도움을 받기 어려워지는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.benefactor"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "도움이 전달되거나 활용되는 과정에 제한을 주는 관계는 무엇인가?",
+            "귀인 표지가 있더라도 실제 지원으로 이어지지 않는 조건은 무엇인가?",
+            "상대의 악의나 지원 거절을 사실처럼 단정하지 않으려면 무엇을 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.benefactor.04",
+          "title": "귀인운이 강해지는 시기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.benefactor"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 귀인 표지의 등장·유지와 도움 관련 기능은 언제 달라지는가?",
+            "전통 표지의 시기와 실효가 확인되는 시기는 어떻게 다른가?",
+            "귀인과 만나는 날짜가 아니라 어떤 시기 차이를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.benefactor.05",
+          "title": "좋은 인연을 알아보려면",
+          "mode": "advice",
+          "engineTopics": [
+            "interpersonal.benefactor"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "귀인으로 해석되는 조건을 실제 도움의 내용과 비교할 방법은 무엇인가?",
+            "누군가의 말과 실제 지원을 구별할 기준은 무엇인가?",
+            "확인된 시기 흐름을 관계를 살피는 참고로 어떻게 활용하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "interpersonal.support",
+      "title": "인복",
+      "character": "doyun",
+      "sections": [
+        {
+          "sectionId": "interpersonal.support.01",
+          "title": "나는 얼마나 인복을 타고났을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.support"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "인복과 관련된 지원·자원·수용의 원국 기능은 무엇인가?",
+            "도움을 받을 가능성과 도움을 실제 자신의 힘으로 사용하는 구조는 어떻게 다른가?",
+            "인복의 상징과 실제 사람의 수·관계 경험은 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.support.02",
+          "title": "사람을 통해 얻는 힘",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.support"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "정보·자원·준비를 뒷받침하는 지원 기능은 무엇인가?",
+            "도움을 받아 자신의 역할이나 성과로 연결하는 조건은 무엇인가?",
+            "실제 도움의 방식으로 이해할 수 있는 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.support.03",
+          "title": "사람이 오히려 부담이 될 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.support"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "지원과 책임·자율성 사이에 제약을 만드는 연결은 무엇인가?",
+            "도움이 부담으로 바뀔 수 있는 상황의 조건은 무엇인가?",
+            "상대가 의도적으로 부담을 준다고 가정하지 않고 무엇을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.support.04",
+          "title": "앞으로의 인복 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.support"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 지원 기반과 수용 기능은 어떻게 달라지는가?",
+            "기존 도움 관련 기능의 유지와 새 지원의 성립은 어떻게 구분하는가?",
+            "시기별 관찰을 실제 지원 사건의 예언으로 확대하지 않는 방법은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.support.05",
+          "title": "인복을 키워가는 방법",
+          "mode": "advice",
+          "engineTopics": [
+            "interpersonal.support"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "도움을 받고 활용하는 데 확인된 강점을 살릴 방법은 무엇인가?",
+            "지원을 요청하고 책임이나 범위를 구분할 현실적인 기준은 무엇인가?",
+            "시기 흐름과 실제 사람의 행동을 함께 살필 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "interpersonal.cooperate",
+      "title": "협력",
+      "character": "doyun",
+      "sections": [
+        {
+          "sectionId": "interpersonal.cooperate.01",
+          "title": "나는 사람들과 함께할 때 강할까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.cooperate"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "협력과 관련된 표현·역할·자원·자율성 기능은 각각 어떠한가?",
+            "개인 역할을 공동 활동과 연결하는 구조가 실제 확인되는가?",
+            "협력 기반과 실제 공동 성과는 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.cooperate.02",
+          "title": "함께 일할 때 내가 잘하는 역할",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.cooperate"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "함께 일할 때 활용할 수 있는 개인의 기능과 역할은 무엇인가?",
+            "다른 역할과 보완적으로 연결될 조건은 무엇인가?",
+            "상대의 능력을 가정하지 않고 공동 활동을 예시로 설명할 수 있는 범위는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.cooperate.03",
+          "title": "협력이 어려워지는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.cooperate"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "협력의 역할·성과·자원 사이에 제약이 생기는 관계는 무엇인가?",
+            "개인의 표현과 공동 기준이 엇갈리는 조건은 무엇인가?",
+            "실제 협력 실패나 갈등을 단정하지 않고 어떤 업무 상황을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.cooperate.04",
+          "title": "앞으로의 협력운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.cooperate"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 개인의 협력 기능은 어느 구간에 달라지는가?",
+            "기존 역할 유지와 새로운 협력 성립의 차이는 무엇인가?",
+            "개인 시기 자료로 공동 성과 시점을 확정하지 않고 무엇을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.cooperate.05",
+          "title": "좋은 동료와 함께하려면",
+          "mode": "advice",
+          "engineTopics": [
+            "interpersonal.cooperate"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "확인된 기능을 역할 분담과 공동 목표에 적용하는 방법은 무엇인가?",
+            "필요한 보완 역할을 실제 동료에게 확인할 기준은 무엇인가?",
+            "시기 흐름에 따라 협력을 검토하거나 조정하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "interpersonal.compete",
+      "title": "경쟁",
+      "character": "doyun",
+      "sections": [
+        {
+          "sectionId": "interpersonal.compete.01",
+          "title": "나는 경쟁에 강한 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.compete"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "경쟁에 관련된 자율성·표현·자원·역할의 원국 기능은 무엇인가?",
+            "경쟁 관계에서 필요한 기능이 실제로 연결되는가?",
+            "경쟁의 기반과 실제 승패는 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.compete.02",
+          "title": "경쟁에서 내가 가진 무기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.compete"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자신의 성과나 자원을 활용해 경쟁에 대응하는 기능은 무엇인가?",
+            "경쟁에서 강점이 발휘될 수 있는 조건과 연결은 무엇인가?",
+            "특정 상대를 이긴다고 단정하지 않고 어떤 활동을 예시로 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.compete.03",
+          "title": "경쟁이 오히려 나를 힘들게 할 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.compete"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자원·자율성·성과·규범 사이에서 경쟁을 어렵게 하는 제약은 무엇인가?",
+            "경쟁이 개인의 역할이나 관계에 부담이 될 수 있는 조건은 무엇인가?",
+            "실제 패배나 열등감을 가정하지 않고 어떤 선택 문제를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.compete.04",
+          "title": "앞으로의 경쟁 관련 운세",
+          "mode": "interpretation",
+          "engineTopics": [
+            "interpersonal.compete"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 경쟁 관련 기능의 유지와 변화는 언제 나타나는가?",
+            "기존 기능과 새로운 경쟁 조건을 어떻게 구분하는가?",
+            "실제 경쟁자의 행동과 승패를 예측하지 않고 시기별 차이를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "interpersonal.compete.05",
+          "title": "경쟁 속에서 나를 지키는 방법",
+          "mode": "advice",
+          "engineTopics": [
+            "interpersonal.compete"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "확인된 경쟁 관련 기능을 자신의 목표에 활용하는 방법은 무엇인가?",
+            "경쟁의 범위·자원·책임을 현실적으로 점검할 기준은 무엇인가?",
+            "시기 흐름에 맞춰 계속 경쟁할지 협력할지 검토하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "family.parents",
+      "title": "부모",
+      "character": "seorin",
+      "sections": [
+        {
+          "sectionId": "family.parents.01",
+          "title": "내가 타고난 부모님과의 인연",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.parents"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "아버지와 어머니 관련 상징의 위치 및 실제 작용은 각각 어떠한가?",
+            "부모 상징과 부모 관계의 기능을 구분하면 어떤 차이가 있는가?",
+            "실제 부모의 존재·성격·과거 행동을 가정하지 않고 무엇을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "family.parents.02",
+          "title": "부모님과 나 사이에서 힘이 되는 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.parents"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "부모 관계에 관련된 자원·지원·돌봄의 기능은 무엇인가?",
+            "부모 상징이 개인에게 힘이 되는 연결은 실제 확인되는가?",
+            "생활 지원과 정서적 관계의 의미를 혼동하지 않고 어떤 예시를 들 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "family.parents.03",
+          "title": "부모님과의 관계가 어려울 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.parents"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "부모 관련 기능을 제한하거나 서로 상충시키는 작용은 무엇인가?",
+            "자원·지원·책임 사이에 갈등이 생길 수 있는 조건은 무엇인가?",
+            "실제 부모의 잘못이나 가족사를 단정하지 않고 어떤 관계 문제를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.parents.04",
+          "title": "살아가면서 달라지는 부모님과의 인연",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.parents"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 아버지와 어머니 관련 구조의 유지와 변화는 무엇인가?",
+            "부모 관계 기능의 변화와 실제 가족 사건은 어떻게 구분되는가?",
+            "시기별 역할 변화에 참고가 되는 관찰 범위는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "family.parents.05",
+          "title": "부모님과 더 좋은 관계를 맺으려면",
+          "mode": "advice",
+          "engineTopics": [
+            "family.parents"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "부모 관계에 활용할 수 있는 지원 기능과 보완할 조건은 무엇인가?",
+            "부모와 독립적인 생활을 조율할 때 실제로 확인할 기준은 무엇인가?",
+            "현재 관계 여부를 가정하지 않고 시기 흐름과 관계의 선택을 어떻게 연결하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "family.siblings",
+      "title": "형제자매",
+      "character": "seorin",
+      "sections": [
+        {
+          "sectionId": "family.siblings.01",
+          "title": "내가 타고난 형제자매와의 인연",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.siblings"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "형제자매 관련 상징과 개인의 역할·자원 기능은 어떠한가?",
+            "같은 종류의 상징이라도 위치와 실제 기능에 차이가 있는가?",
+            "형제자매의 존재·수·성격을 가정하지 않고 무엇을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.siblings.02",
+          "title": "서로에게 힘이 되어 주는 관계",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.siblings"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "형제자매 관계에서 서로 지원할 수 있는 구조는 무엇인가?",
+            "자원·역할·자율성이 서로 보완될 조건은 무엇인가?",
+            "실제 형제자매가 있을 경우 어떤 협력 상황을 예시로 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "family.siblings.03",
+          "title": "형제자매 사이에서 생기는 어려움",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.siblings"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "형제자매 관련 기능에서 지원과 경쟁이 엇갈릴 수 있는 조건은 무엇인가?",
+            "자원 공유나 역할 분담을 제한하는 구조가 있는가?",
+            "실제 상속 갈등이나 관계 단절을 가정하지 않고 무엇을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "family.siblings.04",
+          "title": "앞으로의 형제자매 관계 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.siblings"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 형제자매 관련 기능과 관계 조건은 어떻게 변하는가?",
+            "기존 기능 유지와 실제 가족 관계 변화는 어떻게 구분되는가?",
+            "시기별로 관계를 돌아볼 근거는 어디까지 있는가?"
+          ]
+        },
+        {
+          "sectionId": "family.siblings.05",
+          "title": "형제자매와 좋은 관계를 이어가려면",
+          "mode": "advice",
+          "engineTopics": [
+            "family.siblings"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "형제자매 관계의 강점과 제약을 실제 역할 조율에 적용하는 방법은 무엇인가?",
+            "자원과 책임을 나누는 경우 현실의 합의에서 확인할 것은 무엇인가?",
+            "관계 여부를 가정하지 않고 현재 흐름에 적용할 수 있는 것은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "family.children",
+      "title": "자녀",
+      "character": "seorin",
+      "sections": [
+        {
+          "sectionId": "family.children.01",
+          "title": "내 사주에서 자녀 인연이 갖는 의미",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.children"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "자녀 관련 전통적 상징과 책임·돌봄 기능은 어떻게 나타나는가?",
+            "자녀성의 기반과 자녀 관계의 실제 기능은 어떻게 구분되는가?",
+            "자녀의 존재·수·출산·건강을 단정하지 않고 어떤 의미를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.children.02",
+          "title": "부모로서 자녀에게 줄 수 있는 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.children"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자녀를 돌보는 역할에 연결할 수 있는 개인의 기능은 무엇인가?",
+            "책임과 지원이 서로 연결되는 조건은 무엇인가?",
+            "실제 부모가 된 경우 적용할 수 있는 돌봄의 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "family.children.03",
+          "title": "자녀와의 관계에서 조심해야 할 부분",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.children"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자녀 관련 기능과 자원·책임·지원 사이에 제한이 생기는 조건은 무엇인가?",
+            "돌봄과 상대의 자율성을 구분할 만한 개인 구조는 무엇인가?",
+            "실제 자녀 문제나 부모의 행동을 단정하지 않고 어떤 상황을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.children.04",
+          "title": "앞으로의 자녀 관련 운세",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.children"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 자녀 관련 상징 및 기능은 어떻게 달라지는가?",
+            "기존 기능의 유지와 실제 자녀 관련 사건은 어떻게 구분되는가?",
+            "출산이나 자녀의 미래를 예언하지 않고 시기 변화의 의미를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.children.05",
+          "title": "자녀와 행복한 관계를 맺으려면",
+          "mode": "advice",
+          "engineTopics": [
+            "family.children"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "자녀가 있는 경우 확인된 강점과 제약을 어떤 돌봄 방식에 적용할 수 있는가?",
+            "부모가 맡는 역할과 자녀의 선택을 조율할 현실적인 기준은 무엇인가?",
+            "현재 관계 상황에 따라 시기 흐름을 어디까지 참고할 수 있는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "family.relations",
+      "title": "가족관계",
+      "character": "seorin",
+      "sections": [
+        {
+          "sectionId": "family.relations.01",
+          "title": "내 인생에서 가족이 갖는 의미",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.relations"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "가족 전체와 관련된 자원·책임·지원의 원국 기능은 무엇인가?",
+            "가족 관계의 기능과 각 구성원에 관한 상징은 어떻게 다른가?",
+            "가족의 실제 상황을 모를 때 개인에게 설명할 수 있는 구조는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "family.relations.02",
+          "title": "가족이 내게 힘이 되는 순간",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.relations"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "가족 전체의 지원 기능이 개인의 생활과 역할을 뒷받침하는 조건은 무엇인가?",
+            "자원과 돌봄 사이에 실제 이어지는 기능은 무엇인가?",
+            "가족 구성원에 대한 사실을 만들지 않고 어떤 도움의 예시를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.relations.03",
+          "title": "가족 때문에 마음이 힘들어질 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.relations"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "가족 관계의 자원·책임·지원에서 서로 제약하는 연결은 무엇인가?",
+            "도움과 부담이 엇갈릴 수 있는 조건은 무엇인가?",
+            "실제 불화나 정서 상태를 단정하지 않고 어떤 생활 상황을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.relations.04",
+          "title": "앞으로의 가족관계 변화",
+          "mode": "interpretation",
+          "engineTopics": [
+            "family.relations"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 가족 전체의 관련 기능은 어떻게 달라지는가?",
+            "각 역할의 기존 기능 유지와 관계 변화의 조건은 어떻게 구분하는가?",
+            "실제 가족 사건과 전통적 시기 관찰을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "family.relations.05",
+          "title": "가족과 함께 행복해지려면",
+          "mode": "advice",
+          "engineTopics": [
+            "family.relations"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "가족 관계에서 활용할 기능과 조율할 책임의 범위는 무엇인가?",
+            "도움이 필요한 상황에서 서로의 생활과 선택을 존중할 기준은 무엇인가?",
+            "시기 흐름과 실제 가족의 상황을 함께 살펴보는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "health.seasonal",
+      "title": "계절별 건강운",
+      "character": "yunho",
+      "sections": [
+        {
+          "sectionId": "health.seasonal.01",
+          "title": "나에게 편안한 계절은?",
+          "mode": "application",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "period-flows"
+          ],
+          "season": "all",
+          "questions": [
+            "실제 제공된 계절별 전통적 배경과 균형 작용은 각각 무엇인가?",
+            "출생 원국의 특징과 계절별 관찰이 연결되는 근거는 무엇인가?",
+            "전통적 균형상의 편안함과 실제 신체 반응은 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "health.seasonal.02",
+          "title": "봄이 찾아올 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "period-flows"
+          ],
+          "season": "spring",
+          "questions": [
+            "제공된 봄 기간에 관찰된 계절 배경의 변화는 무엇인가?",
+            "기존 균형 기능의 유지·변화·제약 중 봄에 확인되는 것은 무엇인가?",
+            "봄철 실제 증상이나 체질을 예측하지 않고 전통적 의미를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "health.seasonal.03",
+          "title": "여름을 보내는 법",
+          "mode": "interpretation",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "period-flows"
+          ],
+          "season": "summer",
+          "questions": [
+            "제공된 여름 기간의 계절 배경과 기존 기능은 어떻게 달라지는가?",
+            "변화하는 작용과 계속 유지되는 작용은 무엇인가?",
+            "실제 더위 반응·질환·처방을 추정하지 않으면서 설명할 계절 차이는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "health.seasonal.04",
+          "title": "가을이 찾아올 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "period-flows"
+          ],
+          "season": "autumn",
+          "questions": [
+            "제공된 가을 기간에 관찰되는 전통적 계절 배경과 균형 기능은 무엇인가?",
+            "가을 구간에서 유지되는 기반과 달라지는 조건은 무엇인가?",
+            "실제 신체의 건조함이나 질병으로 바꾸지 않고 어떤 변화를 이야기할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "health.seasonal.05",
+          "title": "겨울을 보내는 법",
+          "mode": "interpretation",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "period-flows"
+          ],
+          "season": "winter",
+          "questions": [
+            "제공된 겨울 기간에 관찰되는 전통적 계절 배경과 균형의 변화는 무엇인가?",
+            "겨울 구간에서 기존 기능이 유지되거나 제한되는 조건은 무엇인가?",
+            "실제 몸의 온도·질환·음식 처방으로 연결하지 않고 전통적 차이를 설명하는 방법은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "health.seasonal.06",
+          "title": "환절기에 달라지는 나의 기운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "health.historical",
+            "health.time"
+          ],
+          "sourceGroups": [
+            "period-flows"
+          ],
+          "season": "transition",
+          "questions": [
+            "실제 제공된 계절 경계에서 배경 및 균형 관련 조건이 어떻게 바뀌는가?",
+            "기존 기능이 지속되는 구간과 전환되는 구간은 무엇인가?",
+            "환절기에 실제 건강 문제가 생긴다고 예언하지 않고 어떤 시간 차이를 설명하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "relationship",
+      "title": "관계운",
+      "character": "doyun",
+      "sections": [
+        {
+          "sectionId": "relationship.01",
+          "title": "두 사람은 어떤 인연일까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "core",
+            "natal"
+          ],
+          "questions": [
+            "두 명식의 원국과 핵심 관계 구조에서 실제 확인되는 내용은 무엇인가?",
+            "관계의 유형이 선언되어 있다면 그 범위에서 어떤 의미를 읽을 수 있는가?",
+            "개인별 특성과 두 사람 사이의 관계 판정을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "relationship.02",
+          "title": "서로에게 어떤 영향을 줄까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "direction"
+          ],
+          "questions": [
+            "첫 번째 사람이 두 번째 사람에게 주는 방향별 작용과 반대 방향의 작용은 무엇인가?",
+            "서로 같은 영향을 받는가 아니면 비대칭적으로 나타나는가?",
+            "상대의 의도나 감정을 사실로 단정하지 않고 그 방향 차이를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "relationship.03",
+          "title": "함께할 때 좋은 점",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "complement"
+          ],
+          "questions": [
+            "두 사람의 기능 중 실제 서로 보완하는 연결은 무엇인가?",
+            "보완이 성립하는 조건이나 적용 범위는 무엇인가?",
+            "관계 전체가 좋다는 말과 특정 역할에서 도움이 된다는 말의 차이는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "relationship.04",
+          "title": "서로 부딪히는 이유",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "tension"
+          ],
+          "questions": [
+            "두 사람의 기능 사이에서 확인된 긴장이나 상충 관계는 무엇인가?",
+            "어느 방향에서 어떤 조건에 따라 제약이 나타나는가?",
+            "실제 갈등과 상대의 성격을 가정하지 않고 어떤 상호작용을 예시로 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "relationship.05",
+          "title": "관계에서 조심해야 할 것",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "tension",
+            "synthesis"
+          ],
+          "questions": [
+            "보완과 긴장이 함께 있는 경우 어떤 조건을 구분해야 하는가?",
+            "종합 판단에서 제한되거나 미확정인 부분은 무엇인가?",
+            "실제로 관계를 이어갈 때 별도로 확인할 역할과 경계는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "relationship.06",
+          "title": "이 인연을 이어가려면",
+          "mode": "advice",
+          "engineTopics": [],
+          "sourceGroups": [
+            "synthesis"
+          ],
+          "questions": [
+            "두 사람 사이에 실제 확인된 보완과 긴장을 어떤 관계 선택 기준으로 연결할 수 있는가?",
+            "서로의 역할과 선택을 존중하면서 조율할 구체적인 부분은 무엇인가?",
+            "종합 판정의 범위를 벗어난 미래나 관계 유지의 보장을 하지 않고 어떤 조언이 가능한가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "compatibility",
+      "title": "궁합",
+      "character": "rahyeon",
+      "sections": [
+        {
+          "sectionId": "compatibility.01",
+          "title": "두 사람의 인연은 어떨까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "core",
+            "natal"
+          ],
+          "questions": [
+            "두 명식의 원국과 핵심 관계 구조 중 실제 성립하는 내용은 무엇인가?",
+            "한 사람의 성향과 두 사람의 관계에 관한 근거는 어떤 차이가 있는가?",
+            "연애·혼인 등 실제 관계의 성립 여부를 가정하지 않고 어떤 인연의 의미를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "compatibility.02",
+          "title": "서로에게 끌리는 이유",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "core",
+            "direction"
+          ],
+          "questions": [
+            "두 사람 사이에 실제 확인된 방향별 상호작용은 무엇인가?",
+            "서로에게 긍정적이거나 제한적인 영향이 같은 방향인가 다른 방향인가?",
+            "이 작용을 실제 호감·사랑의 증거로 혼동하지 않고 어떤 끌림의 조건을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "compatibility.03",
+          "title": "함께할 때 좋은 점",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "complement"
+          ],
+          "questions": [
+            "두 사람 사이에 확인된 보완 관계는 어떤 기능에 한정되는가?",
+            "보완이 작동하기 위해 필요한 조건은 무엇인가?",
+            "특정 역할의 보완과 실제 연애·결혼생활의 만족은 어떻게 구별하는가?"
+          ]
+        },
+        {
+          "sectionId": "compatibility.04",
+          "title": "왜 자꾸 엇갈릴까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "tension"
+          ],
+          "questions": [
+            "두 명식의 상충 작용과 방향별 긴장은 무엇인가?",
+            "서로의 요구나 기능이 어긋나는 조건은 무엇인가?",
+            "실제 싸움이나 상대의 속마음을 추정하지 않고 관계 상황을 예시로 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "compatibility.05",
+          "title": "두 사람 사이의 결정적 변수",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "synthesis",
+            "temporal"
+          ],
+          "questions": [
+            "종합 판단을 좌우하는 보완·제약의 조건은 무엇인가?",
+            "시간 자료가 있다면 두 사람의 독립 흐름과 실제 공동 시기 판정은 어떻게 다른가?",
+            "새로운 관계 변화와 기존 관계의 유지에 관해 어디까지 말할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "compatibility.06",
+          "title": "이 인연을 이어가려면",
+          "mode": "advice",
+          "engineTopics": [],
+          "sourceGroups": [
+            "synthesis"
+          ],
+          "questions": [
+            "종합 판단에서 두 사람이 살릴 수 있는 보완과 조율할 조건은 무엇인가?",
+            "실제 선택·동의·생활의 합의를 확인할 구체적 질문은 무엇인가?",
+            "관계의 성공이나 이별을 예언하지 않고 어떤 현실적 적용을 제시하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "year",
+      "title": "올해의 운세",
+      "character": "baekheon",
+      "sections": [
+        {
+          "sectionId": "year.01",
+          "title": "올해는 어떤 해일까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:annual"
+          ],
+          "questions": [
+            "해당 연도에 실제 확인되는 일반 구조의 유지와 변화는 무엇인가?",
+            "전년 또는 장기 흐름과의 비교가 제공된다면 어떤 차이가 있는가?",
+            "한 해 전체의 길흉으로 뭉뚱그리지 않고 올해의 중심 주제를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "year.02",
+          "title": "일과 돈의 흐름",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "career:annual",
+            "wealth:annual",
+            "business:annual"
+          ],
+          "questions": [
+            "직업·재물·사업의 연간 흐름에서 각각 어떤 기능이 달라지는가?",
+            "세 영역이 함께 움직이는 부분과 독립적으로 움직이는 부분은 무엇인가?",
+            "실제 일자리·수익·사업 성립을 보장하지 않고 어떤 차이를 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "year.03",
+          "title": "사람과 마음의 흐름",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "relationship:annual"
+          ],
+          "questions": [
+            "연간 관계 관련 기능의 유지와 변화는 무엇인가?",
+            "개인의 관계 구조와 실제 만남·감정의 변화는 어떻게 다른가?",
+            "제공된 관계 영역에서 올해 특히 눈여겨볼 조건은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "year.04",
+          "title": "언제 움직이고, 언제 기다릴까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "annual",
+            "monthly",
+            "dayun"
+          ],
+          "questions": [
+            "대운·세운·월운의 서로 다른 범위에서 실제 관찰되는 변화는 언제인가?",
+            "기존 기능 유지와 새로운 조건·제약의 구간을 어떻게 구별하는가?",
+            "움직임과 기다림의 선택 기준으로 활용할 근거와 실제 사건을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "year.05",
+          "title": "올해 놓치지 말아야 할 것",
+          "mode": "advice",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:annual",
+            "annual",
+            "monthly"
+          ],
+          "questions": [
+            "올해의 일반 흐름에서 가장 의미 있는 변화와 유지되는 기반은 무엇인가?",
+            "확인된 연간·월별 변화에 맞춰 현실에서 점검할 선택은 무엇인가?",
+            "전체 해설을 반복하지 않고 올해 기억할 판단 기준은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "month",
+      "title": "이달의 운세",
+      "character": "seyeon",
+      "sections": [
+        {
+          "sectionId": "month.01",
+          "title": "이번 달은 어떤 달일까?",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:monthly"
+          ],
+          "questions": [
+            "이번 달에 확인된 일반 구조의 유지와 변화는 무엇인가?",
+            "해당 월의 시간 범위와 그 안의 변화 구간은 어디인가?",
+            "한 달 전체를 좋거나 나쁘다고 단정하지 않고 중심 주제를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "month.02",
+          "title": "이번 달 찾아오는 기회",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:monthly",
+            "wealth:monthly",
+            "career:monthly",
+            "business:monthly",
+            "relationship:monthly"
+          ],
+          "questions": [
+            "일반·재물·직업·사업·관계의 월간 흐름 가운데 유리한 조건으로 확인된 것은 무엇인가?",
+            "기능 유지와 새로운 기회 조건의 관찰은 어떻게 구분되는가?",
+            "실제 수익·취업·만남을 보장하지 않고 시도해 볼 활동의 의미를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "month.03",
+          "title": "이번 달 조심할 일",
+          "mode": "interpretation",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:monthly",
+            "wealth:monthly",
+            "career:monthly",
+            "business:monthly",
+            "relationship:monthly"
+          ],
+          "questions": [
+            "이번 달 각 영역에서 확인된 제약과 상반되는 작용은 무엇인가?",
+            "유리한 조건과 제약이 동시에 나타나는 구간은 있는가?",
+            "실제 사고나 손실을 예언하지 않고 어떤 상황에서 점검할 것인지 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "month.04",
+          "title": "이번 달을 잘 보내는 법",
+          "mode": "advice",
+          "engineTopics": [],
+          "sourceGroups": [
+            "general:monthly",
+            "monthly",
+            "annual"
+          ],
+          "questions": [
+            "이번 달 일반 흐름과 연간 흐름의 관계에서 실제 확인되는 것은 무엇인가?",
+            "월간 변화 구간에 맞춰 현실에서 확인하거나 조정할 선택은 무엇인가?",
+            "근거가 있는 내용만 남기고 이번 달을 보내는 데 필요한 핵심을 어떻게 정리하는가?"
+          ]
+        }
+      ]
+    }
+  ]
+}
