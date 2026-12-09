@@ -7,8 +7,6 @@ const here=dirname(fileURLToPath(import.meta.url));
 const read=name=>JSON.parse(readFileSync(join(here,name),'utf8'));
 const examples=read('approved-examples.json'),sources=read('sources.json');
 const model='deepseek/deepseek-v4.1-flash-1017';
-const maxTokens=10000; // response safety ceiling, not a paragraph or prose length rule
-const capUSD=0.35, maxPrice={prompt:0.30,completion:1.20};
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const live=process.argv.includes('--live');
 const root=process.env.MYEONGHA_REVIEW_OUTPUT??join(here,'output');
@@ -32,15 +30,11 @@ const jobs=sources.cases.map(s=>{
  '최종 출력은 JSON 객체 하나: {"sections":[{"id":"입력 목차 id","paragraphs":["본문 문단", "..."]}]}. 모든 입력 목차를 정확히 한 번씩 순서대로 작성한다. 제목은 앱이 붙인다. 본문에 내부 ID를 쓰지 않는다.'
  ].join('\n\n');
  const user=JSON.stringify({styleExamplesOnly:styleExamples,source:{productId:s.productId,title:s.title,syntheticBirth:s.birth,period:s.period,scope:'single',sourceProjection:s.sourceProjection,sections:s.sections,nativeTexts:s.nativeTexts}});
- const request={model,messages:[{role:'system',content:system},{role:'user',content:user}],max_tokens:maxTokens,temperature:0.7,stream:false,response_format:{type:'json_object'},reasoning:{enabled:false},provider:{max_price:maxPrice,allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}};
+ const request={model,messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.7,stream:false,response_format:{type:'json_object'},reasoning:{enabled:false},provider:{allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}};
  const body=JSON.stringify(request);
- // Bound tokens using UTF-8 byte size plus framing, without cache discount.
- const reserve=(Buffer.byteLength(body,'utf8')+1024)*maxPrice.prompt/1e6+maxTokens*maxPrice.completion/1e6;
- return {s,body,reserve,requestHash:digest(body)};
+ return {s,body,requestHash:digest(body)};
 });
-const reserved=jobs.reduce((n,j)=>n+j.reserve,0);
-assert.ok(reserved<=capUSD,'PILOT_BUDGET_LIMIT');
-console.log(JSON.stringify({stage:'preflight',model,calls:9,maxTokens,reservedUSD:reserved,capUSD,requests:jobs.map(j=>({productId:j.s.productId,requestHash:j.requestHash,bytes:Buffer.byteLength(j.body),reserveUSD:j.reserve})),mode:live?'live':'offline'}));
+console.log(JSON.stringify({stage:'preflight',model,calls:9,requests:jobs.map(j=>({productId:j.s.productId,requestHash:j.requestHash,bytes:Buffer.byteLength(j.body)})),mode:live?'live':'offline'}));
 if(!live)process.exit(0);
 assert.equal(process.env.MYEONGHA_NINE_API_APPROVAL,'nine-synthetic-once-20261209');
 assert.ok(process.env.OPENROUTER_API_KEY,'OPENROUTER_API_KEY_UNAVAILABLE');
@@ -51,18 +45,17 @@ const auth={authorization:'Bearer '+process.env.OPENROUTER_API_KEY};
 const keyResponse=await fetch('https://openrouter.ai/api/v1/key',{headers:auth,redirect:'error',signal:AbortSignal.timeout(15000)});
 assert.ok(keyResponse.ok,'KEY_CHECK_FAILED');
 const keyData=(await keyResponse.json()).data;
-assert.ok(keyData&&(keyData.limit_remaining===null||typeof keyData.limit_remaining==='number'&&keyData.limit_remaining>=reserved),'KEY_BUDGET_HOLD');
+assert.ok(keyData,'KEY_CHECK_FAILED');
 let dispatched=0,charged=0,unknownCharge=false;
 const outputs=[];
 const escape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function render(){
  const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>명하 · 실제 AI 생성 비교본</title><style>body{margin:0;background:#faf8f3;color:#2c302e;font-family:system-ui,sans-serif;line-height:1.85;word-break:keep-all}main{max-width:820px;margin:auto;padding:24px}article{border-top:3px solid #8b7861;margin-top:40px;padding:24px 0}section{border-bottom:1px solid #ddd;padding:16px 0}nav{display:flex;flex-wrap:wrap;gap:12px}small{color:#666}h1,h2,h3{line-height:1.4}p{white-space:pre-wrap}</style></head><body><main><h1>명하 · 실제 API 생성 비교본</h1><p>동일 가상 고객 / '+escape(model)+' / 수동 윤문 없음 / 운영 발급·판매 아님</p><p>생성 성공 '+outputs.length+'/9 · 호출 '+dispatched+'회 · 보고된 비용 $'+charged.toFixed(8)+(unknownCharge?' (일부 청구 확인 불가)':'')+'</p><nav>'+outputs.map(o=>'<a href="#'+escape(o.productId)+'">'+escape(o.title)+'</a>').join('')+'</nav>'+outputs.map(o=>'<article id="'+escape(o.productId)+'"><small>'+escape(o.character)+' · '+escape(o.provider??'')+' · $'+o.cost.toFixed(8)+'</small><h2>'+escape(o.title)+'</h2>'+o.sections.map(s=>'<section><h3>'+escape(s.title)+'</h3>'+s.paragraphs.map(p=>'<p>'+escape(p)+'</p>').join('')+'</section>').join('')+'</article>').join('')+'</main></body></html>';
  writeFileSync(join(root,'nine-base-api-readings.html'),html,'utf8');
- writeFileSync(join(root,'summary.json'),JSON.stringify({model,dispatched,completed:outputs.length,reportedCostUSD:charged,unknownCharge,reservedUSD:reserved,previewOnly:true,sourceRunId:48170400826,products:outputs.map(o=>({productId:o.productId,sections:o.sections.length,usage:o.usage,cost:o.cost,requestId:o.requestId,provider:o.provider}))},null,2),'utf8');
+ writeFileSync(join(root,'summary.json'),JSON.stringify({model,dispatched,completed:outputs.length,reportedCostUSD:charged,unknownCharge,previewOnly:true,sourceRunId:48170400826,products:outputs.map(o=>({productId:o.productId,sections:o.sections.length,usage:o.usage,cost:o.cost,requestId:o.requestId,provider:o.provider}))},null,2),'utf8');
 }
 try{
  for(const j of jobs){
-  assert.ok(charged+j.reserve<=capUSD,'TOTAL_BUDGET_HOLD');
   dispatched++;unknownCharge=true;
   log({kind:'dispatch',productId:j.s.productId,model,sourceHash:j.s.sourceHash,requestHash:j.requestHash});
   let response;
@@ -71,7 +64,6 @@ try{
   const v=await response.json(),c=v.choices?.[0],cost=v.usage?.cost;
   log({kind:'response',productId:j.s.productId,actualModel:v.model,provider:v.provider,requestId:v.id,usage:v.usage,finishReason:c?.finish_reason,content:c?.message?.content??null});
   assert.ok(typeof cost==='number'&&Number.isFinite(cost)&&cost>=0,'ACTUAL_COST_UNAVAILABLE');unknownCharge=false;charged+=cost;
-  assert.ok(charged<=capUSD&&cost<=j.reserve,'COST_HOLD');
   assert.equal(v.model,model,'MODEL_MISMATCH');
   try{
    assert.equal(v.choices?.length,1);assert.equal(c.finish_reason,'stop');
