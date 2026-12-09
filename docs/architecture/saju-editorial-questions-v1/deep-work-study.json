@@ -1,0 +1,1698 @@
+{
+  "version": "saju-editorial-questions-v1",
+  "status": "design",
+  "products": [
+    {
+      "productId": "wealth.acquire",
+      "title": "재물 획득",
+      "character": "baekheon",
+      "sections": [
+        {
+          "sectionId": "wealth.acquire.01",
+          "title": "나는 어떻게 돈을 버는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.acquire"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "재물 획득 기능이 실제 성립하는 원국의 경로는 무엇인가?",
+            "생산한 가치를 재물로 전환하는 기능과 자원을 직접 다루는 기능의 차이는 무엇인가?",
+            "재물의 상징이 있다는 것과 획득이 성립한다는 것의 차이는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.acquire.02",
+          "title": "돈을 벌 때 발휘되는 나의 강점",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.acquire"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "수입을 만들어 내는 과정 중 어느 단계의 기능이 강하게 작동하는가?",
+            "그 기능을 실제 재물로 연결하는 다른 요소와 조건은 무엇인가?",
+            "개인 구조에 맞는 수입 활동의 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.acquire.03",
+          "title": "돈벌이를 어렵게 만드는 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.acquire"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "획득에 필요한 연결을 막거나 약화시키는 작용은 무엇인가?",
+            "성과가 있어도 재물로 연결되기 어려운 조건은 무엇인가?",
+            "실제 소득 감소를 단정하지 않고 제약의 의미를 어떻게 해설하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.acquire.04",
+          "title": "앞으로 돈을 벌기 좋은 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.acquire"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운과 단기 흐름에서 획득 기능의 유지·강화·제약은 어떻게 달라지는가?",
+            "새로운 획득 조건과 기존 자원의 지속을 어떻게 구분하는가?",
+            "시기별 차이의 근거가 어디까지 확인되는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.acquire.05",
+          "title": "나에게 맞는 돈벌이 전략",
+          "mode": "advice",
+          "engineTopics": [
+            "wealth.acquire"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "현재 활용할 수 있는 획득 경로는 무엇인가?",
+            "성과를 수입으로 연결할 때 확인해야 할 조건은 무엇인가?",
+            "시기 변화에 맞춰 수입 활동을 시험하거나 조정하는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "wealth.accumulate",
+      "title": "축재",
+      "character": "baekheon",
+      "sections": [
+        {
+          "sectionId": "wealth.accumulate.01",
+          "title": "나는 돈을 잘 모으는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.accumulate"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "재물이 축적되는 기능은 원국에서 어떻게 형성되는가?",
+            "획득한 재물이 보존·축적으로 이어지는 경로는 실제 성립하는가?",
+            "축적 기반과 실제 보유 자산을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.accumulate.02",
+          "title": "재산을 늘리는 데 유리한 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.accumulate"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "축적을 뒷받침하는 작용과 그 기반은 무엇인가?",
+            "재물을 유지하는 데 필요한 다른 기능이 어떻게 연결되는가?",
+            "자산을 남기는 과정의 개인별 유리한 조건은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.accumulate.03",
+          "title": "돈이 좀처럼 모이지 않는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.accumulate"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "축적을 제한하는 관계나 상충 조건은 무엇인가?",
+            "보존 과정과 지출·자원 이동 과정이 엇갈릴 수 있는 이유는 무엇인가?",
+            "실제 낭비 습관을 단정하지 않고 어떤 차이를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.accumulate.04",
+          "title": "앞으로 재산을 모으는 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.accumulate"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "장기·단기 흐름에서 축적 기반이 유지되거나 변하는 구간은 무엇인가?",
+            "재물 획득과 달리 기존 재산을 보존하는 작용은 어떻게 달라지는가?",
+            "조건부 유지와 실제 자산 증가를 어떻게 구별하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.accumulate.05",
+          "title": "돈을 차곡차곡 쌓으려면",
+          "mode": "advice",
+          "engineTopics": [
+            "wealth.accumulate"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "축적을 지원하는 기능을 생활의 관리 기준으로 바꾸면 무엇인가?",
+            "제약 조건에 대응해 확보한 자원을 남기는 방식은 무엇인가?",
+            "현재 시기와 실제 수입·지출 상황을 구분해 적용할 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "wealth.manage",
+      "title": "재산 관리",
+      "character": "baekheon",
+      "sections": [
+        {
+          "sectionId": "wealth.manage.01",
+          "title": "내가 가진 돈을 지키는 힘",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.manage"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "재물을 관리하고 보존하는 데 관련된 원국 기능은 무엇인가?",
+            "자원 자체의 존재와 관리 능력 사이에 실제 연결이 있는가?",
+            "관리 구조와 실제 재산의 안전은 왜 다른가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.manage.02",
+          "title": "돈을 관리하는 나의 성향",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.manage"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자원을 배분·운용하는 기능과 책임·통제 기능은 어떻게 작동하는가?",
+            "관리 과정에서 서로를 뒷받침하거나 제약하는 연결은 무엇인가?",
+            "확인된 구조가 어떤 관리 방식에 참고가 되는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.manage.03",
+          "title": "재산을 잃지 않으려면 무엇을 조심할까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.manage"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "재산 관리에서 자원 보존을 제한하는 조건은 무엇인가?",
+            "자원 사용과 통제의 연결이 약해질 때 어떤 위험 관리 문제가 생길 수 있는가?",
+            "실제 손실을 예언하지 않고 생활 예시를 어떻게 제시할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.manage.04",
+          "title": "앞으로의 재산 관리 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.manage"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 기존 관리 기반과 새로운 제약은 어떻게 달라지는가?",
+            "관리 기준과 관련한 변화가 어느 기간에 확인되는가?",
+            "자산 손실이나 수익 시점과 구분하여 어떤 의미를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.manage.05",
+          "title": "내 재산을 지키는 방법",
+          "mode": "advice",
+          "engineTopics": [
+            "wealth.manage"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "관리 기능을 실제 기록·비용·책임 구분에 연결할 방법은 무엇인가?",
+            "확인된 제약을 점검하려면 어떤 생활상의 확인이 필요한가?",
+            "시기 흐름에 따라 관리 계획을 검토할 조건은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "wealth.invest",
+      "title": "투자 성향",
+      "character": "baekheon",
+      "sections": [
+        {
+          "sectionId": "wealth.invest.01",
+          "title": "나는 투자에 어떤 성향을 가지고 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.invest"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "투자 관련 자원 운용과 판단의 원국 기능은 무엇인가?",
+            "자원·준비·책임의 성립 여부는 각각 어떠한가?",
+            "투자 성향에 관한 전통 해석과 실제 투자 경험·위험 선호를 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.invest.02",
+          "title": "투자할 때 발휘되는 나의 강점",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.invest"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "투자 관련 자원 활용을 지원하는 연결은 무엇인가?",
+            "준비와 분석 또는 관리 기능이 자원 운용에 연결되는 조건은 무엇인가?",
+            "투자 성과가 아닌 과정의 강점으로 설명할 수 있는 부분은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.invest.03",
+          "title": "욕심과 위험 사이에서",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.invest"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자원 운용과 준비·통제 사이에서 서로 제약하는 관계는 무엇인가?",
+            "자원을 과하게 투입할 수 있는 상황을 예시로 들 때 필요한 전제는 무엇인가?",
+            "욕심·손실을 실제 개인의 성향이나 사건으로 단정하지 않으려면 무엇을 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.invest.04",
+          "title": "앞으로의 투자 관련 재물 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "wealth.invest"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "장기·단기 투자 관련 구조의 유지와 변화는 어느 구간에 나타나는가?",
+            "확인된 기능의 변화와 시장가격·수익률은 왜 다른가?",
+            "시기별 차이를 투자 검토의 참고로 어떻게 한정하는가?"
+          ]
+        },
+        {
+          "sectionId": "wealth.invest.05",
+          "title": "투자에 앞서 생각해야 할 것",
+          "mode": "advice",
+          "engineTopics": [
+            "wealth.invest"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "실제 투자 결정을 하기 전에 확인할 준비·자원·책임 조건은 무엇인가?",
+            "확인된 제약을 점검할 일반적인 위험 관리 방법은 무엇인가?",
+            "사주 흐름을 수익 예측이나 종목 추천으로 바꾸지 않고 어떻게 설명하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "business.aptitude",
+      "title": "사업 적성",
+      "character": "taegyeom",
+      "sections": [
+        {
+          "sectionId": "business.aptitude.01",
+          "title": "나는 사업가에 어울리는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.aptitude"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "사업 기능 중 원국에서 실제 작동하는 역할은 무엇인가?",
+            "자율적 운영과 생산·자원·책임 능력은 어떻게 다른가?",
+            "사업가 적성과 실제 창업 성공을 어디까지 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.aptitude.02",
+          "title": "사업에서 발휘되는 나의 재능",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.aptitude"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "사업 활동에서 가장 뚜렷한 기능은 무엇인가?",
+            "그 기능이 다른 사업 요소와 연결되는 조건은 무엇인가?",
+            "어떤 사업 역할을 예시로 비교할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "business.aptitude.03",
+          "title": "사업을 할 때 부딪히는 문제",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.aptitude"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자율성과 생산·자원·책임 사이의 제한은 무엇인가?",
+            "독립적으로 모든 역할을 감당하는 데 필요한 연결이 확인되는가?",
+            "실제 사업 실패를 단정하지 않고 어떤 운영상 문제를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "business.aptitude.04",
+          "title": "앞으로의 사업운 변화",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.aptitude"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 적성을 뒷받침하는 기능은 어떻게 달라지는가?",
+            "기존 기능 유지와 새로운 사업 조건은 어떻게 구분되는가?",
+            "역할별 흐름의 차이를 실제 능력 변화로 확대하지 않으려면 무엇을 살펴야 하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.aptitude.05",
+          "title": "나에게 맞는 사업 방식",
+          "mode": "advice",
+          "engineTopics": [
+            "business.aptitude"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "적성을 활용할 사업 역할과 보완할 조건은 무엇인가?",
+            "단독 운영과 분업을 비교할 근거는 무엇인가?",
+            "현재 흐름을 실제 사업 방식의 시험과 검토에 어떻게 활용할 수 있는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "business.start",
+      "title": "창업",
+      "character": "taegyeom",
+      "sections": [
+        {
+          "sectionId": "business.start.01",
+          "title": "내 사주에는 창업의 기운이 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.start"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "창업을 구성하는 생산·자원·책임·자율성의 원국 기반은 무엇인가?",
+            "독립 창업 조건이 함께 작동하는지 또는 따로 작동하는지 무엇이 확인되는가?",
+            "창업의 가능성과 사업 성립을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.start.02",
+          "title": "내 힘으로 사업을 일으키는 능력",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.start"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "새 일을 시작하는 데 활용할 수 있는 생산·자원·역할 기능은 무엇인가?",
+            "준비에서 실행으로 이어지는 연결은 어떻게 나타나는가?",
+            "스스로 시작할 수 있는 범위와 외부 지원이 필요한 범위는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "business.start.03",
+          "title": "창업할 때 조심해야 할 문제",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.start"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "창업에 필요한 자원과 책임을 연결하는 과정의 제약은 무엇인가?",
+            "시작 전 준비와 실제 실행을 구분할 만한 조건은 무엇인가?",
+            "새 사업 실패를 예고하지 않고 어떤 초기 운영 문제를 짚을 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "business.start.04",
+          "title": "창업을 생각해 볼 만한 시기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.start"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 시작에 필요한 기존 기능이 유지되거나 새로운 조건이 관찰되는 때는 언제인가?",
+            "준비·생산·자원 관련 시기가 서로 엇갈리는가?",
+            "창업 성립과 단순 검토 시기를 구분할 근거는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "business.start.05",
+          "title": "첫 사업을 준비한다면",
+          "mode": "advice",
+          "engineTopics": [
+            "business.start"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "첫 사업의 규모와 역할을 정할 때 확인된 강점은 어떻게 활용되는가?",
+            "필요한 준비·비용·책임 중 먼저 확인할 조건은 무엇인가?",
+            "시기 흐름을 실제 준비 일정에 연결하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "business.manage",
+      "title": "경영",
+      "character": "taegyeom",
+      "sections": [
+        {
+          "sectionId": "business.manage.01",
+          "title": "나는 어떤 경영자가 될 수 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.manage"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "경영에서 생산·자원 운용·역할 관리 가운데 실제 작동하는 기능은 무엇인가?",
+            "경영자의 책임과 자율성이 어떻게 연결되는가?",
+            "관리 능력의 기반과 실제 경영 성과는 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.manage.02",
+          "title": "어떻게 해야 사업에서 돈을 남길까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.manage"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "생산 결과와 운영 자원은 어떤 관계로 작동하는가?",
+            "수익 창출과 비용·책임 관리가 연결되는 근거는 무엇인가?",
+            "매출과 실제로 남는 돈을 구분할 운영 상황의 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "business.manage.03",
+          "title": "사업을 운영하면서 놓치기 쉬운 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.manage"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "운영 자원과 역할·성과 사이에서 제약이 생기는 경로는 무엇인가?",
+            "준비 또는 책임 기준을 놓치기 쉬운 조건이 있는가?",
+            "실제 운영 실패를 가정하지 않고 어떤 점검 대상을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "business.manage.04",
+          "title": "앞으로 사업을 운영하는 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.manage"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 기존 경영 기능이 유지되거나 달라지는 구간은 무엇인가?",
+            "생산·자원·책임의 변화가 서로 일치하는가?",
+            "변화 관찰을 실제 매출·비용 예측으로 확대하지 않는 해석은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "business.manage.05",
+          "title": "사업을 안정적으로 운영하려면",
+          "mode": "advice",
+          "engineTopics": [
+            "business.manage"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "경영에 활용할 강점과 분리해서 점검할 역할은 무엇인가?",
+            "확인된 제약에 대응해 운영 기준을 세우는 방법은 무엇인가?",
+            "현재 흐름을 실제 운영 점검 시기에 적용하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "business.partner",
+      "title": "동업",
+      "character": "taegyeom",
+      "sections": [
+        {
+          "sectionId": "business.partner.01",
+          "title": "혼자 하는 사업과 함께하는 사업",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.partner"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "단독 명식에서 사업 자율성과 협력 역할의 기반은 어떻게 나타나는가?",
+            "두 사람 자료가 있을 때 각자의 자본·생산·책임·조율 기능은 어떻게 비교되는가?",
+            "공동 사업의 성립과 개인의 사업 기능은 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.partner.02",
+          "title": "동업에서 내가 잘하는 역할",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.partner"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "내 명식에서 맡기 적합한 사업 역할을 어디까지 확인할 수 있는가?",
+            "두 사람 자료가 있다면 각자 역할의 보완 및 방향별 영향을 어떻게 비교하는가?",
+            "공동 자원과 합의가 필요한 부분은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "business.partner.03",
+          "title": "돈과 책임 때문에 생기는 갈등",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.partner"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "자원과 책임·성과 사이에서 제약이 발생하는 조건은 무엇인가?",
+            "두 사람 자료가 있다면 어느 방향의 역할 충돌이나 보완이 실제 확인되는가?",
+            "상대 명식·공동 자원 조건 없이 실제 갈등을 단정하지 않으려면 무엇을 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.partner.04",
+          "title": "앞으로의 동업운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.partner"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "개인별 대운·단기 흐름에서 협력 및 사업 관련 기능은 어떻게 변화하는가?",
+            "두 사람의 기간 자료가 있다면 독립 흐름의 중첩은 무엇인가?",
+            "공동 시기 판정이 없을 때 겹치는 기간을 공동 성공·실패 시기로 바꾸지 않으려면 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.partner.05",
+          "title": "동업을 결정하기 전에",
+          "mode": "advice",
+          "engineTopics": [
+            "business.partner"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "단독 또는 공동 해석에서 확인한 역할과 제약을 실제 분담 기준으로 어떻게 적용하는가?",
+            "상대의 역할·공동 자원·책임 배분 중 별도로 확인할 현실 조건은 무엇인가?",
+            "동업 시기와 계약의 합의 여부를 어떻게 구분하는가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "business.expand",
+      "title": "사업 확장",
+      "character": "taegyeom",
+      "sections": [
+        {
+          "sectionId": "business.expand.01",
+          "title": "내 사업을 더 크게 키울 수 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.expand"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "사업 확대를 구성하는 생산·자원·책임의 원국 기반은 무엇인가?",
+            "기존 규모의 운영 능력과 확대를 감당하는 능력은 어떻게 다른가?",
+            "확장 가능성과 실제 성장의 성립은 어떻게 구별되는가?"
+          ]
+        },
+        {
+          "sectionId": "business.expand.02",
+          "title": "사업이 성장하는 데 필요한 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.expand"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "규모 확대에 필요한 기능들이 각각 어떤 기반을 얻는가?",
+            "추가 자원과 생산·책임을 연결하는 경로가 확인되는가?",
+            "기존 운영의 강점이 확대 조건으로 적용되는 범위는 어디까지인가?"
+          ]
+        },
+        {
+          "sectionId": "business.expand.03",
+          "title": "무리한 확장을 조심해야 하는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.expand"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "확장 관련 자원·생산·책임에서 제약이나 연결 부족이 있는가?",
+            "규모 증가가 기존 운영을 부담스럽게 만들 수 있는 조건은 무엇인가?",
+            "실제 손실을 예언하지 않고 확대 전 점검할 문제를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.expand.04",
+          "title": "사업을 넓히기 좋은 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "business.expand"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 확장을 뒷받침하는 기능은 어떻게 변하는가?",
+            "기존 기반 유지와 추가 성장 조건의 변화는 어느 구간에 나타나는가?",
+            "확장이 유리하다는 단정과 조건을 검토할 시기는 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "business.expand.05",
+          "title": "확장을 결정하기 전에",
+          "mode": "advice",
+          "engineTopics": [
+            "business.expand"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "현재 규모를 유지하는 것과 늘리는 것을 비교할 근거는 무엇인가?",
+            "추가 비용·역할·생산량 중 어떤 조건을 실제로 확인해야 하는가?",
+            "시기 흐름을 단계적 확장 검토에 활용하는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "career.aptitude",
+      "title": "직업 적성",
+      "character": "yeoul",
+      "sections": [
+        {
+          "sectionId": "career.aptitude.01",
+          "title": "나는 어떤 일에 소질이 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.aptitude"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "직업 적성과 관련해 실제 작동하는 원국 기능은 무엇인가?",
+            "역할 수행·표현·자원 운용·준비 사이의 차이는 무엇인가?",
+            "기능의 존재와 특정 직업의 능력 등급은 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.aptitude.02",
+          "title": "일할 때 발휘되는 나만의 재능",
+          "mode": "application",
+          "engineTopics": [
+            "career.aptitude"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "성과를 만들어 내는 활동과 역할을 수행하는 활동 중 선명한 기능은 무엇인가?",
+            "이 기능이 일에 쓰이는 연결과 조건은 무엇인가?",
+            "구체적인 업무 활동을 예시로 들 수 있는 범위는 어디까지인가?"
+          ]
+        },
+        {
+          "sectionId": "career.aptitude.03",
+          "title": "나와 맞지 않는 업무 방식",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.aptitude"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "업무 요구와 개인 기능 사이에서 제약이 나타나는 조건은 무엇인가?",
+            "준비 지원이나 자율성·역할의 제한 중 실제 확인되는 것은 무엇인가?",
+            "맞지 않는 직업을 단정하지 않고 업무 환경의 차이를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.aptitude.04",
+          "title": "앞으로의 직업 적성 변화",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.aptitude"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 직업 기능의 기반과 변화는 무엇인가?",
+            "적성과 관련된 기능들이 같은 방향으로 움직이는가?",
+            "일시적 변화와 타고난 적성 전체의 변화는 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.aptitude.05",
+          "title": "나에게 맞는 직업을 찾으려면",
+          "mode": "advice",
+          "engineTopics": [
+            "career.aptitude"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "현재 적성을 실제 업무 조건과 비교하는 방법은 무엇인가?",
+            "강점을 보여 주기 위한 활동과 필요한 지원은 무엇인가?",
+            "시기별 변화에 맞춰 새로운 업무를 검토하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "career.employment",
+      "title": "취업",
+      "character": "yeoul",
+      "sections": [
+        {
+          "sectionId": "career.employment.01",
+          "title": "내가 타고난 취업운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.employment"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "취업에 관련된 역할 요구·성과·준비의 원국 기반은 무엇인가?",
+            "외부 평가 기준과 개인 기능이 실제 연결되는가?",
+            "취업 기반과 채용 결과를 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.employment.02",
+          "title": "직장에서 인정받을 수 있는 나의 강점",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.employment"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "조직에서 요구하는 역할과 결과물 관련 기능은 어떠한가?",
+            "평가를 받는 과정에서 확인된 강점과 연결 조건은 무엇인가?",
+            "직무 경험을 가정하지 않고 강점을 보여 줄 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "career.employment.03",
+          "title": "취업을 준비할 때 어려움을 겪는 부분",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.employment"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "취업 준비에서 준비·표현·외부 요구의 연결이 제한되는 부분은 무엇인가?",
+            "필요한 지원과 스스로 수행할 수 있는 역할은 어떻게 다른가?",
+            "실제 실업이나 불합격을 단정하지 않고 점검할 조건은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "career.employment.04",
+          "title": "앞으로의 취업운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.employment"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 외부 역할·준비·성과의 변화는 언제 나타나는가?",
+            "기존 기능 유지와 새로운 취업 조건의 성립은 어떻게 다르게 읽는가?",
+            "실제 채용 일정이 없는 상태에서 시기별로 무엇을 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "career.employment.05",
+          "title": "취업 준비에서 집중해야 할 것",
+          "mode": "advice",
+          "engineTopics": [
+            "career.employment"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "확인된 강점을 이력·작업 결과·역할 수행의 증거로 보여 주는 방법은 무엇인가?",
+            "부족하다고 확정된 기능과 아직 미확정인 기능을 어떻게 구분해 준비하는가?",
+            "현재 흐름에 맞춰 준비와 실제 지원을 검토하는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "career.change",
+      "title": "이직",
+      "character": "yeoul",
+      "sections": [
+        {
+          "sectionId": "career.change.01",
+          "title": "내 사주에서 살펴보는 직업의 변화",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.change"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "직업 변화 관련 원국 기능은 무엇이며 어떤 연결이 확인되는가?",
+            "새로운 역할 가능성과 기존 역할 유지의 구조는 어떻게 다른가?",
+            "실제 이직 이력을 가정하지 않고 변화의 의미를 어디까지 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.change.02",
+          "title": "지금 직장에서 어려움을 겪는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.change"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "역할·환경 요구와 개인 기능이 제약되는 관계는 무엇인가?",
+            "현재 직장의 문제라고 단정할 수 없는 부분은 무엇인가?",
+            "직장에 있는 경우 실제 업무 조건과 비교해 볼 지점은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "career.change.03",
+          "title": "새로운 일의 가능성이 열리는 조건",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.change"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "새 역할을 수행하는 데 필요한 기능과 연결은 무엇인가?",
+            "기존 업무의 강점이 다른 활동에서도 활용될 조건은 무엇인가?",
+            "새 직장이나 제안을 실제로 받는 것과 가능성을 검토하는 것을 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.change.04",
+          "title": "이직을 고려해 볼 만한 시기",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.change"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 기존 역할 관련 기능과 변화 조건은 어느 구간에 나타나는가?",
+            "변화의 관찰과 실제 직장 이동의 성립은 어떻게 다른가?",
+            "이직을 검토할 때 시기별로 확인할 현실 조건은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "career.change.05",
+          "title": "남을 것인가, 떠날 것인가",
+          "mode": "advice",
+          "engineTopics": [
+            "career.change"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "기존 역할 유지와 새로운 역할 선택을 비교할 근거는 무엇인가?",
+            "환경 조정으로 해결할 문제와 역할 변경이 필요한 조건을 어떻게 구분할 수 있는가?",
+            "현재 시기 흐름과 실제 제안·생활 여건을 함께 고려하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "career.promotion",
+      "title": "승진",
+      "character": "yeoul",
+      "sections": [
+        {
+          "sectionId": "career.promotion.01",
+          "title": "나는 높은 자리에 어울리는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.promotion"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "책임과 평가·사회적 역할 관련 원국 기능은 어떻게 나타나는가?",
+            "성과를 내는 능력과 높은 지위를 감당하는 능력은 어떤 관계인가?",
+            "책임 기반과 실제 승진은 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "career.promotion.02",
+          "title": "더 큰 책임을 맡을 수 있는 나의 강점",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.promotion"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "더 큰 역할을 수행하는 데 도움이 되는 기능은 무엇인가?",
+            "성과·자원·준비가 책임을 뒷받침하는 경로는 무엇인가?",
+            "실제 관리 직급을 가정하지 않고 강점을 어떤 업무 상황으로 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.promotion.03",
+          "title": "높은 자리에 오를수록 조심해야 할 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.promotion"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "책임 요구와 개인의 표현·자원·준비 사이의 제약은 무엇인가?",
+            "역할 확대에 필요한 지원이 제한될 수 있는 조건은 무엇인가?",
+            "높은 지위가 곧 부담이나 실패라고 단정하지 않고 무엇을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.promotion.04",
+          "title": "앞으로의 승진 관련 직업운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.promotion"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 기존 책임 기능과 평가 관련 변화는 언제 관찰되는가?",
+            "역할 유지·변화와 승진 성립의 근거는 어떻게 다른가?",
+            "특정 직급이나 승진 날짜를 만들지 않으면서 시기 차이를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.promotion.05",
+          "title": "더 높은 자리를 준비하려면",
+          "mode": "advice",
+          "engineTopics": [
+            "career.promotion"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "더 큰 책임을 맡기 위해 활용할 강점은 무엇인가?",
+            "업무 범위·권한·지원에 대해 실제 확인할 조건은 무엇인가?",
+            "현재 흐름을 준비와 성과 검토에 활용하는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "career.honor",
+      "title": "명예·사회적 지위",
+      "character": "yeoul",
+      "sections": [
+        {
+          "sectionId": "career.honor.01",
+          "title": "나는 어떤 사회적 역할에 어울릴까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.honor"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "사회적 역할과 명예 관련 원국 구조는 어떻게 드러나는가?",
+            "외부 기준에 대한 책임과 자신의 표현·성과는 어떻게 연결되는가?",
+            "사회적 입지의 기반과 실제 명성·지위를 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.honor.02",
+          "title": "책임 있는 자리에서 발휘되는 나의 힘",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.honor"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "책임 있는 역할에서 활용되는 기능과 기반은 무엇인가?",
+            "성과를 인정받는 조건과 책임을 유지하는 조건은 어떻게 다른가?",
+            "사회적 역할의 구체적 예시는 어떤 근거 범위에서 가능한가?"
+          ]
+        },
+        {
+          "sectionId": "career.honor.03",
+          "title": "지위와 책임이 부담이 될 때",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.honor"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "외부 기준과 개인 기능 사이에서 부담이 될 수 있는 제약은 무엇인가?",
+            "지위에 필요한 자원이나 준비가 부족한 연결은 있는가?",
+            "실제 사회적 평가나 평판 훼손을 단정하지 않고 무엇을 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.honor.04",
+          "title": "앞으로의 사회적 역할 변화",
+          "mode": "interpretation",
+          "engineTopics": [
+            "career.honor"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 책임과 사회적 역할 관련 기능은 어떻게 변화하는가?",
+            "기존 역할 기반의 유지와 새 지위 관련 조건은 어떻게 다른가?",
+            "사회적 지위의 사건이 아닌 역할 변화의 범위를 어떻게 제시하는가?"
+          ]
+        },
+        {
+          "sectionId": "career.honor.05",
+          "title": "나만의 입지를 만들어 가려면",
+          "mode": "advice",
+          "engineTopics": [
+            "career.honor"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "자신의 성과와 책임을 실제 입지로 이어갈 조건은 무엇인가?",
+            "무리한 역할 요구와 감당할 수 있는 역할을 구분하는 방법은 무엇인가?",
+            "시기 흐름을 역할과 성과의 점검에 적용하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "academic.learning",
+      "title": "학습 성향",
+      "character": "mira",
+      "sections": [
+        {
+          "sectionId": "academic.learning.01",
+          "title": "나는 어떤 방식으로 공부하는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.learning"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "학습 관련 수용·정리·표현의 원국 기능은 각각 어떠한가?",
+            "배운 지식을 실제 활용하는 경로는 확인되는가?",
+            "학습 활동의 경향과 실제 지능·성적은 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.learning.02",
+          "title": "이해하고 기억하는 나만의 방식",
+          "mode": "application",
+          "engineTopics": [
+            "academic.learning"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "수용·기억·분석·설명 가운데 근거가 있는 기능은 무엇인가?",
+            "받아들이는 힘과 표현하는 힘이 연결되는 조건은 무엇인가?",
+            "기억력 자체를 단정하지 않고 공부 방법의 차이를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.learning.03",
+          "title": "공부가 뜻대로 되지 않는 이유",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.learning"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "수용에서 표현으로 이어지는 과정 중 제한된 연결은 무엇인가?",
+            "학습 환경이나 준비 지원과 관련해 확인된 제약은 무엇인가?",
+            "실제 학습 장애를 추정하지 않고 어려움의 조건을 어떻게 예시로 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.learning.04",
+          "title": "앞으로의 학습운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.learning"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 학습 기능이 유지되거나 달라지는 구간은 무엇인가?",
+            "수용과 표현의 흐름이 함께 또는 따로 움직이는가?",
+            "학습 성과의 예측과 시기별 활동 계획은 어떻게 구분하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.learning.05",
+          "title": "나에게 맞는 공부법",
+          "mode": "advice",
+          "engineTopics": [
+            "academic.learning"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "확인된 학습 기능을 활용하는 구체적 공부 활동은 무엇인가?",
+            "제약이 있는 과정은 실제로 어떻게 점검하거나 보완할 수 있는가?",
+            "시기에 따라 읽기·설명·결과 확인을 배치하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "academic.exam",
+      "title": "시험",
+      "character": "mira",
+      "sections": [
+        {
+          "sectionId": "academic.exam.01",
+          "title": "내가 타고난 시험운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.exam"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "시험 준비와 외부 평가·표현의 원국 기반은 무엇인가?",
+            "준비와 평가 요구가 서로 연결되는 구조는 실제 성립하는가?",
+            "시험운과 합격·점수 예측은 어떻게 구분되는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.exam.02",
+          "title": "시험을 준비할 때 발휘되는 강점",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.exam"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "준비한 내용을 답안으로 표현하는 데 활용되는 기능은 무엇인가?",
+            "외부 기준과 개인의 산출 능력이 연결되는 조건은 무엇인가?",
+            "시험 종류를 모를 때도 설명할 수 있는 준비 활동은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "academic.exam.03",
+          "title": "시험 준비에서 놓치기 쉬운 것",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.exam"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "시험 준비에서 수용·정리·평가·표현 사이에 어떤 제한이 있는가?",
+            "준비 능력과 실전 발휘의 연결이 미확정인 부분은 무엇인가?",
+            "실제 오답이나 불합격을 가정하지 않고 점검할 항목은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "academic.exam.04",
+          "title": "앞으로의 시험 관련 학업운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.exam"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 평가·준비·표현 기능의 변화는 언제 나타나는가?",
+            "각 기능의 시기가 함께 움직이는가?",
+            "시험 날짜와 결과를 보장하지 않고 시기별 준비의 의미를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.exam.05",
+          "title": "시험을 효과적으로 준비하려면",
+          "mode": "advice",
+          "engineTopics": [
+            "academic.exam"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "시험 준비의 어떤 활동에 확인된 강점을 활용할 수 있는가?",
+            "실전 연습에서 확인된 제약을 어떤 방식으로 점검할 수 있는가?",
+            "현재 시기에 맞춰 준비 상태를 검토하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "academic.admission",
+      "title": "진학",
+      "character": "mira",
+      "sections": [
+        {
+          "sectionId": "academic.admission.01",
+          "title": "나는 학업을 어떻게 이어가는 사람일까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.admission"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "진학에 필요한 기존 학습 기능과 다음 단계 관련 원국 기반은 무엇인가?",
+            "학습 활동의 지속과 새로운 교육 과정 성립은 어떻게 다른가?",
+            "실제 학력과 입학 여부를 가정하지 않고 무엇을 해설할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.admission.02",
+          "title": "더 높은 수준의 공부를 준비하는 힘",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.admission"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "다음 학업 단계에 필요한 분석·수용·표현·평가 기능 중 확인되는 것은 무엇인가?",
+            "기존 학습 기능이 더 높은 수준의 요구와 연결되는 조건은 무엇인가?",
+            "구체적인 교육 과정 준비에 적용할 수 있는 활동은 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "academic.admission.03",
+          "title": "새로운 학업 환경에서 겪을 수 있는 어려움",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.admission"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "새로운 교육 환경에서 요구할 준비와 평가 기준 사이의 제약은 무엇인가?",
+            "기존 기능이 새로운 단계의 성립으로 이어지지 않는 조건은 무엇인가?",
+            "실제 학교 적응 문제를 단정하지 않고 어떤 준비 차이를 설명할 수 있는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.admission.04",
+          "title": "앞으로의 진학운",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.admission"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 학습 기능과 진학 관련 조건이 어떻게 변하는가?",
+            "기존 학습의 유지와 새 교육 단계의 성립은 어떻게 구분되는가?",
+            "입학 날짜나 합격을 예언하지 않고 진학 검토 구간을 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.admission.05",
+          "title": "진학을 결정하기 전에",
+          "mode": "advice",
+          "engineTopics": [
+            "academic.admission"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "새 교육 과정을 선택할 때 확인된 기능과 실제 요구 조건을 어떻게 비교하는가?",
+            "선행 지식·과제·평가 중 별도로 확인할 준비는 무엇인가?",
+            "현재 시기 흐름을 진학 준비 일정의 참고로 적용하는 방법은 무엇인가?"
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "academic.major",
+      "title": "전공 적성 탐색",
+      "character": "mira",
+      "sections": [
+        {
+          "sectionId": "academic.major.01",
+          "title": "나는 어떤 공부에 소질이 있을까?",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.major"
+          ],
+          "sourceGroups": [
+            "domain-judgment",
+            "natal-structure"
+          ],
+          "questions": [
+            "전공 탐색에서 실제 근거가 있는 학습 활동의 종류는 무엇인가?",
+            "자료 검토·분석·실험·제작·평가 활동을 서로 어떻게 구분하는가?",
+            "활동의 근거와 전공별 재능의 순위는 왜 다른가?"
+          ]
+        },
+        {
+          "sectionId": "academic.major.02",
+          "title": "이론과 실습, 나에게 맞는 공부는?",
+          "mode": "application",
+          "engineTopics": [
+            "academic.major"
+          ],
+          "sourceGroups": [
+            "natal-structure",
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "이론적 수용과 분석·표현·실습 기능은 각각 어떻게 작동하는가?",
+            "이론과 적용을 연결하는 조건이나 제약은 무엇인가?",
+            "해당 기능을 체험할 구체적인 과제 예시는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "academic.major.03",
+          "title": "내가 잘하는 공부와 어려워하는 공부",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.major"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions"
+          ],
+          "questions": [
+            "전공 관련 활동에서 상대적으로 근거가 뚜렷하거나 미확정인 기능은 무엇인가?",
+            "어려움이 확정된 영역과 단지 근거가 없는 영역은 어떻게 구분되는가?",
+            "실제 적성과 성취도를 확인할 활동 차이는 무엇인가?"
+          ]
+        },
+        {
+          "sectionId": "academic.major.04",
+          "title": "앞으로의 전공 관련 학업 흐름",
+          "mode": "interpretation",
+          "engineTopics": [
+            "academic.major"
+          ],
+          "sourceGroups": [
+            "dayun-changes",
+            "period-flows"
+          ],
+          "questions": [
+            "대운·단기 흐름에서 전공 관련 활동 기능이 유지되거나 달라지는 구간은 무엇인가?",
+            "새 분야 탐색과 기존 학습 활동의 지속은 어떻게 다른가?",
+            "전공 변경이나 성과를 단정하지 않고 변화 범위를 어떻게 설명하는가?"
+          ]
+        },
+        {
+          "sectionId": "academic.major.05",
+          "title": "나에게 맞는 전공을 찾으려면",
+          "mode": "advice",
+          "engineTopics": [
+            "academic.major"
+          ],
+          "sourceGroups": [
+            "strengths-constraints",
+            "interactions",
+            "period-flows"
+          ],
+          "questions": [
+            "확인된 활동 기능을 전공의 실제 교육 내용과 비교하는 방법은 무엇인가?",
+            "어떤 과제를 체험하면 관심과 실제 성취를 구분할 수 있는가?",
+            "현재 흐름을 전공 탐색의 일정에 활용하는 예시는 무엇인가?"
+          ]
+        }
+      ]
+    }
+  ]
+}
