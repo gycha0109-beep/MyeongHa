@@ -3,27 +3,24 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/saju-character-api-review-20261209.yml']
+  pull_request:
+    paths:
+      - '.github/workflows/saju-character-api-review-20261209.yml'
+      - '.github/saju-character-api-review-20261209/**'
+      - 'docs/architecture/saju-editorial-questions-v1/**'
+      - 'packages/domain/src/saju-editorial-products-v2.ts'
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: saju-nine-character-api-pilot-20261209-lifetime-once
+  group: saju-nine-character-api-pilot-20261209-${{ github.event_name == 'pull_request' && github.ref || 'main-once' }}
   cancel-in-progress: false
 jobs:
-  generate:
-    if: ${{ github.actor == 'gycha0109-beep' && github.run_attempt == 1 && github.ref == 'refs/heads/main' }}
-    environment: production
+  validate:
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 5
     steps:
-      - name: Require first and only pilot execution
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/saju-character-api-review-20261209.yml/runs?branch=main&event=push" --jq '.total_count')"
-          [[ "$count" == 1 ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -31,18 +28,49 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Validate fixed examples and source
-        run: node .github/saju-character-api-review-20261209/run.mjs
-      - name: Generate nine synthetic reports once
+      - name: Validate all approved questions and baseline-compatible request assembly
+        run: |
+          node .github/saju-character-api-review-20261209/run.mjs
+          node .github/saju-character-api-review-20261209/run.mjs --editorial-questions
+  generate:
+    if: ${{ github.event_name == 'push' && github.actor == 'gycha0109-beep' && github.run_attempt == 1 && github.ref == 'refs/heads/main' }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - name: Require completed baseline and first comparison execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/saju-character-api-review-20261209.yml/runs?branch=main&event=push")"
+          jq -e --argjson current "$GITHUB_RUN_ID" '.total_count == 2 and any(.workflow_runs[]; .id == 48256067332 and .conclusion == "success" and .head_sha == "e316f4f8ea6af58b277012e8d2bde31187fa04d6") and any(.workflow_runs[]; .id == $current)' <<<"$runs" >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate fixed examples, source and editorial questions
+        run: node .github/saju-character-api-review-20261209/run.mjs --editorial-questions
+      - name: Retrieve original comparison artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48256067332 --repo "$GITHUB_REPOSITORY" --name nine-character-real-api-review --dir "$RUNNER_TEMP/nine-character-api-review/baseline"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const s=JSON.parse(readFileSync(process.argv[1],"utf8"));assert.equal(s.model,"deepseek/deepseek-v4.1-flash-1017");assert.equal(s.completed,9);assert.equal(s.dispatched,9);assert.equal(s.sourceRunId,48170400826);assert.equal(s.unknownCharge,false);' "$RUNNER_TEMP/nine-character-api-review/baseline/summary.json"
+      - name: Generate nine question-guided synthetic reports once
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          MYEONGHA_NINE_API_APPROVAL: nine-synthetic-once-20261209
-          MYEONGHA_REVIEW_OUTPUT: ${{ runner.temp }}/nine-character-api-review
-        run: node .github/saju-character-api-review-20261209/run.mjs --live
+          MYEONGHA_NINE_API_APPROVAL: nine-synthetic-questions-once-20261209
+          MYEONGHA_REVIEW_OUTPUT: ${{ runner.temp }}/nine-character-api-review/with-questions
+        run: node .github/saju-character-api-review-20261209/run.mjs --editorial-questions --live
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: nine-character-real-api-review
+          name: nine-character-editorial-question-comparison
           path: ${{ runner.temp }}/nine-character-api-review/
           if-no-files-found: warn
           retention-days: 7
