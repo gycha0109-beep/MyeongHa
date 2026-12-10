@@ -86,7 +86,7 @@ export async function runExpertV11UserRehearsal(input:{
   return new Promise<string>((resolve,reject)=>{
    const child=spawn(process.execPath,['--max-old-space-size=8192',v3?'scripts/local/run-saju-expert-v11-v3-worker.mjs':'scripts/local/run-saju-expert-v11-foundation-worker.mjs'],{stdio:['pipe','pipe','pipe'],windowsHide:true});
    let output='',errors='';
-   const timeout=setTimeout(()=>{child.kill('SIGKILL');reject(Error('V11_UI_WORKER_TIMEOUT'))},editorialMode?600000:v3?240000:150000);
+   const timeout=setTimeout(()=>{child.kill('SIGKILL');reject(Error('V11_UI_WORKER_TIMEOUT'))},editorialMode?1200000:v3?240000:150000);
    child.stdout.on('data',x=>{output+=x.toString()});
    child.stderr.on('data',x=>{errors+=x.toString()});
    child.on('error',e=>{clearTimeout(timeout);reject(e)});
