@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import type { Pool,PoolClient } from 'pg';
 import { expertV11Digest,type VerifiedPerson,type ExpertV11Binding } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11 } from './saju-expert-v11-consumption.js';
@@ -14,7 +15,7 @@ const version=EXPERT_V11_V3_VERSION;
 const leaseMs=180000;
 export function admitV3Spec(spec:V3Spec){
  requireExpertV11(spec&&typeof spec==='object'&&spec.deliveryVersion===version
- && Object.keys(spec).every(k=>['deliveryVersion','readingId','grantId','specialtyId','target','birthRevisionId','referenceDateTime','period','counterpartRevisionId','relationshipContext','consentId'].includes(k))
+ && Object.keys(spec).every(k=>['deliveryVersion','readingId','grantId','specialtyId','target','birthRevisionId','referenceDateTime','period','counterpartRevisionId','relationshipContext','consentId','editorialProductId'].includes(k))
  &&spec.target&&Object.keys(spec.target).every(k=>k==='kind'||spec.target.kind==='chapter'&&k==='chapterId')
  &&[spec.readingId,spec.grantId,spec.birthRevisionId].every(x=>typeof x==='string'&&uuid.test(x))
  &&spec.period&&Object.keys(spec.period).sort().join('|')==='monthCount|startMonth'
@@ -24,6 +25,11 @@ export function admitV3Spec(spec:V3Spec){
  &&typeof spec.referenceDateTime==='string'&&Number.isFinite(Date.parse(spec.referenceDateTime))&&new Date(spec.referenceDateTime).toISOString()===spec.referenceDateTime,
  'EXPERT_V11_V3_SPEC_INVALID');
  const product=expertV11Product(spec);
+ if(spec.editorialProductId!==undefined){
+  requireExpertV11(typeof spec.editorialProductId==='string'&&spec.editorialProductId===(product.chapterId??product.domain+'.base')&&spec.period.monthCount===12&&!spec.counterpartRevisionId&&!spec.consentId,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+  const editorial=getEditorialProductV2(spec.editorialProductId);
+  requireExpertV11(editorial.route==='specialist'&&editorial.domain===product.domain,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+ }
  requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
  requireExpertV11(spec.counterpartRevisionId===undefined?spec.relationshipContext===undefined&&spec.consentId===undefined:
  uuid.test(spec.counterpartRevisionId)&&spec.counterpartRevisionId!==spec.birthRevisionId&&typeof spec.consentId==='string'&&uuid.test(spec.consentId)&&typeof spec.relationshipContext==='string',
