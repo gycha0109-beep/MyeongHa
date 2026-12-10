@@ -13,6 +13,8 @@ import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-re
 import { prepareExpertReadingPdfV1 } from './saju-expert-reading-pdf-v1.js';
 import type { SajuNarrativeArtifactKeyProviderV1 } from './saju-narrative-artifact-crypto-v1.js';
 import { expertV11FoundationSchema as schema } from './saju-expert-v11-foundation-postgres.js';
+import { prepareCustomerCharacterFirstPreviewV1 } from './saju-customer-character-writing-v1.js';
+import { generateCustomerEditorialManuscript,type CustomerEditorialProvider } from './saju-customer-editorial-writer-v1.js';
 
 type Binding={artifactHash:string;planHash:string;renderHash:string;groundingHash:string};
 type Issuer={id:string;verificationKey:KeyObject;signingKey:KeyObject};
@@ -70,7 +72,7 @@ export class ExpertV11V3Reader{
 export class ExpertV11V3Worker{
  readonly archive:ExpertV11V3Archive;
  lastMetrics?:Record<string,unknown>;
- constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Issuer;engineSigningKey:KeyObject;requestSigningKey:KeyObject;keys:SajuNarrativeArtifactKeyProviderV1;checkpoint?:(boundary:Boundary,job:V3Job)=>Promise<void>}){
+ constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Issuer;engineSigningKey:KeyObject;requestSigningKey:KeyObject;keys:SajuNarrativeArtifactKeyProviderV1;editorialProvider?:CustomerEditorialProvider;checkpoint?:(boundary:Boundary,job:V3Job)=>Promise<void>}){
   this.archive=new ExpertV11V3Archive(config.keys);
  }
  private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
@@ -125,13 +127,28 @@ export class ExpertV11V3Worker{
    root??=v3TemporaryRoot(job.id);
    const cache=join(root,'selection');await mkdir(cache,{mode:0o700});
    const selected=await consumeExpertV11V3(input,header,cache,h=>transaction(c=>this.archive.readPacket(c,input,header!,h)));
-   // The renderer is a local deterministic provider only; never an external model.
+   // Only the explicitly opted-in local fixture may use the customer manuscript
+   // writer. The historical deterministic artifact and its verification stay intact.
+   let editorialPreview:ReturnType<typeof prepareCustomerCharacterFirstPreviewV1>|undefined;
+   if(this.config.editorialProvider){
+    requireExpertV11(process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&!scope.request.target&&scope.request.period.monthCount===12,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+    const directory=join(root,state.header?'editorial-source':'delivery');
+    if(state.header)await transaction(c=>this.archive.restore(c,input,header!,directory));
+    const productId=scope.product.chapterId??scope.product.domain+'.base';
+    editorialPreview=prepareCustomerCharacterFirstPreviewV1({productId,specialist:{engine:input.engine,trust:input.trust,authorization:header.authorization,request:scope.request,engineProduct:scope.product,directory}});
+    requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+   }
    await checkpoint('before-dispatch');
-   await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id})])});
+   await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id,...(editorialPreview?{editorialProductId:editorialPreview.productId,sourceHash:editorialPreview.source.sourceHash}:{})})])});
    await checkpoint('during-dispatch');
    const plan=planExpertV11Narrative(selected.value);
-   const body=writeExpertV11SyntheticNarrative(selected.value,plan);
-   const binding=expertV11NarrativeBindings(selected.value,plan,body);
+   const legacy=writeExpertV11SyntheticNarrative(selected.value,plan);
+   const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider):undefined;
+   const body=manuscript?{...legacy,sections:[],editorial:manuscript}:legacy;
+   const binding=manuscript?{
+    groundingHash:expertV11Digest(selected.value),planHash:expertV11Digest({plan,productId:manuscript.productId,sourceHash:manuscript.sourceHash,promptHash:manuscript.promptHash}),
+    renderHash:expertV11Digest({version:manuscript.version,body}),artifactHash:expertV11Digest(body)
+   }:expertV11NarrativeBindings(selected.value,plan,body);
    requireExpertV11(binding.groundingHash===expertV11Digest(selected.value)&&binding.artifactHash===expertV11Digest(body)&&body.authority==='preview_only','EXPERT_V11_V3_RENDER_INVALID');
    const payload:Issuance['payload']={version:'myeongha-expert-v11-service-issuance-v3',authority:'isolated_test_only',issuer:this.config.issuer.id,jobId:job.id,manifestHash:expertV11Digest(header.manifest),receiptHash:expertV11Digest(header.receipt),scopeHash:scopeHash(scope),artifact:binding,officialIssueAuthorized:false,maySell:false};
    const issuance:Issuance={payload,signature:sign(null,Buffer.from(issueDomain+expertV11Digest(payload)),this.config.issuer.signingKey).toString('base64url')};
