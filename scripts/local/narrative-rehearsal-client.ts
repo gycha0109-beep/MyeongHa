@@ -1,6 +1,8 @@
 import type { NarrativeRehearsalPort, NarrativePairOptions } from '../../packages/api-client/src/narrative-rehearsal.js';
 import { projectNarrativeReaderForAuthority, projectExpertV11Preview, EXPERT_V11_PREVIEW } from '../../packages/api-client/src/saju-narrative-surface.js';
+declare const __MYEONGHA_EDITORIAL_REHEARSAL__:boolean;
 export const narrativeRehearsal: NarrativeRehearsalPort = {
+ editorialEnabled:typeof __MYEONGHA_EDITORIAL_REHEARSAL__!=='undefined'&&__MYEONGHA_EDITORIAL_REHEARSAL__,
  enabled:true,
  async purchase(client,bearer,specialtyId,chapterId,readingId,consentId){
   await client.requestData({method:'POST',path:'/__narrative_rehearsal/purchase',bearer,body:{specialtyId,chapterId,readingId,...(consentId?{consentId}:{})},credentials:'omit'});
