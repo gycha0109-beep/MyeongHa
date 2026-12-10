@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { Pool } from 'pg';
 import { ExpertV11V3Postgres } from '../../apps/api/src/saju-expert-v11-v3-postgres.js';
 import { ExpertV11V3Reader } from '../../apps/api/src/saju-expert-v11-v3-worker.js';
-import { loadPinnedExpertV11V3,v3Trust } from '../../apps/api/src/saju-expert-v11-v3-adapter.js';
+import { loadPinnedExpertV11V3,v3Trust,v3PeriodPolicy } from '../../apps/api/src/saju-expert-v11-v3-adapter.js';
 import { createExpertV11VersionedHttp } from '../../apps/api/src/saju-expert-v11-versioned-http.js';
 import { ExpertV11FoundationPostgres, type ExpertV11Spec } from '../../apps/api/src/saju-expert-v11-foundation-postgres.js';
 import { ExpertV11FoundationWorker } from '../../apps/api/src/saju-expert-v11-foundation-worker.js';
@@ -46,6 +46,8 @@ export async function runExpertV11UserRehearsal(input:{
   keys:createSajuNarrativeEnvironmentKeyProviderV1({[keyEnv.activeKeyRef]:activeKey,[keyEnv.keyringJson]:JSON.stringify(keyring)})});
  const v3=process.env.MYEONGHA_EXPERT_V11_V3_UI==='explicit-local-only';
  const retentionUi=v3&&process.env.MYEONGHA_V3_RETENTION_UI==='1';
+ const editorialMode=v3&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only';
+ if(editorialMode&&(!retentionUi||!process.env.OPENROUTER_API_KEY||!Number.isSafeInteger(Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD))||Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD)<=0))throw Error('EDITORIAL_LOCAL_BUDGET_AND_RETENTION_REQUIRED');
  if(retentionUi)process.env.MYEONGHA_READING_PDF_FONT=process.env.MYEONGHA_READING_PDF_FONT??'C:/Windows/Fonts/NotoSansKR-VF.ttf';
  const requestKey=generateKeyPairSync('ed25519');
  let v3Api:ExpertV11V3Postgres|undefined,v3Reader:ExpertV11V3Reader|undefined,apiPool:Pool|undefined,workerPassword:string|undefined;
@@ -84,7 +86,7 @@ export async function runExpertV11UserRehearsal(input:{
   return new Promise<string>((resolve,reject)=>{
    const child=spawn(process.execPath,['--max-old-space-size=8192',v3?'scripts/local/run-saju-expert-v11-v3-worker.mjs':'scripts/local/run-saju-expert-v11-foundation-worker.mjs'],{stdio:['pipe','pipe','pipe'],windowsHide:true});
    let output='',errors='';
-   const timeout=setTimeout(()=>{child.kill('SIGKILL');reject(Error('V11_UI_WORKER_TIMEOUT'))},v3?240000:150000);
+   const timeout=setTimeout(()=>{child.kill('SIGKILL');reject(Error('V11_UI_WORKER_TIMEOUT'))},editorialMode?600000:v3?240000:150000);
    child.stdout.on('data',x=>{output+=x.toString()});
    child.stderr.on('data',x=>{errors+=x.toString()});
    child.on('error',e=>{clearTimeout(timeout);reject(e)});
@@ -122,7 +124,7 @@ export async function runExpertV11UserRehearsal(input:{
        if(m.ok){retention=await m.json();if(retention&&typeof retention==='object'&&'expired' in retention&&retention.expired===true)state='deleted'}
       }
    }
-   result.push({readingId,specialtyId,chapterId,jobId:job?.id??null,status:state,purchasedAt:new Date(String(row.purchased_at)).toISOString(),engineVersion,...(retention?{retention}:{})});
+   result.push({readingId,specialtyId,chapterId,jobId:job?.id??null,status:state,purchasedAt:new Date(String(row.purchased_at)).toISOString(),engineVersion,...(item.spec.editorialProductId?{editorialProductId:item.spec.editorialProductId}:{}),...(retention?{retention}:{})});
   }
   return result;
  }
@@ -223,14 +225,20 @@ export async function runExpertV11UserRehearsal(input:{
    if(b.consentId!==undefined&&(b.consentId!==consentId||chapter!=='romance.develop'||!await consent()))return fail(403,'CONSENT_REQUIRED');
    const target:Target=chapter===null?{kind:'base'}:{kind:'chapter',chapterId:chapter!};
    admitExpertV11Product({domain:specialty,chapterId:chapter as Parameters<typeof admitExpertV11Product>[0]['chapterId']},b.consentId?'romantic_partner':undefined);
+   const editorialProductId=editorialMode?(chapter??specialty+'.base'):undefined;
+   if(editorialMode&&(b.consentId!==undefined||!v3PeriodPolicy({domain:specialty,chapterId:chapter as Parameters<typeof admitExpertV11Product>[0]['chapterId']},undefined,12).isolatedCandidate))return fail(409,'EDITORIAL_12_MONTH_SCOPE_NOT_VERIFIED');
+   if(editorialMode&&chapter!==null&&!purchases.has(key(b.readingId!,specialty,{kind:'base'})))return fail(409,'EDITORIAL_BASE_PURCHASE_REQUIRED');
    const dedupe=specialty+':'+(chapter??'base')+':'+(b.readingId??'new');
    const existing=[...purchases.values()].find(x=>x.purchase.f.specialty===specialty&&sameTarget(x.purchase.f.target,target)&&(chapter===null||x.purchase.f.readingId===b.readingId));
    if(existing)return existing.spec.consentId===b.consentId?json({}):fail(409,'PURCHASE_SCOPE_CONFLICT');
    if(inFlight.has(dedupe)){await inFlight.get(dedupe);const done=[...purchases.values()].find(x=>x.purchase.f.specialty===specialty&&sameTarget(x.purchase.f.target,target)&&(chapter===null||x.purchase.f.readingId===b.readingId));return done&&done.spec.consentId===b.consentId?json({}):fail(409,'PURCHASE_SCOPE_CONFLICT')}
    const task=(async()=>{
     const purchase=await input.purchase(specialty,target,b.readingId??undefined);
+    const now=new Date(),kst=new Date(now.getTime()+9*60*60*1000);
     const spec:ExpertV11Spec={readingId:purchase.f.readingId,grantId:purchase.f.grantId,specialtyId:specialty,target,birthRevisionId,
-     referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:1986,month:2},monthCount:1},
+     referenceDateTime:editorialMode?now.toISOString():'2026-12-01T00:00:00.000Z',
+     period:editorialMode?{startMonth:{year:kst.getUTCFullYear(),month:kst.getUTCMonth()+1},monthCount:12}:{startMonth:{year:1986,month:2},monthCount:1},
+     ...(editorialProductId?{editorialProductId}:{}),
      ...(b.consentId?{consentId,counterpartRevisionId:targetRevision,relationshipContext:'romantic_partner'}:{})};
     purchases.set(key(purchase.f.readingId,specialty,target),{purchase,spec});
    })();
