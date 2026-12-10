@@ -9,7 +9,7 @@ type ReaderSection = {
  sourceText?:string;
 };
 export function NarrativeReaderArticle({sections,tocLabel='목차',intro,language}:{
- sections:readonly ReaderSection[];tocLabel?:string;intro?:string;language?:string;
+ sections:readonly ReaderSection[];tocLabel?:string;intro?:string|undefined;language?:string|undefined;
 }){
  return <article className="narrative-reader" lang={language}>
   {intro&&<p>{intro}</p>}
