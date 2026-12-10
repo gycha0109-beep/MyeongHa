@@ -18,10 +18,18 @@ const trust=v3Trust(createPublicKey(engineSigningKey),createPublicKey(requestSig
 const keys=createSajuNarrativeEnvironmentKeyProviderV1({[keyEnv.activeKeyRef]:local.activeKey,[keyEnv.keyringJson]:JSON.stringify(local.keyring)});
 const pool=new Pool({host:'127.0.0.1',database:fixture.database,port:fixture.port,password:local.workerPassword,user:'expert_v11_fixture_worker',max:4,connectionTimeoutMillis:5000});
 try{
- const editorialProvider=process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'?createIsolatedCustomerEditorialOpenRouterProvider({
+ const editorialMock=process.env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE==='explicit-synthetic-only';
+ if(editorialMock&&(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI!=='explicit-local-only'||process.env.OPENROUTER_API_KEY))throw Error('EDITORIAL_TRANSPORT_FIXTURE_ONLY');
+ // Distinct, opt-in test transport: never a fallback for a failed real model.
+ const fixtureProvider=async input=>{
+  const parsed=JSON.parse(input.user);
+  console.log('EDITORIAL_SYNTHETIC_TRANSPORT_ONLY');
+  return {sections:parsed.sections.map(s=>({id:s.id,summary:'테스트용 해설입니다. 실제 운세 판단이 아닙니다.',keyPoint:'테스트용 핵심 문장입니다.',reflectionQuestion:'테스트 화면을 확인하셨나요?',paragraphs:['구매와 열람 흐름을 검증하기 위한 합성 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
+ };
+ const editorialProvider=process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'?(editorialMock?fixtureProvider:createIsolatedCustomerEditorialOpenRouterProvider({
   apiKey:process.env.OPENROUTER_API_KEY??'',budgetMicroUsd:Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD??''),
   observe:result=>console.log('EDITORIAL_PROVIDER_USAGE='+JSON.stringify(result))
- }):undefined;
+ })):undefined;
  const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(pool,'worker'),{engine:loadPinnedExpertV11V3(),trust,engineSigningKey,requestSigningKey,keys,...(editorialProvider?{editorialProvider}:{}),issuer:{id:'isolated-myeongha-v3-service',signingKey,verificationKey:createPublicKey(signingKey)},...(local.pauseAt?{checkpoint:async(boundary,job)=>{if(boundary===local.pauseAt){console.log('V3_CRASH_CHECKPOINT '+boundary+' '+job.id);await new Promise((_,reject)=>setTimeout(()=>reject(Error('ISOLATED_CHECKPOINT_EXPIRED')),120000))}}}:{})});
  const state=await worker.runOnce();
  console.log('EXPERT_V11_V3_WORKER='+state);
