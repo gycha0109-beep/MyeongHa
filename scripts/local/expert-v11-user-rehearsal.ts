@@ -47,7 +47,8 @@ export async function runExpertV11UserRehearsal(input:{
  const v3=process.env.MYEONGHA_EXPERT_V11_V3_UI==='explicit-local-only';
  const retentionUi=v3&&process.env.MYEONGHA_V3_RETENTION_UI==='1';
  const editorialMode=v3&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only';
- if(editorialMode&&(!retentionUi||!process.env.OPENROUTER_API_KEY||!Number.isSafeInteger(Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD))||Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD)<=0))throw Error('EDITORIAL_LOCAL_BUDGET_AND_RETENTION_REQUIRED');
+ const editorialMock=editorialMode&&process.env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE==='explicit-synthetic-only';
+ if(editorialMode&&(!retentionUi||(!editorialMock&&(!process.env.OPENROUTER_API_KEY||!Number.isSafeInteger(Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD))||Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD)<=0))))throw Error('EDITORIAL_LOCAL_BUDGET_AND_RETENTION_REQUIRED');
  if(retentionUi)process.env.MYEONGHA_READING_PDF_FONT=process.env.MYEONGHA_READING_PDF_FONT??'C:/Windows/Fonts/NotoSansKR-VF.ttf';
  const requestKey=generateKeyPairSync('ed25519');
  let v3Api:ExpertV11V3Postgres|undefined,v3Reader:ExpertV11V3Reader|undefined,apiPool:Pool|undefined,workerPassword:string|undefined;
