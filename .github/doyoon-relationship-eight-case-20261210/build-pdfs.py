@@ -119,7 +119,7 @@ def add_pair_chart(story, pair):
         for slot, label in (("year","연"),("month","월"),("day","일"),("hour","시")):
             item = pillars.get(slot, {})
             value = item.get("value", "미확정") if item.get("status") == "resolved" else "미확정"
-            row.append(P(label + "주<br/><b>" + escape(str(value)) + "</b>", "CenterK"))
+            row.append(Paragraph(escape(label) + "주<br/><b>" + escape(str(value)) + "</b>", styles["CenterK"]))
         cells.append(row)
     t = Table(cells, colWidths=[48, 91, 91, 91, 91], rowHeights=[42,42])
     t.setStyle(TableStyle([
