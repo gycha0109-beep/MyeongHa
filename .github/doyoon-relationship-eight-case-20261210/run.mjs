@@ -233,7 +233,7 @@ function renderCustomer(customer){
    s.paragraphs.map(x=>'<p>'+esc(x)+'</p>').join('')+'<blockquote><b>도윤의 한마디</b>'+esc(s.keyPoint)+'</blockquote>'+
    '<aside><small>생각해 볼 질문</small>'+esc(s.reflectionQuestion)+'</aside></section>').join('')+'</article>').join('');
  const topicCards=customer.topicStates?Object.entries(customer.topicStates).map(([id,state])=>
-  '<div class="node '+(state==='linked'?'':state)+'"><b>'+esc(id.replace('interpersonal.',''))+'</b><span>'+
+  '<div class="node '+(state==='linked'?'':state)+'"><b>'+esc(({ 'interpersonal.benefactor':'귀인', 'interpersonal.support':'인복', 'interpersonal.cooperate':'협력', 'interpersonal.compete':'경쟁' })[id]||id)+'</b><span>'+
   (state==='linked'?'근거 연결':state==='partial'?'일부 근거':'근거 부족')+'</span></div>').join(''):'';
  const pairCards=customer.pair?'<h3>두 사람의 명식</h3><div class="pair">'+customer.pair.charts.map(c=>
   '<div class="person"><b>'+(c.role==='self'?'본인':'상대방')+'</b><div class="pillars">'+
