@@ -711,6 +711,7 @@ const x=JSON.parse(process.argv[1]);
      await runExpertV11UserRehearsal({admin,pool:adapt(member),owner:{userId:authId,subjectId},
       other:{userId:otherAuthId,subjectId:otherSubjectId},birthRevisionId:nextRevision,
       purchase:(specialty,target,readingId)=>buy(specialty,target,readingId,true),
+      independentPurchase:(productId,consentId)=>buy('wealth',base,undefined,true,{subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},{productId,...(consentId?{consentId}:{})}),
       readLibrary:async(userId,sub)=>(await scoped(userId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[sub])).rows,
       async erase(){
        const deletionJobId=randomUUID(),outboxEventId=randomUUID();
