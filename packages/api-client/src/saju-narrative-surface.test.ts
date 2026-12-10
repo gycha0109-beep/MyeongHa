@@ -86,6 +86,15 @@ describe('V1.1 isolated preview user boundary',()=>{
   expect(()=>projectExpertV11Preview({artifact:{...artifact,period:{monthCount:1}},sections:[]},owned)).toThrow();
   expect(()=>projectExpertV11Preview({artifact:a,sections:rows},owned)).toThrow();
  });
+ it('keeps seasonal health distinct from both historical health and base ownership',()=>{
+  const p=getEditorialProductV2('health.seasonal');
+  const owned={...v11,specialtyId:'health' as const,chapterId:p.id,editorialProductId:p.id};
+  const editorial={version:'customer-editorial-writer-v1',productId:p.id,character:p.character,sourceHash:'a'.repeat(64),promptHash:'b'.repeat(64),previewOnly:true,maySell:false,sections:p.sections.map(s=>({id:s.id,title:s.title,summary:'계절별 흐름',keyPoint:'생활에서 확인할 사항',reflectionQuestion:'어떤 변화가 있었나요?',paragraphs:['개인 해설 본문'],evidenceIds:['a'.repeat(64)]}))};
+  const artifact={...a,product:{domain:'health',chapterId:null},period:{monthCount:12},editorial};
+  expect(projectExpertV11Preview({artifact,sections:[]},owned).map(s=>s.title)).toEqual(p.sections.map(s=>s.title));
+  expect(()=>projectExpertV11Preview({artifact,sections:[]},{...owned,chapterId:null,editorialProductId:'health.base'})).toThrow();
+  expect(()=>projectExpertV11Preview({artifact,sections:[]},{...owned,chapterId:'health.time',editorialProductId:'health.time'})).toThrow();
+ });
  it('requires both directions for a pair preview',()=>{
   const pair={...v11,specialtyId:'romance' as const,chapterId:'romance.develop'};
   const artifact={...a,scope:'pair',product:{domain:'romance',chapterId:'romance.develop'}};
