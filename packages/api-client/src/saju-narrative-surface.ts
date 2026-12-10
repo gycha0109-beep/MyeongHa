@@ -119,7 +119,7 @@ export async function downloadNarrativePdf(client:MyeongHaApiClientV1,bearer:str
  if(item.chapterId!==null)query.set('chapterId',item.chapterId);
  return client.requestReadingPdf('/api/me?'+query.toString(),bearer);
 }
-export type NarrativeOwnedItem = Readonly<{retention?:NarrativeRetention;engineVersion?:typeof EXPERT_V11_PREVIEW;readingId:string;specialtyId:NarrativeSpecialty;chapterId:string|null;jobId:string|null;status:SajuNarrativeJobStatusV1['status']|'purchased';purchasedAt:string}>;
+export type NarrativeOwnedItem = Readonly<{retention?:NarrativeRetention;engineVersion?:typeof EXPERT_V11_PREVIEW;editorialProductId?:string;readingId:string;specialtyId:NarrativeSpecialty;chapterId:string|null;jobId:string|null;status:SajuNarrativeJobStatusV1['status']|'purchased';purchasedAt:string}>;
 export function narrativeSpecialty(value:unknown): NarrativeSpecialty|null {
  return typeof value==='string'&&ids.has(value)?value as NarrativeSpecialty:null;
 }
@@ -139,13 +139,15 @@ export async function readNarrativeLibrary(client:MyeongHaApiClientV1,bearer:str
      (r.status!=='purchased'&&!NARRATIVE_JOB_STATES.includes(r.status as SajuNarrativeJobStatusV1['status']))||
      (r.engineVersion!==undefined&&r.engineVersion!==EXPERT_V11_PREVIEW)||
      typeof r.purchasedAt!=='string'||!Number.isFinite(Date.parse(r.purchasedAt)))return invalid();
+  const editorial=r.editorialProductId===undefined?undefined:SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===r.editorialProductId&&p.route==='specialist'&&p.domain===specialtyId&&(p.kind==='base'?r.chapterId===null:r.chapterId===p.id));
+  if(r.editorialProductId!==undefined&&(!editorial||r.engineVersion!==EXPERT_V11_PREVIEW))return invalid();
   let retention:NarrativeRetention|undefined;
    if(r.retention!==undefined){
     const x=r.retention as Record<string,unknown>;
     if(!x||typeof x!=='object'||typeof x.issuedAt!=='string'||typeof x.expiresAt!=='string'||!Number.isFinite(Date.parse(x.issuedAt))||!Number.isFinite(Date.parse(x.expiresAt))||Date.parse(x.expiresAt)<=Date.parse(x.issuedAt)||typeof x.expired!=='boolean'||typeof x.pdfAvailable!=='boolean'||(x.expired&&x.pdfAvailable)||!Array.isArray(x.notices)||x.notices.some(n=>!n||![30,7,1].includes(n.daysBefore)||typeof n.deliveredAt!=='string'||!Number.isFinite(Date.parse(n.deliveredAt))))return invalid();
     retention={issuedAt:x.issuedAt,expiresAt:x.expiresAt,expired:x.expired,pdfAvailable:x.pdfAvailable,notices:x.notices};
    }
-   return Object.freeze({readingId:r.readingId,specialtyId,chapterId:r.chapterId,jobId:r.jobId,status:r.status,purchasedAt:r.purchasedAt,...(retention?{retention}:{}),...(r.engineVersion===EXPERT_V11_PREVIEW?{engineVersion:EXPERT_V11_PREVIEW}:{})} as NarrativeOwnedItem);
+   return Object.freeze({readingId:r.readingId,specialtyId,chapterId:r.chapterId,jobId:r.jobId,status:r.status,purchasedAt:r.purchasedAt,...(retention?{retention}:{}),...(editorial?{editorialProductId:editorial.id}:{}),...(r.engineVersion===EXPERT_V11_PREVIEW?{engineVersion:EXPERT_V11_PREVIEW}:{})} as NarrativeOwnedItem);
  });
 }
 export function narrativeCatalogProduct(catalog:SajuNarrativeCatalogV1|null,id:NarrativeSpecialty) {
@@ -264,7 +266,7 @@ export function projectExpertV11Preview(data:SajuNarrativeReaderResponseV1,item:
  if(a.editorial!==undefined){
   const e=a.editorial as Record<string,unknown>|null;
   const p=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===e?.productId);
-  if(!e||!p||e.version!=='customer-editorial-writer-v1'||e.previewOnly!==true||e.maySell!==false||
+  if(!e||!p||item.editorialProductId!==p.id||e.version!=='customer-editorial-writer-v1'||e.previewOnly!==true||e.maySell!==false||
      p.route!=='specialist'||p.domain!==item.specialtyId||(p.kind==='base'?item.chapterId!==null:item.chapterId!==p.id)||
      p.character!==e.character||period.monthCount!==12||a.scope!=='single'||data.sections.length!==0||
      typeof e.sourceHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.sourceHash))||typeof e.promptHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.promptHash))||
@@ -280,7 +282,7 @@ export function projectExpertV11Preview(data:SajuNarrativeReaderResponseV1,item:
    return {id:expected.id,title:expected.title,paragraphs:s.paragraphs as string[],summary:s.summary,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion};
   });
  }
- if(period.monthCount!==1||!data.sections.length||data.sections.length>256)return invalid();
+ if(item.editorialProductId!==undefined||period.monthCount!==1||!data.sections.length||data.sections.length>256)return invalid();
  const states=['established','limited','conditional','conflicted','conditional_or_conflicted','mixed','not_established','withheld','missing'];
  const perspectives=['subject','pair','subject_to_target','target_to_subject'];
  const ids=new Set<string>();
