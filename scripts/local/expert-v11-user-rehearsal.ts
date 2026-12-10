@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { Pool } from 'pg';
 import { ExpertV11V3Postgres } from '../../apps/api/src/saju-expert-v11-v3-postgres.js';
 import { ExpertV11V3Reader } from '../../apps/api/src/saju-expert-v11-v3-worker.js';
-import { loadPinnedExpertV11V3,v3Trust,v3PeriodPolicy } from '../../apps/api/src/saju-expert-v11-v3-adapter.js';
+import { loadPinnedExpertV11V3,v3Trust,v3PeriodPolicy,v3EngineProductFor } from '../../apps/api/src/saju-expert-v11-v3-adapter.js';
 import { createExpertV11VersionedHttp } from '../../apps/api/src/saju-expert-v11-versioned-http.js';
 import { ExpertV11FoundationPostgres, type ExpertV11Spec } from '../../apps/api/src/saju-expert-v11-foundation-postgres.js';
 import { ExpertV11FoundationWorker } from '../../apps/api/src/saju-expert-v11-foundation-worker.js';
@@ -220,13 +220,15 @@ export async function runExpertV11UserRehearsal(input:{
    const b=await req.json() as {specialtyId?:string;chapterId?:string|null;readingId?:string|null;consentId?:string};
    const specialty=b.specialtyId as Specialty;
    const chapter=b.chapterId;
-   if(!SAJU_EXPERT_V11_PRODUCTS.some(p=>p.domain===specialty&&(chapter===null||p.id===chapter))||
+   const seasonal=editorialMode&&specialty==='health'&&chapter==='health.seasonal';
+   if((!seasonal&&!SAJU_EXPERT_V11_PRODUCTS.some(p=>p.domain===specialty&&(chapter===null||p.id===chapter)))||
       !(chapter===null&&b.readingId===null||typeof chapter==='string'&&typeof b.readingId==='string'&&uuid.test(b.readingId)))return fail(400,'REHEARSAL_TARGET_INVALID');
    if(b.consentId!==undefined&&(b.consentId!==consentId||chapter!=='romance.develop'||!await consent()))return fail(403,'CONSENT_REQUIRED');
    const target:Target=chapter===null?{kind:'base'}:{kind:'chapter',chapterId:chapter!};
-   admitExpertV11Product({domain:specialty,chapterId:chapter as Parameters<typeof admitExpertV11Product>[0]['chapterId']},b.consentId?'romantic_partner':undefined);
    const editorialProductId=editorialMode?(chapter??specialty+'.base'):undefined;
-   if(editorialMode&&(b.consentId!==undefined||!v3PeriodPolicy({domain:specialty,chapterId:chapter as Parameters<typeof admitExpertV11Product>[0]['chapterId']},undefined,12).isolatedCandidate))return fail(409,'EDITORIAL_12_MONTH_SCOPE_NOT_VERIFIED');
+   const engineProduct=v3EngineProductFor({specialtyId:specialty,target,...(editorialProductId?{editorialProductId}:{})});
+   admitExpertV11Product(engineProduct,b.consentId?'romantic_partner':undefined);
+   if(editorialMode&&(b.consentId!==undefined||!v3PeriodPolicy(engineProduct,undefined,12).isolatedCandidate))return fail(409,'EDITORIAL_12_MONTH_SCOPE_NOT_VERIFIED');
    if(editorialMode&&chapter!==null&&!purchases.has(key(b.readingId!,specialty,{kind:'base'})))return fail(409,'EDITORIAL_BASE_PURCHASE_REQUIRED');
    const dedupe=specialty+':'+(chapter??'base')+':'+(b.readingId??'new');
    const existing=[...purchases.values()].find(x=>x.purchase.f.specialty===specialty&&sameTarget(x.purchase.f.target,target)&&(chapter===null||x.purchase.f.readingId===b.readingId));
