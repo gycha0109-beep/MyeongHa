@@ -225,6 +225,7 @@ export async function runExpertV11UserRehearsal(input:{
   if(!fixture&&(u.pathname!=='/api/me'||!r||r==='catalog'))return;
   const actor=identity?.verifiedAuthUserId===owner.userId?owner:identity?.verifiedAuthUserId===other.userId?other:null;
   if(!actor)return fail(401,'AUTH_REQUIRED');
+  if(r==='pdf'&&u.searchParams.has('productId')){const pdfUrl=new URL(u);pdfUrl.pathname='/__narrative_rehearsal/independent/pdf';return independentRoute(req,pdfUrl,actor)}
   if(u.pathname.startsWith('/__narrative_rehearsal/independent/'))return independentRoute(req,u,actor);
   if(r==='library'&&req.method==='GET')return json({items:await library(actor)});
   if(r==='generate'&&req.method==='POST'){
