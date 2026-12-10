@@ -58,6 +58,7 @@ export class ExpertV11V3Reader{
    requireExpertV11(header||retention?.evidence_deleted_at,'EXPERT_V11_ARTIFACT_MISSING');
    const binding=checkV3Issue(this.config.issuer,scope,header,row.issuance);
    const body=await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:row.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+   requireExpertV11(body.editorial?.productId===job.spec.editorialProductId,'EXPERT_V11_EDITORIAL_ARTIFACT_MISMATCH');
    if(!pdf)return body as T extends true?Buffer:typeof body;
    requireExpertV11(retention?.issued_at,'EXPERT_V11_PDF_UNAVAILABLE');
    const result=await renderPersonalReadingPdf(prepareExpertReadingPdfV1(body,retention.issued_at.toISOString(),job.spec.referenceDateTime,job.spec.relationshipContext),await readIsolatedPdfFont());
@@ -105,7 +106,8 @@ export class ExpertV11V3Worker{
    if(state.dispatch||state.artifact){
     requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
     const binding=checkV3Issue(this.config.issuer,scope,header,state.artifact.issuance);
-    await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:state.artifact.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+    const restored=await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:state.artifact.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+    requireExpertV11(restored.editorial?.productId===job.spec.editorialProductId,'EXPERT_V11_EDITORIAL_ARTIFACT_MISMATCH');
     await transaction(async c=>{await c.query("update "+schema+".dispatch set state='settled' where job_id=$1 and state in ('observed','settled')",[job.id]);await this.db.foundation.finish(c,job,'ready')});
     return 'ready';
    }
@@ -130,11 +132,11 @@ export class ExpertV11V3Worker{
    // Only the explicitly opted-in local fixture may use the customer manuscript
    // writer. The historical deterministic artifact and its verification stay intact.
    let editorialPreview:ReturnType<typeof prepareCustomerCharacterFirstPreviewV1>|undefined;
-   if(this.config.editorialProvider){
-    requireExpertV11(process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&!scope.request.target&&scope.request.period.monthCount===12,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+   if(job.spec.editorialProductId!==undefined){
+    requireExpertV11(this.config.editorialProvider&&process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&!scope.request.target&&scope.request.period.monthCount===12,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
     const directory=join(root,state.header?'editorial-source':'delivery');
     if(state.header)await transaction(c=>this.archive.restore(c,input,header!,directory));
-    const productId=scope.product.chapterId??scope.product.domain+'.base';
+    const productId=job.spec.editorialProductId;
     editorialPreview=prepareCustomerCharacterFirstPreviewV1({productId,specialist:{engine:input.engine,trust:input.trust,authorization:header.authorization,request:scope.request,engineProduct:scope.product,directory}});
     requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
    }
