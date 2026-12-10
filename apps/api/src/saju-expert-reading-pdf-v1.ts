@@ -1,6 +1,7 @@
 import {NARRATIVE_SPECIALTIES} from '../../../packages/api-client/src/saju-narrative-surface.js';
 import {CHARACTER_RUNTIME_AUTHORING_V1} from '../../../packages/character-content/src/runtime-authoring-v1.js';
 import {admitExpertV11Product,requireExpertV11} from './saju-expert-v11-consumption.js';
+import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import type {ExpertV11Narrative} from './saju-expert-v11-narrative.js';
 import type {PersonalReadingDocument} from './saju-personal-reading-pdf.js';
 
@@ -20,7 +21,7 @@ export function prepareExpertReadingPdfV1(body:ExpertV11Narrative,issuedAt:strin
  if(body.editorial){
   const manuscript=body.editorial;
   requireExpertV11(body.scope==='single'&&body.period.monthCount===12&&manuscript.character===specialty[1],'EXPERT_PDF_EDITORIAL_SCOPE');
-  return {title:chapter?.title??specialty[2],character,issuedAt,referenceAt,periodLabel,preview:true,
+  return {title:getEditorialProductV2(manuscript.productId).title,character,issuedAt,referenceAt,periodLabel,preview:true,
    sections:manuscript.sections.map(s=>({title:s.title,paragraphs:[s.summary,...s.paragraphs,s.keyPoint,s.reflectionQuestion]}))};
  }
  const labels={subject:'첫째 명식',pair:'두 명식 비교',subject_to_target:'첫째 명식 → 둘째 명식',target_to_subject:'둘째 명식 → 첫째 명식'} as const;
