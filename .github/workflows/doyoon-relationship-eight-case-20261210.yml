@@ -9,6 +9,7 @@ on:
       - 'packages/domain/src/saju-character-first-writing-v1.ts'
       - 'apps/api/src/saju-customer-character-writing-v1.ts'
       - 'apps/api/src/saju-expert-v11-v3-adapter.ts'
+      - 'scripts/local/run-saju-expert-v11-v3-engine.mjs'
       - 'apps/api/src/saju-expert-v11-editorial-plan-v2.ts'
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - 'packages/domain/src/saju-character-first-writing-v1.ts'
       - 'apps/api/src/saju-customer-character-writing-v1.ts'
       - 'apps/api/src/saju-expert-v11-v3-adapter.ts'
+      - 'scripts/local/run-saju-expert-v11-v3-engine.mjs'
       - 'apps/api/src/saju-expert-v11-editorial-plan-v2.ts'
 
 permissions:
