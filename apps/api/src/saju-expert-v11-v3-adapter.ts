@@ -93,14 +93,24 @@ export function v3PeriodPolicy(product: ExpertV11Product, context: string | unde
   return { engineInput: Number.isInteger(months) && months >= 1 && months <= 120,
     isolatedCandidate: candidates.includes(months), productionAllowed: false as const, maySell: false as const };
 }
-export function expertV11V3RequestFor(binding: ExpertV11Binding, purchase: ExpertV11Purchase, person: VerifiedPerson, counterpart?: VerifiedPerson): V3Request {
+/** A seasonal report is its own purchased chapter. The underlying signed engine
+ * request uses all existing health chapters; never substitute a health.base grant. */
+export function v3EngineProductFor(binding:Pick<ExpertV11Binding,'specialtyId'|'target'> & {editorialProductId?:string}):ExpertV11Product {
+ const chapterId=binding.target.kind==='chapter'?binding.target.chapterId:null;
+ if(chapterId==='health.seasonal'){
+  requireExpertV11(binding.specialtyId==='health'&&binding.editorialProductId==='health.seasonal','EXPERT_V11_EDITORIAL_SCOPE_HELD');
+  return {domain:'health',chapterId:null};
+ }
+ return {domain:binding.specialtyId,chapterId} as ExpertV11Product;
+}
+export function expertV11V3RequestFor(binding: ExpertV11Binding & {editorialProductId?:string}, purchase: ExpertV11Purchase, person: VerifiedPerson, counterpart?: VerifiedPerson): V3Request {
   const b = binding;
   requireExpertV11([b.subjectId,b.readingId,b.grantId,b.attemptId,b.birthRevisionId,purchase.userId,purchase.recordId,purchase.intentId,purchase.receiptId]
     .every(x => uuid.test(x)), 'EXPERT_V11_V3_IDENTITY');
   requireExpertV11(person.subjectId === b.subjectId && person.profile.profileKind === 'self'
     && person.profile.currentRevision.revisionId === b.birthRevisionId, 'EXPERT_V11_SUBJECT_REVISION');
   requireExpertV11(b.target.kind === 'base' || b.target.kind === 'chapter', 'EXPERT_V11_PRODUCT_UNAVAILABLE');
-  const product = { domain: b.specialtyId, chapterId: b.target.kind === 'chapter' ? b.target.chapterId : null } as ExpertV11Product;
+  const product = v3EngineProductFor(b);
   const rows = admitExpertV11Product(product,b.relationshipContext);
   requireExpertV11(v3PeriodPolicy(product,b.relationshipContext,b.period.monthCount).isolatedCandidate, 'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
   requireExpertV11(Number.isInteger(b.period.startMonth.year) && b.period.startMonth.year >= 1801 && b.period.startMonth.year <= 2299
