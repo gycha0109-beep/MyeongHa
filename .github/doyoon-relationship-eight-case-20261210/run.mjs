@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,randomUUID,verify} from 'node:crypto';
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
@@ -119,31 +119,39 @@ async function generateSingleChartSources(){
    const chosen=CASES.find(c=>c.id===person.id);
    const ids=[...(chosen.base?[BASE]:[]),...chosen.deep];
    if(ids.length===0)continue;
-   const request={version:EXPERT_V11_V3_REQUEST,mode:'isolated_service_delivery',
-    requestId:randomUUID(),attemptId:randomUUID(),requesterRef:'synthetic-'+person.id,
-    referenceDateTime:'2026-12-10T00:00:00.000Z',period:{startMonth:{year:2026,month:12},monthCount:12},
-    subject:{personRef:'synthetic-'+person.id,birthRevisionId:randomUUID(),birth:person.birth},
-    domains:['interpersonal'],chapters:DEEP};
-   const authorization=engine.authorizeServiceRequest(request,trust,requestKeys.privateKey);
-   const directory=join(tempRoot,person.id);mkdirSync(directory,{recursive:true});
-   await executeV3Child({operation:'generate',directory,request,authorization},{trust,engineSigningKey:engineKeys.privateKey,heartbeat:async()=>{}});
-   const {archive,delivery}=engine.openStoredServiceArchive(directory);
-   assert.equal(engine.verifyServiceReceipt(delivery.receipt,request,trust,authorization),true);
-   const reader=engine.openVerifiedServiceDelivery(delivery.receipt,delivery.packets,archive,request,trust,authorization);
    const products={};
    for(const productId of ids){
     const product=getEditorialProductV2(productId);
-    const chapterId=product.kind==='base'?null:product.engineIds[0];
-    const plan=assembleEditorialPlanV2(product,{domain:'interpersonal',chapterId},request,delivery.receipt.payload.nativeGraphHash,reader);
-    products[productId]=sourceFromPlan(product,plan);
+    const monthCount=product.kind==='base'?12:1;
+    const request={version:EXPERT_V11_V3_REQUEST,mode:'isolated_service_delivery',
+     requestId:randomUUID(),attemptId:randomUUID(),requesterRef:'synthetic-'+person.id,
+     referenceDateTime:'2026-12-10T00:00:00.000Z',
+     period:{startMonth:{year:2026,month:12},monthCount},
+     subject:{personRef:'synthetic-'+person.id,birthRevisionId:randomUUID(),birth:person.birth},
+     domains:[product.domain],chapters:product.engineIds};
+    const authorization=engine.authorizeServiceRequest(request,trust,requestKeys.privateKey);
+    const directory=join(tempRoot,person.id,productId.replaceAll('.','_'));
+    mkdirSync(directory,{recursive:true});
+    try{
+     await executeV3Child({operation:'generate',directory,request,authorization},{
+      trust,engineSigningKey:engineKeys.privateKey,heartbeat:async()=>{}
+     });
+     const {archive,delivery}=engine.openStoredServiceArchive(directory);
+     assert.equal(engine.verifyServiceReceipt(delivery.receipt,request,trust,authorization),true);
+     const reader=engine.openVerifiedServiceDelivery(delivery.receipt,delivery.packets,archive,request,trust,authorization);
+     const engineProduct={domain:product.domain,chapterId:product.kind==='base'?null:product.engineIds[0]};
+     const plan=assembleEditorialPlanV2(product,engineProduct,request,delivery.receipt.payload.nativeGraphHash,reader);
+     products[productId]=sourceFromPlan(product,plan);
+     console.log(JSON.stringify({stage:'source-ready',customerId:person.id,productId,monthCount,sections:plan.sections.length}));
+    }finally{
+     rmSync(directory,{recursive:true,force:true});
+    }
    }
-   result[person.id]={birth:person.birth,requestId:request.requestId,products};
-   console.log(JSON.stringify({stage:'source-ready',customerId:person.id,products:ids}));
+   result[person.id]={birth:person.birth,products};
   }
  }finally{v3Cleanup(tempRoot);}
  return result;
 }
-
 async function startPairIssuer(){
  const t10Root=process.env.SAJU_T10_ROOT;assert.ok(t10Root,'SAJU_T10_ROOT_REQUIRED');
  const host=await import(pathToFileURL(join(t10Root,'dist/production-calculation-process.js')));
