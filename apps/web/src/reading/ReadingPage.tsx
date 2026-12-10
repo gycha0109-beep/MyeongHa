@@ -1,5 +1,7 @@
 import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
+import { SAJU_EDITORIAL_PRODUCTS_V2, type EditorialProductV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { resolveCharacterDisplayNameV1 } from '../../character-display-locale.js';
 import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
 import {BusinessPartnerPreviewForm,type BusinessPartnerPreviewPort} from './BusinessPartnerPreviewForm.js';
@@ -19,6 +21,16 @@ const hrefByOfferId: Readonly<Record<string, string>> = Object.freeze({
 const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
   career: '✎', business: '商', wealth: '◇', relationship: '✿', year: '歲', month: '月',
 });
+
+function editorialProductCard(product:EditorialProductV2){
+  const href='narrative.html?'+new URLSearchParams({view:'detail',product:product.id}).toString();
+  return <article className="saju-design-product-card" key={product.id} data-editorial-product={product.id}>
+    <header><h3>{product.title}</h3></header>
+    <p className="saju-design-product-scope">{resolveCharacterDisplayNameV1(product.character,'ko-KR')??product.character} · {product.sections.length}개 목차</p>
+    <p className="saju-design-product-scope">{product.route==='pair'?'두 사람의 사주':product.id==='year'?'해당 연도':product.id==='month'?'해당 월':'원국·대운 및 향후 12개월'}</p>
+    <a href={href}>해설 구성 보기</a>
+  </article>;
+}
 
 export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts;businessPartnerPreview?:BusinessPartnerPreviewPort } = {}) {
   const resumedPreview = typeof window === 'undefined' ? null : resumePreviewHrefV1(window.location.search);
@@ -178,12 +190,18 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
 
         <section className="saju-design-products" aria-labelledby="saju-design-products-title">
           <h2 id="saju-design-products-title">사주 해석 상품</h2>
-          <p>2026년 11월 6일 확정된 단품·관계 비교·패키지 구성과 가격입니다. 아래 상태는 현재 화면에서 확인 가능한 풀이 경로를 뜻하며, 준비 중 항목은 개인 풀이가 완성된 것처럼 표시하지 않습니다.</p>
+          {approvedCheckout!==undefined?<p>기존 구매와 발급 경로를 유지하기 위한 비공개 테스트 상품입니다.</p>:<p>아홉 가지 기본 해설, 32가지 심화 해설, 네 가지 독립 해설입니다. 신규 판매 준비 중이며 각 상품의 실제 구성과 구매 기록을 확인할 수 있습니다.</p>}
+          {approvedCheckout===undefined&&<>
+            <section className="saju-design-product-group" aria-labelledby="editorial-base-title"><h3 id="editorial-base-title">기본 해설</h3><div className="saju-design-product-grid">{SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base').map(editorialProductCard)}</div></section>
+            <section className="saju-design-product-group" aria-labelledby="editorial-deep-title"><h3 id="editorial-deep-title">심화 해설</h3>{SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base').map(base=><details key={base.id}><summary>{base.title}</summary><div className="saju-design-product-grid">{SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='deep'&&p.domain===base.domain).map(editorialProductCard)}</div></details>)}</section>
+            <section className="saju-design-product-group" aria-labelledby="editorial-separate-title"><h3 id="editorial-separate-title">독립 해설</h3><div className="saju-design-product-grid">{SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='separate').map(editorialProductCard)}</div></section>
+            <p>{READING_RETENTION_DISCLOSURE}</p>
+          </>}
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
           )}
           {approvedCheckout!==undefined&&businessPartnerPreview!==undefined&&<BusinessPartnerPreviewForm port={businessPartnerPreview}/>}
-            {APPROVED_SAJU_CATALOG_GROUPS_V1.filter(group=>approvedCheckout!==undefined||group.id==='single').map((group) => (
+            {approvedCheckout!==undefined&&APPROVED_SAJU_CATALOG_GROUPS_V1.map((group) => (
             <section className="saju-design-product-group" key={group.id} aria-labelledby={`approved-saju-group-${group.id}`}>
               <h3 id={`approved-saju-group-${group.id}`}>{approvedCheckout!==undefined?group.title:'기간별 운세'}</h3>
               <div className="saju-design-product-grid">
