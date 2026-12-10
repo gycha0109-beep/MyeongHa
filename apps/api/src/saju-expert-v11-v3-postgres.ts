@@ -3,8 +3,8 @@ import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editori
 import type { Pool,PoolClient } from 'pg';
 import { expertV11Digest,type VerifiedPerson,type ExpertV11Binding } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11 } from './saju-expert-v11-consumption.js';
-import { ExpertV11FoundationPostgres,expertV11Product,expertV11FoundationSchema as schema,type ExpertV11Spec,type ExpertV11Job } from './saju-expert-v11-foundation-postgres.js';
-import { assertV3Isolated,expertV11V3RequestFor,v3PeriodPolicy,EXPERT_V11_V3_VERSION,type V3Scope } from './saju-expert-v11-v3-adapter.js';
+import { ExpertV11FoundationPostgres,expertV11FoundationSchema as schema,type ExpertV11Spec,type ExpertV11Job } from './saju-expert-v11-foundation-postgres.js';
+import { assertV3Isolated,expertV11V3RequestFor,v3EngineProductFor,v3PeriodPolicy,EXPERT_V11_V3_VERSION,type V3Scope } from './saju-expert-v11-v3-adapter.js';
 import type { ExpertV11Purchase } from './saju-expert-v11-issuance.js';
 
 export type V3Spec=ExpertV11Spec & {deliveryVersion:typeof EXPERT_V11_V3_VERSION};
@@ -24,11 +24,13 @@ export function admitV3Spec(spec:V3Spec){
  &&Number.isInteger(spec.period.startMonth.month)&&spec.period.startMonth.month>=1&&spec.period.startMonth.month<=12
  &&typeof spec.referenceDateTime==='string'&&Number.isFinite(Date.parse(spec.referenceDateTime))&&new Date(spec.referenceDateTime).toISOString()===spec.referenceDateTime,
  'EXPERT_V11_V3_SPEC_INVALID');
- const product=expertV11Product(spec);
+ requireExpertV11(spec.target.kind==='base'||spec.target.kind==='chapter','EXPERT_V11_PRODUCT_INVALID');
+ const product=v3EngineProductFor(spec);
  if(spec.editorialProductId!==undefined){
-  requireExpertV11(typeof spec.editorialProductId==='string'&&spec.editorialProductId===(product.chapterId??product.domain+'.base')&&spec.period.monthCount===12&&!spec.counterpartRevisionId&&!spec.consentId,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+  const exactId=spec.target.kind==='base'?spec.specialtyId+'.base':spec.target.chapterId;
+  requireExpertV11(typeof spec.editorialProductId==='string'&&spec.editorialProductId===exactId&&spec.period.monthCount===12&&!spec.counterpartRevisionId&&!spec.consentId,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
   const editorial=getEditorialProductV2(spec.editorialProductId);
-  requireExpertV11(editorial.route==='specialist'&&editorial.domain===product.domain,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+  requireExpertV11((editorial.route==='specialist'||editorial.route==='seasonal')&&editorial.domain===product.domain,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
  }
  requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
  requireExpertV11(spec.counterpartRevisionId===undefined?spec.relationshipContext===undefined&&spec.consentId===undefined:
@@ -54,8 +56,9 @@ export class ExpertV11V3Postgres {
   const product=admitV3Spec(job.spec);
   const {rows:[row]}=await c.query("select "+schema+".resolve_scope($1,$2,$3,$4::jsonb) scope",[job.id,job.user_id,job.subject_id,JSON.stringify(job.spec)]);
   const data=row.scope;
+  if(job.spec.editorialProductId==='health.seasonal')requireExpertV11(data.purchase.edition_ref==='saju-specialty-health-base-v1:chapter:health.seasonal','EXPERT_V11_EDITORIAL_SCOPE_HELD');
   const {deliveryVersion,consentId,...plain}=job.spec;
-  const binding:ExpertV11Binding={...plain,subjectId:job.subject_id,attemptId:job.id};
+  const binding:ExpertV11Binding & {editorialProductId?:string}={...plain,subjectId:job.subject_id,attemptId:job.id};
   const purchase:ExpertV11Purchase={userId:job.user_id,recordId:data.purchase.record_id,intentId:data.purchase.purchase_intent_id,receiptId:data.purchase.receipt_id,editionRef:data.purchase.edition_ref,counterpartConsentId:consentId??null};
   const request=expertV11V3RequestFor(binding,purchase,person(data.person,job.subject_id),data.counterpart?person(data.counterpart,job.subject_id):undefined);
   return {binding,purchase,product,request};
