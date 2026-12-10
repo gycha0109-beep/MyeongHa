@@ -22,7 +22,7 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source){
  if(source.character!==writing.character||source.route!==writing.route||source.title!==writing.title||
     source.chapters.length!==writing.sections.length||!source.sourceHash||!source.engineCommit)
   throw Error('CHARACTER_FIRST_PRODUCT_MISMATCH');
- const expectedScope=writing.route==='pair'?'pair':writing.productId==='business.partner'?source.scope:'single';
+ const expectedScope=writing.route==='pair'?'pair':['business.partner','romance.develop','marriage.conjugal'].includes(writing.productId)?source.scope:'single';
  if(source.scope!==expectedScope)throw Error('CHARACTER_FIRST_SCOPE_MISMATCH');
  const data=row(source.sourceData);
  const evidence=new Map<string,Row[]>();
