@@ -4,7 +4,6 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { mobileBirthServiceV1 } from '@/features/birth/native-mobile-birth-service';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
-import { ReadingSubnav } from '@/features/reading/ReadingSubnav';
 import { MobileReaderPicker } from '@/features/reading/MobileReaderPicker';
 import type { MobileReaderPresentationIdV1 } from '@/features/reading/mobile-reader-presentation';
 import {
@@ -89,7 +88,6 @@ export default function SajuScreen() {
       onRefresh={() => void onRefresh()}
       description={t('태어난 순간의 이야기를 바탕으로 나의 명식을 알아보세요.')}
     >
-      <ReadingSubnav />
 
       {state.kind === 'loading' ? (
         <View style={styles.stateCard}>
