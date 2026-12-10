@@ -287,6 +287,40 @@ if(temporalAndroid){
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Network.setBlockedURLs',{urls:['https://*']});await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  await login(process.env.MYEONGHA_REHEARSAL_EMAIL);await currentOwner();mark('web-login');
  const catalog=(await api(route+'catalog')).body.data;assert.equal(catalog.release.salesEnabled,false);assert.equal(catalog.release.officialIssuanceEnabled,false);assert.equal(catalog.specialties.length,9);assert.equal(catalog.engineChapterCandidates.length,34);assert.equal(catalog.engineChapterCandidates.filter(c=>c.meaningSupport==='bounded').length,8);assert.ok(!catalog.engineChapterCandidates.some(c=>c.chapterId==='romance.reunion'));mark('catalog-9-34-8-held');
+ if(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'){
+  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45');
+  const productIds=await evaluate('Array.from(document.querySelectorAll("[data-editorial-product]"),e=>e.dataset.editorialProduct)');
+  assert.equal(new Set(productIds).size,45);await shot('editorial-real-saju-catalog');mark('editorial-catalog-45');
+  await click('[data-editorial-product="wealth.base"] a');
+  await wait('document.querySelector("[data-testid=rehearsal-buy-base]")!==null');
+  const titles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+  assert.ok(titles.length>0);await click('[data-testid=rehearsal-buy-base]');
+  await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
+  await click('.narrative-card button.narrative-action:not(:disabled)');
+  const item=await until(async()=>{const x=await owned('wealth');return x?.status==='ready'?x:null},'editorial ready',1200000);
+  assert.equal(item.editorialProductId,'wealth.base');
+  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll(".narrative-reader section").length>0');
+  const shown=await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)');
+  assert.deepEqual(shown,titles);
+  assert.equal(await evaluate('document.querySelectorAll(".narrative-reader [data-source-state]").length'),0);
+  assert.equal(await evaluate('document.querySelectorAll(".narrative-editorial-summary").length'),titles.length);
+  await shot('editorial-real-reader');mark('editorial-purchased-reader',{sections:titles.length});
+  const data=await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base');
+  assert.equal(data.status,200);assert.equal(data.body.data.artifact.editorial.productId,'wealth.base');
+  assert.equal(data.body.data.artifact.period.monthCount,12);
+  assert.ok(item.retention?.pdfAvailable);
+  const downloadDir=join(temp,'downloads');mkdirSync(downloadDir);
+  await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloadDir});
+  await click('[data-testid="narrative-pdf-download"]');
+  const file=join(downloadDir,'myeongha-reading.pdf');
+  await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','editorial PDF download',30000);
+  mark('editorial-pdf-saved',{bytes:readFileSync(file).length});
+  const audit=(await api('/__narrative_rehearsal/audit')).body.data;
+  assert.equal(audit.dispatches,1);assert.equal(audit.encrypted,1);assert.equal(audit.plaintext,0);
+  await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
+  assert.equal((await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base')).status,404);
+  mark('editorial-other-owner-denied');
+ }else{
  await nav('narrative.html','document.querySelectorAll(".narrative-character").length===9');await shot('web-catalog');
  const birth=await api('/api/me/birth-profile');assert.equal(birth.status,200);assert.ok(birth.body.data.birthProfile.currentRevision.revisionId);mark('web-birth-profile');
  const wealth=await webBase('wealth');
@@ -633,6 +667,7 @@ if(temporalAndroid){
   try{await restart('narrative?view=reader&specialty=wealth&reading='+wealth.readingId);await screen('\ub85c\uadf8\uc778\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.',60000);nativeShot('09-erased-account');mark('native-erasure-denied')}catch(e){nativeError=e.message;console.error('NATIVE_ERASURE_FAILED',nativeError)}
  }
  if(nativeError)throw Error('Native: '+nativeError);
+ }
  }
 }catch(e){if(ws){try{await shot('failure-web');console.log('FAILURE_PAGE',await evaluate('document.body.innerText.slice(0,1800)'))}catch{}}throw e;}finally{
  if(ws)ws.close();if(browser)browser.kill();vite.kill();if(metro)metro.kill();try{rmSync(temp,{recursive:true,force:true})}catch{}writeFileSync(join(dir,'live-ui-db-result.json'),JSON.stringify({steps,shots,nativeError},null,2));
