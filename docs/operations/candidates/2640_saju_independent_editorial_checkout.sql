@@ -202,4 +202,131 @@ begin
 end $$;
 revoke all on function expert_v11_foundation_private.resolve_independent_editorial_scope_v1(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated,service_role,myeongha_api_executor;
 grant execute on function expert_v11_foundation_private.resolve_independent_editorial_scope_v1(uuid,uuid,uuid,uuid,uuid,text) to expert_v11_fixture_api,expert_v11_fixture_worker;
+
+-- Independent research provenance must never masquerade as the V3 engine-signed
+-- archive. The shared job/artifact and retention lifecycle remain authoritative.
+create table expert_v11_foundation_private.independent_editorial_archive(
+ job_id uuid primary key references expert_v11_foundation_private.job(id) on delete cascade,
+ manifest_hash text not null check(manifest_hash ~ '^[a-f0-9]{64}$'),
+ proof jsonb not null,
+ part_count integer not null check(part_count between 1 and 1024)
+);
+create table expert_v11_foundation_private.independent_editorial_archive_part(
+ job_id uuid not null references expert_v11_foundation_private.independent_editorial_archive(job_id) on delete cascade,
+ part_no integer not null check(part_no between 0 and 1023),
+ encrypted jsonb not null,
+ primary key(job_id,part_no)
+);
+alter table expert_v11_foundation_private.independent_editorial_archive enable row level security;
+alter table expert_v11_foundation_private.independent_editorial_archive_part enable row level security;
+revoke all on expert_v11_foundation_private.independent_editorial_archive,expert_v11_foundation_private.independent_editorial_archive_part from public,anon,authenticated,service_role,myeongha_api_executor,expert_v11_fixture_api,expert_v11_fixture_worker;
+create policy independent_archive_worker on expert_v11_foundation_private.independent_editorial_archive for all to expert_v11_fixture_worker using(true) with check(true);
+create policy independent_archive_part_worker on expert_v11_foundation_private.independent_editorial_archive_part for all to expert_v11_fixture_worker using(true) with check(true);
+create policy independent_archive_api on expert_v11_foundation_private.independent_editorial_archive for select to expert_v11_fixture_api using(exists(select 1 from expert_v11_foundation_private.job j where j.id=independent_editorial_archive.job_id and j.state='ready'));
+grant select,insert on expert_v11_foundation_private.independent_editorial_archive,expert_v11_foundation_private.independent_editorial_archive_part to expert_v11_fixture_worker;
+grant select on expert_v11_foundation_private.independent_editorial_archive to expert_v11_fixture_api;
+
+create or replace function expert_v11_foundation_private.bind_v3_checkout_retention() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+declare i record;
+begin
+ if coalesce(new.spec->>'deliveryVersion','') not in ('myeongha-expert-v11-service-delivery-v3','myeongha-independent-editorial-v1') then return new; end if;
+ select c.purchase_intent_id,c.terms_revision,
+ (c.subject_id=p.subject_id and c.charge_terms_version=p.charge_terms_version
+ and c.offer_snapshot_hash=p.offer_snapshot_hash and c.capability_snapshot_hash=p.capability_snapshot_hash
+ and s.reading_id=new.reading_id and s.specialty=new.spec->>'specialtyId'
+ and s.chapter_id is not distinct from new.spec->'target'->>'chapterId'
+ and g.entitlement_key=s.entitlement_key and g.scope_key_norm=s.scope_key
+ and r.verification_status='verified' and p.status='verified') as valid
+ into i
+ from public.entitlement_grants g
+ join public.commerce_receipts r on r.id=g.source_receipt_id and r.subject_id=g.subject_id
+ join public.purchase_intents p on p.id=r.purchase_intent_id and p.subject_id=r.subject_id
+ join expert_v11_foundation_private.v3_checkout_retention c on c.purchase_intent_id=p.id
+ join commerce_saju_private.narrative_purchase_scope_v1 s on s.purchase_intent_id=p.id and s.subject_id=p.subject_id
+ where g.id=new.grant_id and g.subject_id=new.subject_id;
+ if not found then
+  if new.spec->>'deliveryVersion'='myeongha-independent-editorial-v1' then raise exception 'INDEPENDENT_CHECKOUT_NOT_CONFIRMED'; end if;
+  return new;
+ end if; -- Existing purchase: never retroactively enroll.
+ if i.valid is not true then raise exception 'V3_CHECKOUT_RETENTION_SCOPE_MISMATCH'; end if;
+ insert into expert_v11_foundation_private.v3_retention(job_id,terms_revision,checkout_purchase_intent_id)
+ values(new.id,i.terms_revision,i.purchase_intent_id);
+ return new;
+end $$;
+create or replace function expert_v11_foundation_private.finalize_v3_retention() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+declare p jsonb; t timestamptz:=clock_timestamp();
+begin
+ if not exists(select 1 from expert_v11_foundation_private.v3_retention where job_id=new.id) then return new; end if;
+ if new.spec->>'deliveryVersion'='myeongha-independent-editorial-v1' then
+  select a.issuance into strict p from expert_v11_foundation_private.artifact a
+  join expert_v11_foundation_private.independent_editorial_archive v on v.job_id=a.job_id
+  join expert_v11_foundation_private.dispatch d on d.job_id=a.job_id and d.state='settled'
+  where a.job_id=new.id;
+  if p->'payload'->>'jobId' is distinct from new.id::text
+   or p->'payload'->>'version' is distinct from 'myeongha-independent-editorial-issuance-v1'
+   or p->'payload'->>'sourceManifestHash' is distinct from (select manifest_hash from expert_v11_foundation_private.independent_editorial_archive where job_id=new.id)
+   or p->'payload'->>'productId' is distinct from new.spec->>'editorialProductId'
+   or p->'payload'->>'authority' is distinct from 'isolated_research_preview'
+   then raise exception 'INDEPENDENT_RETENTION_PROOF_MISSING'; end if;
+ else
+ select a.issuance into strict p from expert_v11_foundation_private.artifact a
+ join expert_v11_foundation_private.v3_archive v on v.job_id=a.job_id and v.state='ready'
+ join expert_v11_foundation_private.dispatch d on d.job_id=a.job_id and d.state='settled'
+ where a.job_id=new.id;
+ if p->'payload'->>'jobId' is distinct from new.id::text
+ or p->'payload'->>'manifestHash' is distinct from
+ (select manifest_hash from expert_v11_foundation_private.v3_archive where job_id=new.id)
+ or p->'payload'->>'version' is distinct from 'myeongha-expert-v11-service-issuance-v3'
+ then raise exception 'V3_RETENTION_PROOF_MISSING'; end if;
+ end if;
+ update expert_v11_foundation_private.v3_retention set issued_at=t,
+ evidence_expires_at=((t at time zone 'Asia/Seoul')+interval '1 month') at time zone 'Asia/Seoul',
+ report_expires_at=((t at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul',
+ issuance_proof=p where job_id=new.id and issued_at is null;
+ if not found then raise exception 'V3_RETENTION_ALREADY_FINALIZED'; end if;
+ return new;
+end $$;
+create or replace function expert_v11_foundation_private.sweep_v3_retention(p_now timestamptz default clock_timestamp(),p_limit integer default 32)
+returns table(evidence_count integer,report_count integer)
+language plpgsql set search_path=pg_catalog as $$
+declare r record; n integer;
+begin
+ if session_user<>'postgres' or current_database()<>'myeongha_saju_sandbox_v1'
+ or p_now is null or not isfinite(p_now) or p_limit is null or p_limit<1 or p_limit>128
+ then raise exception 'V3_RETENTION_SWEEP_DENIED'; end if;
+ evidence_count:=0; report_count:=0;
+ for r in select t.* from expert_v11_foundation_private.v3_retention t
+ where t.issued_at is not null and t.issuance_proof is not null
+ and not expert_v11_foundation_private.v3_claim_open(t.job_id)
+ and ((t.evidence_deleted_at is null and t.evidence_expires_at<=p_now and not t.hold_evidence)
+ or (t.report_deleted_at is null and t.report_expires_at<=p_now and not t.hold_report))
+ order by t.issued_at,t.job_id limit p_limit for update skip locked loop
+  perform 1 from public.purchase_intents pi join public.commerce_receipts cr on cr.purchase_intent_id=pi.id and cr.subject_id=pi.subject_id
+  join public.entitlement_grants g on g.source_receipt_id=cr.id and g.subject_id=pi.subject_id
+  join expert_v11_foundation_private.job j on j.grant_id=g.id and j.subject_id=pi.subject_id where j.id=r.job_id for update of pi;
+  if expert_v11_foundation_private.v3_claim_open(r.job_id) then continue; end if;
+  if r.evidence_deleted_at is null and r.evidence_expires_at<=p_now and not r.hold_evidence then
+   if exists(select 1 from expert_v11_foundation_private.job j where j.id=r.job_id and j.spec->>'deliveryVersion'='myeongha-independent-editorial-v1') then
+    delete from expert_v11_foundation_private.independent_editorial_archive where job_id=r.job_id;
+    get diagnostics n=row_count;
+   else
+    delete from expert_v11_foundation_private.v3_archive where job_id=r.job_id and state='ready';
+    get diagnostics n=row_count;
+   end if;
+   if n<>1 then raise exception 'V3_RETENTION_ARCHIVE_MISSING'; end if;
+   update expert_v11_foundation_private.v3_retention set evidence_deleted_at=p_now where job_id=r.job_id;
+   evidence_count:=evidence_count+1;
+  end if;
+  if r.report_deleted_at is null and r.report_expires_at<=p_now and not r.hold_report then
+   delete from expert_v11_foundation_private.artifact where job_id=r.job_id and issuance=r.issuance_proof;
+   get diagnostics n=row_count;
+   if n<>1 then raise exception 'V3_RETENTION_REPORT_MISSING'; end if;
+   update expert_v11_foundation_private.v3_retention set report_deleted_at=p_now where job_id=r.job_id;
+   report_count:=report_count+1;
+  end if;
+ end loop;
+ return next;
+end $$;
 commit;
