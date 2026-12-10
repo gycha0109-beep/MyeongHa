@@ -213,6 +213,46 @@ async function generatePairSource(personId,ownBirth,partnerBirth,offerId,ctx){
   pair:{charts:body.chartDisplays,units:body.units,materialHash:body.materialHash,offerId}};
 }
 
+function compactPromptSource(productSource,product){
+ const source=productSource.source;
+ const rows=(source.evidence??[]).flatMap(entry=>entry.rows??[]);
+ const sectionForChapter=new Map();
+ for(const section of product.sections)for(const chapter of section.engineIds??[])sectionForChapter.set(chapter,section.title);
+ const nativeTexts=rows.filter(row=>Array.isArray(row.paragraphs)).map(row=>({
+  section:sectionForChapter.get(row.engineChapter)??null,
+  title:row.title,state:row.state,coverage:row.coverage,paragraphs:row.paragraphs
+ }));
+ const facts=[];
+ const seen=new Set();
+ for(const row of rows){
+  if(!row.ref||!['string','number','boolean'].includes(typeof row.value))continue;
+  if(typeof row.value==='string'&&row.value.length>500)continue;
+  const fact={section:sectionForChapter.get(row.engineChapter)??null,
+   type:row.metadata?.claimType??row.ref.kind??'observed_value',
+   observation:row.ref.observation??null,value:row.value};
+  const key=JSON.stringify(fact);
+  if(!seen.has(key)){seen.add(key);facts.push(fact);}
+ }
+ const sections=(source.sections??[]).map(section=>({
+  title:section.title,mode:section.mode,order:section.order,coverage:section.coverage,
+  sourceStatus:section.sourceStatus,missingSourceCount:section.missingSources?.length??0
+ }));
+ const coverageDetails=(productSource.sourceMap??[]).map(section=>({
+  section:section.title,coverage:section.coverage,
+  topics:(section.topicCoverage??[]).map(topic=>({
+   topic:sectionForChapter.get(topic.engineChapter)??null,coverage:topic.coverage,
+   linkedGroups:topic.linkedGroups,missingGroups:topic.missingGroups
+  })),
+  sourceGroups:(section.groupCoverage??[]).map(group=>({
+   group:group.group,state:group.state,hasSource:group.hasSource,limits:group.limits
+  }))
+ }));
+ return {
+  scope:source.scope,period:source.period,sourceAuthority:source.sourceAuthority,
+  coverageSummary:source.coverageSummary,sections,nativeTexts,supportingFacts:facts,
+  coverageDetails,...(source.context?.charts?{charts:source.context.charts}:{})
+ };
+}
 function buildPrompt(productSource,product,previous){
  const design=questionsFor(product);
  const system=[productSource.system,
@@ -224,12 +264,13 @@ function buildPrompt(productSource,product,previous){
   '최종 출력은 JSON 하나다: {"sections":[{"id":"정확한 목차 ID","summary":"개인별 핵심 결론 1~2문장","keyPoint":"짧은 핵심 문장","reflectionQuestion":"고객이 자신의 경험을 확인할 질문","paragraphs":["본문 문단","..."]}]}. 모든 목차를 정확히 한 번, 순서대로 작성한다.',
   '각 목차는 근거가 허용하는 범위에서 2~4개 문단으로 구체적으로 작성한다. 일반적인 충고나 근거 없는 예시로 분량을 채우지 않는다.'
  ].join('\n\n');
- const user={product:{id:product.id,title:product.title,kind:product.kind,route:product.route,character:product.character},
-  outline:design,source:productSource.source,...(productSource.pair?{pairDetails:productSource.pair}:{}),
-  previousPurchasedProductSummaries:previous.map(p=>({productId:p.productId,title:p.title,sections:p.sections.map(s=>({title:s.title,summary:s.summary}))}))};
+ const user={
+  product:{id:product.id,title:product.title,kind:product.kind,route:product.route,character:product.character},
+  outline:design,source:compactPromptSource(productSource,product),
+  previousPurchasedProductSummaries:previous.map(p=>({productId:p.productId,title:p.title,sections:p.sections.map(s=>({title:s.title,summary:s.summary}))}))
+ };
  return {system,user:JSON.stringify(user)};
 }
-
 function renderCustomer(customer){
  const products=customer.products;
  const cards=products.map(p=>'<article class="product"><div class="eyebrow">'+esc(p.title)+' · '+esc(p.productId)+'</div><h2>'+esc(p.title)+'</h2>'+
@@ -293,13 +334,22 @@ async function main(){
     const body=JSON.stringify({model,messages:[{role:'system',content:prompt.system},{role:'user',content:prompt.user}],
      temperature:0.7,max_tokens:product.id===BASE?6500:product.id===PAIR?5200:4200,stream:false,
      response_format:{type:'json_object'},reasoning:{enabled:false},
-     provider:{allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}});
-    const requestHash=digest(body);dispatched++;unknownCharge=true;
+     provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}});
+    const requestHash=digest(body),requestBytes=Buffer.byteLength(body);dispatched++;unknownCharge=true;
     writeFileSync(join(out,'dispatch-'+c.id+'-'+product.id.replaceAll('.','_')+'.json'),
-     JSON.stringify({customerId:c.id,productId:product.id,model,requestHash,bytes:Buffer.byteLength(body)},null,2));
+     JSON.stringify({customerId:c.id,productId:product.id,model,requestHash,bytes:requestBytes},null,2));
+    assert.ok(requestBytes<=500000,'PROMPT_PAYLOAD_LIMIT_'+requestBytes);
     const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',
      headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(240000)});
-    if(!response.ok)throw new Error('OPENROUTER_HTTP_'+response.status);
+    if(!response.ok){
+     const raw=await response.text();let providerError={};try{providerError=JSON.parse(raw).error??{};}catch{}
+     const metadata=providerError.metadata??{};
+     const message=String(providerError.message??'').replace(/[\r\n]+/g,' ').slice(0,300);
+     console.error(JSON.stringify({stage:'openrouter-error',customerId:c.id,productId:product.id,status:response.status,
+      errorCode:providerError.code??null,errorType:metadata.error_type??null,providerCode:metadata.provider_code??null,
+      message,requestBytes}));
+     throw new Error('OPENROUTER_HTTP_'+response.status+'_'+(metadata.error_type??providerError.code??'unknown'));
+    }
     const payload=await response.json(),choice=payload.choices?.[0],cost=payload.usage?.cost;
     assert.equal(payload.model,model,'MODEL_MISMATCH');
     assert.ok(typeof cost==='number'&&Number.isFinite(cost)&&cost>=0,'ACTUAL_COST_UNAVAILABLE');
