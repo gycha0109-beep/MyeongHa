@@ -39,7 +39,7 @@ export const NARRATIVE_SPECIALTIES = [
   ],
   [
     "academic",
-    "yunho",
+    "mira",
     "학업·시험운",
     "Study & exams",
     "学業・試験運",
@@ -94,7 +94,7 @@ export const NARRATIVE_SPECIALTIES = [
   ],
   [
     "health",
-    "mira",
+    "yunho",
     "건강운",
     "Wellbeing",
     "健康運",
