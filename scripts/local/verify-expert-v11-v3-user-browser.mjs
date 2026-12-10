@@ -280,7 +280,8 @@ if(temporalAndroid){
  }
 }else try{
  await until(async()=>{const r=await fetch(origin+'/hall.html');return r.ok},'Vite',60000);
- browser=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
+ const editorialBrowser=process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_EDITORIAL_BROWSER_PATH;
+ browser=spawn(editorialBrowser||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new',...(editorialBrowser&&process.platform==='linux'?['--no-sandbox']:[]),'--disable-gpu','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
  const port=await until(()=>{const f=join(temp,'DevToolsActivePort');return existsSync(f)?readFileSync(f,'utf8').split(/\r?\n/)[0]:null},'Chrome');
  const tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}});
@@ -297,7 +298,7 @@ if(temporalAndroid){
   assert.ok(titles.length>0);await click('[data-testid=rehearsal-buy-base]');
   await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
   await click('.narrative-card button.narrative-action:not(:disabled)');
-  const item=await until(async()=>{const x=await owned('wealth');return x?.status==='ready'?x:null},'editorial ready',1200000);
+  const item=await until(async()=>{const x=await owned('wealth');if(x?.status==='held'||x?.status==='terminal_failed'||x?.status==='revoked')throw Error('EDITORIAL_GENERATION_HELD');return x?.status==='ready'?x:null},'editorial ready',1200000);
   assert.equal(item.editorialProductId,'wealth.base');
   await nav(readerPath('wealth',item.readingId),'document.querySelectorAll(".narrative-reader section").length>0');
   const shown=await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)');
@@ -315,8 +316,18 @@ if(temporalAndroid){
   const file=join(downloadDir,'myeongha-reading.pdf');
   await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','editorial PDF download',30000);
   mark('editorial-pdf-saved',{bytes:readFileSync(file).length});
+  await nav('narrative.html?view=detail&product=wealth.acquire','document.querySelector("[data-testid=rehearsal-buy-chapter]")!==null');
+  const deepTitles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+  await click('[data-testid=rehearsal-buy-chapter]');
+  await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
+  await click('.narrative-card button.narrative-action:not(:disabled)');
+  const deep=await until(async()=>{const x=await owned('wealth','wealth.acquire');return x?.status==='ready'?x:null},'editorial deep ready',1200000);
+  assert.equal(deep.editorialProductId,'wealth.acquire');assert.equal(deep.readingId,item.readingId);
+  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll(".narrative-reader section").length>0');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)'),deepTitles);
+  assert.ok(deep.retention?.pdfAvailable);await shot('editorial-real-deep-reader');mark('editorial-purchased-deep-reader',{sections:deepTitles.length});
   const audit=(await api('/__narrative_rehearsal/audit')).body.data;
-  assert.equal(audit.dispatches,1);assert.equal(audit.encrypted,1);assert.equal(audit.plaintext,0);
+  assert.equal(audit.dispatches,2);assert.equal(audit.encrypted,2);assert.equal(audit.plaintext,0);
   await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
   assert.equal((await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base')).status,404);
   mark('editorial-other-owner-denied');
