@@ -228,7 +228,7 @@ export async function runExpertV11UserRehearsal(input:{
    const editorialProductId=editorialMode?(chapter??specialty+'.base'):undefined;
    const engineProduct=v3EngineProductFor({specialtyId:specialty,target,...(editorialProductId?{editorialProductId}:{})});
    admitExpertV11Product(engineProduct,b.consentId?'romantic_partner':undefined);
-   if(editorialMode&&(b.consentId!==undefined||!v3PeriodPolicy(engineProduct,undefined,12).isolatedCandidate))return fail(409,'EDITORIAL_12_MONTH_SCOPE_NOT_VERIFIED');
+   if(editorialMode&&(b.consentId!==undefined||!v3PeriodPolicy(engineProduct,undefined,12,editorialProductId).isolatedCandidate))return fail(409,'EDITORIAL_12_MONTH_SCOPE_NOT_VERIFIED');
    if(editorialMode&&chapter!==null&&!purchases.has(key(b.readingId!,specialty,{kind:'base'})))return fail(409,'EDITORIAL_BASE_PURCHASE_REQUIRED');
    const dedupe=specialty+':'+(chapter??'base')+':'+(b.readingId??'new');
    const existing=[...purchases.values()].find(x=>x.purchase.f.specialty===specialty&&sameTarget(x.purchase.f.target,target)&&(chapter===null||x.purchase.f.readingId===b.readingId));
