@@ -2,6 +2,7 @@ import { createPrivateKey,createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import {createIsolatedCustomerEditorialOpenRouterProvider} from '../../dist/apps/api/src/saju-customer-editorial-openrouter-v1.js';
+import {IndependentEditorialRepository,IndependentEditorialWorker} from '../../dist/apps/api/src/saju-independent-editorial-service-v1.js';
 import { ExpertV11V3Postgres } from '../../dist/apps/api/src/saju-expert-v11-v3-postgres.js';
 import { ExpertV11V3Worker } from '../../dist/apps/api/src/saju-expert-v11-v3-worker.js';
 import { loadPinnedExpertV11V3,v3Trust } from '../../dist/apps/api/src/saju-expert-v11-v3-adapter.js';
@@ -31,7 +32,10 @@ try{
   observe:result=>console.log('EDITORIAL_PROVIDER_USAGE='+JSON.stringify(result))
  })):undefined;
  const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(pool,'worker'),{engine:loadPinnedExpertV11V3(),trust,engineSigningKey,requestSigningKey,keys,...(editorialProvider?{editorialProvider}:{}),issuer:{id:'isolated-myeongha-v3-service',signingKey,verificationKey:createPublicKey(signingKey)},...(local.pauseAt?{checkpoint:async(boundary,job)=>{if(boundary===local.pauseAt){console.log('V3_CRASH_CHECKPOINT '+boundary+' '+job.id);await new Promise((_,reject)=>setTimeout(()=>reject(Error('ISOLATED_CHECKPOINT_EXPIRED')),120000))}}}:{})});
- const state=await worker.runOnce();
+ const independentMode=process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only';
+ if(independentMode&&!editorialProvider)throw Error('INDEPENDENT_PROVIDER_REQUIRED');
+ const independentState=independentMode?await new IndependentEditorialWorker(new IndependentEditorialRepository(pool,'worker'),{issuer:{id:'isolated-myeongha-v3-service',signingKey,verificationKey:createPublicKey(signingKey)},keys,provider:editorialProvider}).runOnce():'idle';
+ const state=independentState==='idle'?await worker.runOnce():independentState;
  console.log('EXPERT_V11_V3_WORKER='+state);
  if(worker.lastMetrics)console.log('EXPERT_V11_V3_WORKER_METRICS='+JSON.stringify(worker.lastMetrics));
 }finally{await pool.end()}
