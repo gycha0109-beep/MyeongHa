@@ -299,7 +299,7 @@ async function main(){
     const payload=await response.json(),choice=payload.choices?.[0],cost=payload.usage?.cost;
     assert.equal(payload.model,model,'MODEL_MISMATCH');
     assert.ok(typeof cost==='number'&&Number.isFinite(cost)&&cost>=0,'ACTUAL_COST_UNAVAILABLE');
-    unknownCharge=false;totalCost+=cost;
+    unknownCharge=false;totalCost+=cost;if(totalCost>0.10)throw new Error('SYNTHETIC_PILOT_COST_LIMIT_EXCEEDED');
     const parsed=JSON.parse(choice.message.content);
     assert.equal(choice.finish_reason,'stop','MODEL_FINISH_REASON');
     assert.ok(Array.isArray(parsed.sections),'MODEL_SECTIONS_MISSING');
