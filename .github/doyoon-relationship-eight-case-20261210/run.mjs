@@ -344,7 +344,7 @@ async function main(){
     if(!response.ok){
      const raw=await response.text();let providerError={};try{providerError=JSON.parse(raw).error??{};}catch{}
      const metadata=providerError.metadata??{};
-     const message=String(providerError.message??'').replace(/[\\r\\n]+/g,' ').slice(0,300);
+     const message=String(providerError.message??'').replace(/[\r\n]+/g,' ').slice(0,300);
      console.error(JSON.stringify({stage:'openrouter-error',customerId:c.id,productId:product.id,status:response.status,
       errorCode:providerError.code??null,errorType:metadata.error_type??null,providerCode:metadata.provider_code??null,
       message,requestBytes}));
