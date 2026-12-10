@@ -2,6 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {SAJU_EDITORIAL_PRODUCTS_V2,getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {getSajuCharacterFirstWritingV1,listSajuCharacterFirstWritingV1,SAJU_CHARACTER_FIRST_PERSONAS_V1} from '../../../packages/domain/src/saju-character-first-writing-v1.js';
 import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
+import {generateCustomerEditorialManuscript,loadCustomerEditorialQuestions,prepareCustomerEditorialPrompt,admitCustomerEditorialOutput} from './saju-customer-editorial-writer-v1.js';
 import type {projectCustomerReadingSourceV1} from './saju-customer-reading-source-v1.js';
 
 type Source=ReturnType<typeof projectCustomerReadingSourceV1>;
@@ -71,5 +72,30 @@ describe('character-first saju catalog mapping',()=>{
   expect(()=>buildCustomerCharacterFirstPreviewV1({...source,chapters:source.chapters.slice(1)})).toThrow('CHARACTER_FIRST_PRODUCT_MISMATCH');
   expect(()=>buildCustomerCharacterFirstPreviewV1({...source,chapters:source.chapters.map((c,i)=>i===0?{...c,evidenceIds:['missing-id']}:c)})).toThrow('CHARACTER_FIRST_UNRESOLVED_EVIDENCE');
   expect(()=>getSajuCharacterFirstWritingV1('unapproved-product')).toThrow();
+ });
+});
+
+describe('customer manuscript writer',()=>{
+ const modelOutput=(user:string)=>({sections:(JSON.parse(user).sections as {id:string;evidenceIds:string[]}[]).map(s=>({id:s.id,summary:'일상의 선택을 돌아볼 수 있습니다.',keyPoint:'상황에 따른 선택을 살펴보세요.',reflectionQuestion:'최근에는 어떻게 판단하셨나요?',paragraphs:['확인 가능한 내용부터 살펴보겠습니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))});
+ it('passes every approved outline and its questions to the shared writer',async()=>{
+  const designs=loadCustomerEditorialQuestions();
+  let sections=0;
+  for(const p of SAJU_EDITORIAL_PRODUCTS_V2){
+   const preview=buildCustomerCharacterFirstPreviewV1(fixture(p.id));
+   const result=await generateCustomerEditorialManuscript(preview,async({user})=>modelOutput(user),designs);
+   expect(result.character).toBe(p.character);
+   expect(result.sections.map(s=>s.id)).toEqual(p.sections.map(s=>s.id));
+   expect(result.sections.every(s=>s.evidenceIds.length>0)).toBe(true);
+   expect(result.maySell).toBe(false);
+   sections+=result.sections.length;
+  }
+  expect(sections).toBe(253);
+ });
+ it('rejects evidence outside the current section and internal terminology',()=>{
+  const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
+  const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
+  const result=modelOutput(prompt.user);
+  expect(()=>admitCustomerEditorialOutput(preview,prompt,{sections:[{...result.sections[0]!,evidenceIds:['E999999']},...result.sections.slice(1)]})).toThrow('EDITORIAL_OUTPUT_EVIDENCE');
+  expect(()=>admitCustomerEditorialOutput(preview,prompt,{sections:[{...result.sections[0]!,summary:'실효 미확인'},...result.sections.slice(1)]})).toThrow('EDITORIAL_OUTPUT_SECTION');
  });
 });
