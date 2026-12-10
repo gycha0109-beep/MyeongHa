@@ -6,7 +6,7 @@ const subject={personRef:'synthetic-a',birth:{calendarType:'solar' as const,date
 const target={personRef:'synthetic-b',birth:{calendarType:'solar' as const,date:{year:1987,month:5,day:29},time:{known:true as const,hour:22,minute:30},sexForTraditionalCalculation:'female' as const}};
 const referenceDateTime='2026-12-01T00:00:00.000Z',period={startMonth:{year:2026,month:12},monthCount:1};
 describe('independent editorial source',()=>{
- it.skipIf(!enabled).each([['relationship','colleague'],['compatibility','romantic_partner']] as const)('maps real native pair sections for %s',(productId,relationshipContext)=>{
+ it.skipIf(!enabled).each([['relationship','friend'],['relationship','family'],['relationship','colleague'],['compatibility','romantic_partner'],['compatibility','married_couple']] as const)('maps real native pair sections for %s',(productId,relationshipContext)=>{
   const result=projectCustomerIndependentReadingSourceV1({productId,subject,target,relationshipContext,period,referenceDateTime,requestId:'synthetic-'+productId});
   expect(result.scope).toBe('pair');
   expect(result.charts).toHaveLength(2);
