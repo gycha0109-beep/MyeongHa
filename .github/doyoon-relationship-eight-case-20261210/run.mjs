@@ -166,7 +166,7 @@ async function generatePairSource(personId,ownBirth,partnerBirth,offerId,ctx){
  const binding={executionAttemptId:randomUUID(),readingId:randomUUID(),purchaseIntentId:randomUUID(),offerId,
   counterpartOrder:'first',targetPersonId:randomUUID(),useApprovalRef:'synthetic-consent-'+personId,
   admissionHash:'synthetic-admission-'+personId,birthRevisionId:randomUUID(),targetBirthRevisionId:randomUUID(),
-  sourceBirthInputHash:'sha256:v1:'+digest(own),targetBirthInputHash:'sha256:v1:'+digest(partner),
+  sourceBirthInputHash:'sha256:v1:'+digest(JSON.stringify(own)),targetBirthInputHash:'sha256:v1:'+digest(JSON.stringify(partner)),
   sourceRequestHash:ctx.deterministicContentHash({birth:own,partnerBirth:partner}),releaseRef:ctx.releaseByOffer[offerId]};
  const response=await fetch(ctx.url,{method:'POST',headers:{authorization:'Bearer '+ctx.bearer,'content-type':'application/json'},
   body:JSON.stringify({birth:own,partnerBirth:partner,binding}),signal:AbortSignal.timeout(45000)});
