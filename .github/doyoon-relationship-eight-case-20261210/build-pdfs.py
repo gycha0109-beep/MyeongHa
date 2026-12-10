@@ -137,7 +137,7 @@ def add_pair_chart(story, pair):
         story.append(P("두 명식에서 확인된 관계 구조", "ChapterK"))
         rows = [[P("관찰 항목", "TableHeadK"), P("원자료 설명", "TableHeadK")]]
         for unit in units:
-            rows.append([P(unit.get("ruleId",""), "TableK"), P(unit.get("paragraph",""), "TableK")])
+            rows.append([P("관찰된 구조", "TableK"), P(unit.get("paragraph",""), "TableK")])
         table = Table(rows, colWidths=[130, 370], repeatRows=1)
         table.setStyle(TableStyle([
             ("BACKGROUND",(0,0),(-1,0),PAPER2),
@@ -234,7 +234,7 @@ def build_customer(data):
             story.extend([question, Spacer(1,12)])
             map_row = source_by_id.get(section.get("id"), {})
             if map_row:
-                note = "자료 상태: " + status_text(coverage) + " · 연결된 자료 그룹: " + ", ".join(section.get("sourceGroups",[]))
+                note = "해설 근거: " + status_text(coverage)
                 story.append(P(note, "BodySmallK"))
             story.append(HRFlowable(width="100%", thickness=0.35, color=LINE, spaceBefore=3, spaceAfter=10))
     doc.build(story)
