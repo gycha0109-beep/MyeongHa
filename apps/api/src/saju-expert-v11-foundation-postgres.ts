@@ -206,13 +206,13 @@ export class ExpertV11FoundationPostgres {
     });
   }
 
-  async fence(c: PoolClient, job: ExpertV11Job) {
+  async fence(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>) {
     const result = await c.query(`select id from ${schema}.job
       where id=$1 and lease=$2 and state='running' and lease_until>clock_timestamp() for update`, [job.id, job.lease]);
     requireExpertV11(result.rowCount === 1, 'EXPERT_V11_LEASE_LOST');
   }
 
-  async finish(c: PoolClient, job: ExpertV11Job, state: 'ready' | 'held' | 'denied') {
+  async finish(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>, state: 'ready' | 'held' | 'denied') {
     await this.fence(c, job);
     await c.query(`update ${schema}.job set state=$2,lease=null,lease_until=null where id=$1`, [job.id, state]);
   }
