@@ -32,11 +32,38 @@ function native(){
  return {...pair,...time};
 }
 type Request={productId:'relationship'|'compatibility'|'year'|'month';subject:Person;target?:Person;relationshipContext?:Context;referenceDateTime:string;period:V3Request['period'];requestId:string};
+/** Derive the existing calendar period from the immutable paid reference instant,
+ * not the browser clock or the current issue/re-open date. */
+export function independentEditorialTemporalPeriodV1(productId:'year'|'month',referenceDateTime:string):Period {
+ requireExpertV11(typeof referenceDateTime==='string'&&Number.isFinite(Date.parse(referenceDateTime))&&new Date(referenceDateTime).toISOString()===referenceDateTime,'INDEPENDENT_REFERENCE');
+ const kst=new Date(Date.parse(referenceDateTime)+9*60*60*1000);
+ const year=kst.getUTCFullYear(),month=kst.getUTCMonth()+1;
+ requireExpertV11(year>=1801&&year<=2299,'INDEPENDENT_PERIOD');
+ return {startMonth:{year,month:productId==='year'?1:month},monthCount:productId==='year'?12:1};
+}
+export function admitIndependentEditorialRequestV1(q:Request){
+ const product=getEditorialProductV2(q.productId);
+ requireExpertV11(q.requestId.trim()&&q.subject.personRef.trim()&&Number.isFinite(Date.parse(q.referenceDateTime))&&new Date(q.referenceDateTime).toISOString()===q.referenceDateTime,'INDEPENDENT_INPUT');
+ const {year,month}=q.period.startMonth;
+ requireExpertV11(Number.isInteger(year)&&year>=1801&&year<=2299&&Number.isInteger(month)&&month>=1&&month<=12&&Number.isInteger(q.period.monthCount)&&q.period.monthCount>=1&&q.period.monthCount<=120&&year*12+month-1+q.period.monthCount<=2300*12,'INDEPENDENT_PERIOD');
+ if(product.route==='pair'){
+  const allowed=q.productId==='compatibility'?['romantic_partner','married_couple']:['friend','family','colleague'];
+  requireExpertV11(q.target&&q.target.personRef.trim()&&q.target.personRef!==q.subject.personRef&&q.relationshipContext&&allowed.includes(q.relationshipContext),'INDEPENDENT_PAIR_CONTEXT');
+ }else{
+  requireExpertV11(product.route==='temporal'&&!q.target&&!q.relationshipContext&&(q.productId==='year'||q.productId==='month'),'INDEPENDENT_TEMPORAL_SCOPE');
+  requireExpertV11(expertV11Digest(q.period)===expertV11Digest(independentEditorialTemporalPeriodV1(q.productId,q.referenceDateTime)),'INDEPENDENT_PERIOD');
+ }
+ return product;
+}
+function independentSourceDigest(q:Request,charts:readonly unknown[],sections:readonly unknown[],sources:readonly unknown[]){
+ // Include all immutable scope inputs, not only the rendered source paragraphs.
+ // Only the digest is exposed; raw birth input is not sent to the writer.
+ return expertV11Digest({version:'independent-editorial-source-v1',engineCommit:EXPERT_V11_V3_PIN,request:q,charts,sections,sources});
+}
 /** Separate native research preview. The existing signed V3 specialist contract does not admit
  * these product IDs. Do not use this projection to issue or sell a report. */
 export function projectCustomerIndependentReadingSourceV1(q:Request){
- const p=getEditorialProductV2(q.productId);
- requireExpertV11(q.requestId.trim()&&q.subject.personRef.trim()&&Number.isFinite(Date.parse(q.referenceDateTime)),'INDEPENDENT_INPUT');
+ const p=admitIndependentEditorialRequestV1(q);
  const e=native();
  if(p.route==='pair'){
   const allowed=q.productId==='compatibility'?['romantic_partner','married_couple']:['friend','family','colleague'];
@@ -51,9 +78,9 @@ export function projectCustomerIndependentReadingSourceV1(q:Request){
    requireExpertV11(selected.every(Boolean),'INDEPENDENT_PAIR_SECTION');
    return {id:s.id,title:s.title,mode:s.mode,sourceIds:s.sources,coverage:'native_structural_comparison' as const};
   });
-  return {productId:p.id,character:p.character,engineCommit:EXPERT_V11_V3_PIN,requestId:q.requestId,period:q.period,scope:'pair' as const,sections,sources,
-   charts:[a,b].map(x=>({personRef:x.personRef,snapshotId:x.snapshot.snapshotId,calculationHash:x.snapshot.calculationHash})),
-   sourceHash:expertV11Digest(sources),authority:'isolated_research_preview' as const,maySell:false as const};
+  const charts=[a,b].map(x=>({personRef:x.personRef,snapshotId:x.snapshot.snapshotId,calculationHash:x.snapshot.calculationHash}));
+  return {productId:p.id,character:p.character,engineCommit:EXPERT_V11_V3_PIN,requestId:q.requestId,period:q.period,scope:'pair' as const,sections,sources,charts,
+   sourceHash:independentSourceDigest(q,charts,sections,sources),authority:'isolated_research_preview' as const,maySell:false as const};
  }
  requireExpertV11(p.route==='temporal'&&!q.target&&!q.relationshipContext,'INDEPENDENT_TEMPORAL_SCOPE');
  const scope=q.productId==='year'?'annual':'monthly';
@@ -81,7 +108,7 @@ export function projectCustomerIndependentReadingSourceV1(q:Request){
  });
  const charts=[{personRef:a.personRef,snapshotId:a.snapshot.snapshotId,calculationHash:a.snapshot.calculationHash}];
  return {productId:p.id,character:p.character,engineCommit:EXPERT_V11_V3_PIN,requestId:q.requestId,period:q.period,scope:'single' as const,sections,sources,charts,
-  sourceHash:expertV11Digest({productId:p.id,period:q.period,sections,sources,charts}),
+  sourceHash:independentSourceDigest(q,charts,sections,sources),
   authority:'isolated_research_preview' as const,maySell:false as const};
 }
 
