@@ -13,7 +13,8 @@ import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-re
 import { prepareExpertReadingPdfV1 } from './saju-expert-reading-pdf-v1.js';
 import type { SajuNarrativeArtifactKeyProviderV1 } from './saju-narrative-artifact-crypto-v1.js';
 import { expertV11FoundationSchema as schema } from './saju-expert-v11-foundation-postgres.js';
-import { prepareCustomerCharacterFirstPreviewV1 } from './saju-customer-character-writing-v1.js';
+import { prepareCustomerCharacterFirstPreviewV1,buildCustomerCharacterFirstPreviewV1 } from './saju-customer-character-writing-v1.js';
+import { projectCustomerReadingSourceV1 } from './saju-customer-reading-source-v1.js';
 import { generateCustomerEditorialManuscript,type CustomerEditorialProvider } from './saju-customer-editorial-writer-v1.js';
 
 type Binding={artifactHash:string;planHash:string;renderHash:string;groundingHash:string};
@@ -134,11 +135,20 @@ export class ExpertV11V3Worker{
    let editorialPreview:ReturnType<typeof prepareCustomerCharacterFirstPreviewV1>|undefined;
    if(job.spec.editorialProductId!==undefined){
     requireExpertV11(this.config.editorialProvider&&process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&!scope.request.target&&scope.request.period.monthCount===12,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
-    const directory=join(root,state.header?'editorial-source':'delivery');
-    if(state.header)await transaction(c=>this.archive.restore(c,input,header!,directory));
     const productId=job.spec.editorialProductId;
-    editorialPreview=prepareCustomerCharacterFirstPreviewV1({productId,specialist:{engine:input.engine,trust:input.trust,authorization:header.authorization,request:scope.request,engineProduct:scope.product,directory}});
-    requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+    if(productId==='health.seasonal'){
+     const q=scope.request;
+     const source=projectCustomerReadingSourceV1({productId,seasonal:{personRef:q.subject.personRef,birth:q.subject.birth,referenceDateTime:q.referenceDateTime,period:q.period}});
+     const data=source.sourceData as {snapshotId:string;calculationHash:string};
+     const signedChart=selected.value.charts[0];
+     requireExpertV11(source.engineCommit===header.receipt.payload.engineCommit&&signedChart&&data.snapshotId===signedChart.snapshotId&&data.calculationHash===signedChart.calculationHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+     editorialPreview=buildCustomerCharacterFirstPreviewV1(source);
+    }else{
+     const directory=join(root,state.header?'editorial-source':'delivery');
+     if(state.header)await transaction(c=>this.archive.restore(c,input,header!,directory));
+     editorialPreview=prepareCustomerCharacterFirstPreviewV1({productId,specialist:{engine:input.engine,trust:input.trust,authorization:header.authorization,request:scope.request,engineProduct:scope.product,directory}});
+     requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+    }
    }
    await checkpoint('before-dispatch');
    await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id,...(editorialPreview?{editorialProductId:editorialPreview.productId,sourceHash:editorialPreview.source.sourceHash}:{})})])});
