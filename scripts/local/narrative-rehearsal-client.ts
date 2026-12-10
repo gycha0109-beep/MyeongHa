@@ -9,7 +9,7 @@ const independent:IndependentNarrativePort={
  async purchase(client,bearer,id,consentId){await client.requestData({method:'POST',path:'/__narrative_rehearsal/independent/purchase',bearer,body:{productId:id,...(consentId?{consentId}:{})},credentials:'omit'})},
  async generate(client,bearer,item){await client.requestData({method:'POST',path:'/__narrative_rehearsal/independent/generate',bearer,body:{productId:item.productId,readingId:item.readingId},credentials:'omit'})},
  async read(client,bearer,item){return projectIndependentReader(await client.requestData({method:'GET',path:'/__narrative_rehearsal/independent/reader?'+new URLSearchParams({productId:item.productId,readingId:item.readingId}),bearer,credentials:'omit'}),item)},
- async pdf(client,bearer,item){if(item.status!=='ready'||!item.retention?.pdfAvailable||item.retention.expired)throw Error('INDEPENDENT_PDF_UNAVAILABLE');return client.requestReadingPdf('/__narrative_rehearsal/independent/pdf?'+new URLSearchParams({productId:item.productId,readingId:item.readingId}),bearer)}
+ async pdf(client,bearer,item){if(item.status!=='ready'||!item.retention?.pdfAvailable||item.retention.expired)throw Error('INDEPENDENT_PDF_UNAVAILABLE');return client.requestReadingPdf('/api/me?__myeongha_narrative_route=pdf&'+new URLSearchParams({productId:item.productId,readingId:item.readingId}),bearer)}
 };
 declare const __MYEONGHA_EDITORIAL_REHEARSAL__:boolean;
 export const narrativeRehearsal: NarrativeRehearsalPort = {
