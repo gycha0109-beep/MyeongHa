@@ -26,6 +26,13 @@ if(editorialUi){
 if(retentionUi&&!v3Ui)throw Error('RETENTION_UI_REQUIRES_V3');
 const foundationUi=process.argv.includes('--expert-v11-ui')||v3Ui;
 const retentionPolicy=process.argv.includes('--retention-policy');
+const independentEditorial=process.argv.includes('--independent-editorial');
+if(independentEditorial&&(foundationUi||retentionPolicy||editorialUi||!process.env.MYEONGHA_READING_PDF_FONT))throw Error('INDEPENDENT_EDITORIAL_EXCLUSIVE_FIXTURE_REQUIRED');
+if(independentEditorial){
+ env.MYEONGHA_INDEPENDENT_EDITORIAL_PG='explicit-local-only';
+ env.MYEONGHA_READING_PDF_FONT=process.env.MYEONGHA_READING_PDF_FONT;
+ if(process.env.MYEONGHA_EXPERT_V11_V3_ROOT)env.MYEONGHA_EXPERT_V11_V3_ROOT=process.env.MYEONGHA_EXPERT_V11_V3_ROOT;
+}
 const combinedFinal=process.argv.includes('--combined-retention-final');
 const finalCheckout=process.argv.includes('--retention-checkout-final');
 if(finalCheckout&&!retentionPolicy)throw Error('CHECKOUT_FINAL_REQUIRES_POLICY');
@@ -33,7 +40,7 @@ const temporalPolicy=process.argv.includes('--temporal-retention-policy');
 const temporalSigned=process.argv.includes('--temporal-signed');
 if(temporalSigned&&!temporalPolicy)throw Error('TEMPORAL_SIGNED_REQUIRES_POLICY');
 if(combinedFinal&&(!temporalPolicy||!temporalSigned||!process.argv.includes('--temporal-legal')))throw Error('COMBINED_REQUIRES_SIGNED_TEMPORAL_AND_LEGAL');
-const foundationRoles=process.argv.includes('--expert-v11-roles')||v3Ui||retentionPolicy;
+const foundationRoles=process.argv.includes('--expert-v11-roles')||v3Ui||retentionPolicy||independentEditorial;
 const foundation=process.argv.includes('--expert-v11-foundation')||foundationUi||foundationRoles;
 const run=(cmd,args,opts={})=>execFileSync(cmd,args,{cwd:root,env,encoding:'utf8',maxBuffer:32*1024*1024,timeout:180000,...opts});
 const docker=(...args)=>run('docker',args);
@@ -121,11 +128,11 @@ try{
  if(foundation){
   stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2580_saju_expert_v11_service_foundation.sql\n");
    if(foundationRoles)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2590_saju_expert_v11_isolated_roles.sql\n");
-  if(v3Ui||retentionPolicy)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2600_saju_expert_v11_v3_disk_archive.sql\n");
-  if(finalCheckout)for(const file of ['2610_saju_temporal_retention_v1.sql','2620_saju_v11_checkout_legal_retention.sql'])stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/"+file+"\n");
+  if(v3Ui||retentionPolicy||independentEditorial)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2600_saju_expert_v11_v3_disk_archive.sql\n");
+  if(finalCheckout||independentEditorial)for(const file of ['2610_saju_temporal_retention_v1.sql','2620_saju_v11_checkout_legal_retention.sql',...(independentEditorial?['2640_saju_independent_editorial_checkout.sql']:[])])stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/"+file+"\n");
   run(process.execPath,['node_modules/typescript/bin/tsc','-p','tsconfig.build.json']);
  }
- const test=spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','saju-narrative-postgres-integration-v1','--reporter=default',...(retentionPolicy?['-t','V11 checkout retention policy linkage']:foundationUi?['-t','V11 foundation live user surfaces']:foundation?['-t','V11 foundation PG pair issuance and recovery']:v11?['-t','V11 actual engine purchase archive']:ui?['-t','live UI to DB narrative rehearsal']:[])],{cwd:root,env:{...env,MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE:'explicit-local-only',MYEONGHA_NARRATIVE_FIXTURE_FILE:pointer,...(retentionPolicy?{MYEONGHA_V3_RETENTION_POLICY:'1',...(finalCheckout?{MYEONGHA_V3_CHECKOUT_FINAL:'1',MYEONGHA_READING_PDF_FONT:join(env.WINDIR??'C:/Windows','Fonts','NotoSansKR-VF.ttf')}: {})}:{}),...(v11?{MYEONGHA_EXPERT_V11_DB:'explicit-local-only',NODE_OPTIONS:'--max-old-space-size=8192',...(process.env.MYEONGHA_EXPERT_V11_ROOT?{MYEONGHA_EXPERT_V11_ROOT:process.env.MYEONGHA_EXPERT_V11_ROOT}:{})}:{}),...(foundation?{MYEONGHA_EXPERT_V11_FOUNDATION_PG:'explicit-local-only'}:{}),...(foundationRoles?{MYEONGHA_EXPERT_V11_ROLES:'explicit-local-only'}:{}),...(foundationUi?{MYEONGHA_EXPERT_V11_USER_UI:'explicit-local-only',...(process.argv.includes('--android-closure')?{MYEONGHA_ANDROID_CLOSURE:'1'}:{})}:{}),...(v3Ui?{MYEONGHA_EXPERT_V11_V3_UI:'explicit-local-only',...(retentionUi?{MYEONGHA_V3_RETENTION_UI:'1'}:{}),...(process.argv.includes('--split-ui')?{MYEONGHA_V3_SPLIT_UI:'1'}:{}),...(process.argv.includes('--residual-ui')?{MYEONGHA_V3_RESIDUAL_UI:'1'}:{})}:{}),...(ui?{MYEONGHA_LOCAL_NARRATIVE_REHEARSAL:'explicit-local-only',...(legacyUi?{MYEONGHA_LEGACY_UI_FIXTURE:'explicit-local-only',...(process.argv.includes('--legacy-diagnostic')?{MYEONGHA_CLOSURE_DIAG:'1'}:{}),...(process.argv.includes('--legacy-security-only')?{MYEONGHA_CLOSURE_SECURITY_ONLY:'1'}:{})}:{})}:{})},stdio:'inherit',timeout:foundationUi?1860000:legacyUi?1260000:ui||foundation?660000:v11?360000:180000});
+ const test=spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','saju-narrative-postgres-integration-v1','--reporter=default',...(independentEditorial?['-t','V11 independent editorial paid issuance']:retentionPolicy?['-t','V11 checkout retention policy linkage']:foundationUi?['-t','V11 foundation live user surfaces']:foundation?['-t','V11 foundation PG pair issuance and recovery']:v11?['-t','V11 actual engine purchase archive']:ui?['-t','live UI to DB narrative rehearsal']:[])],{cwd:root,env:{...env,MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE:'explicit-local-only',MYEONGHA_NARRATIVE_FIXTURE_FILE:pointer,...(retentionPolicy?{MYEONGHA_V3_RETENTION_POLICY:'1',...(finalCheckout?{MYEONGHA_V3_CHECKOUT_FINAL:'1',MYEONGHA_READING_PDF_FONT:join(env.WINDIR??'C:/Windows','Fonts','NotoSansKR-VF.ttf')}: {})}:{}),...(v11?{MYEONGHA_EXPERT_V11_DB:'explicit-local-only',NODE_OPTIONS:'--max-old-space-size=8192',...(process.env.MYEONGHA_EXPERT_V11_ROOT?{MYEONGHA_EXPERT_V11_ROOT:process.env.MYEONGHA_EXPERT_V11_ROOT}:{})}:{}),...(foundation?{MYEONGHA_EXPERT_V11_FOUNDATION_PG:'explicit-local-only'}:{}),...(foundationRoles?{MYEONGHA_EXPERT_V11_ROLES:'explicit-local-only'}:{}),...(foundationUi?{MYEONGHA_EXPERT_V11_USER_UI:'explicit-local-only',...(process.argv.includes('--android-closure')?{MYEONGHA_ANDROID_CLOSURE:'1'}:{})}:{}),...(v3Ui?{MYEONGHA_EXPERT_V11_V3_UI:'explicit-local-only',...(retentionUi?{MYEONGHA_V3_RETENTION_UI:'1'}:{}),...(process.argv.includes('--split-ui')?{MYEONGHA_V3_SPLIT_UI:'1'}:{}),...(process.argv.includes('--residual-ui')?{MYEONGHA_V3_RESIDUAL_UI:'1'}:{})}:{}),...(ui?{MYEONGHA_LOCAL_NARRATIVE_REHEARSAL:'explicit-local-only',...(legacyUi?{MYEONGHA_LEGACY_UI_FIXTURE:'explicit-local-only',...(process.argv.includes('--legacy-diagnostic')?{MYEONGHA_CLOSURE_DIAG:'1'}:{}),...(process.argv.includes('--legacy-security-only')?{MYEONGHA_CLOSURE_SECURITY_ONLY:'1'}:{})}:{})}:{})},stdio:'inherit',timeout:independentEditorial||foundationUi?1860000:legacyUi?1260000:ui||foundation?660000:v11?360000:180000});
  if(test.status!==0)throw Error('PG_INTEGRATION_FAILED');
  console.log('PG_INTEGRATION_EXIT=0');
  }
