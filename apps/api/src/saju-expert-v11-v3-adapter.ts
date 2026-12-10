@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { realpathSync, statfsSync, mkdtempSync, rmSync, existsSync,writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { freemem, tmpdir } from 'node:os';
+import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import { SAJU_EXPERT_V11_PRODUCTS } from '../../../packages/domain/src/saju-expert-v11-product-registry.generated.js';
 import { expertV11Digest, expertV11Birth, type ChapterId, type FieldRef, type Json, type Panel, type Selection, type Birth, type Period, type ExpertV11Binding, type VerifiedPerson } from './saju-expert-v11-service-adapter.js';
 import { admitExpertV11Product, requireExpertV11, type ExpertV11Product } from './saju-expert-v11-consumption.js';
@@ -85,8 +86,15 @@ export function loadPinnedExpertV11V3(root = pinnedExpertV11V3Root()) {
     && engine.SERVICE_MAX_MONTHS === 120 && engine.MAX_DELIVERY_BYTES === EXPERT_V11_V3_PACKET_LIMIT, 'EXPERT_V11_V3_CONTRACT_MISMATCH');
   return engine;
 }
-export function v3PeriodPolicy(product: ExpertV11Product, context: string | undefined, months: number) {
-  admitExpertV11Product(product, context);
+export function v3PeriodPolicy(product: ExpertV11Product, context: string | undefined, months: number, editorialProductId?:string) {
+  const rows=admitExpertV11Product(product, context);
+  if(editorialProductId!==undefined){
+    const editorial=getEditorialProductV2(editorialProductId);
+    const exact=editorial.domain===product.domain&&(editorial.route==='specialist'||editorial.route==='seasonal')&&
+      product.chapterId===(editorial.kind==='base'||editorial.route==='seasonal'?null:editorial.id)&&
+      rows.length===editorial.engineIds.length&&rows.every(row=>editorial.engineIds.includes(row.id));
+    return {engineInput:Number.isInteger(months)&&months>=1&&months<=120,isolatedCandidate:exact&&context===undefined&&months===12,productionAllowed:false as const,maySell:false as const};
+  }
   const candidates = product.chapterId === null ? [1,12]
     : context === undefined && product.chapterId === 'wealth.invest' ? [1,3,6,12,36,60,120]
     : context === 'married_couple' && product.chapterId === 'marriage.conjugal' ? [1,12,36,60,120] : [1];
@@ -112,7 +120,7 @@ export function expertV11V3RequestFor(binding: ExpertV11Binding & {editorialProd
   requireExpertV11(b.target.kind === 'base' || b.target.kind === 'chapter', 'EXPERT_V11_PRODUCT_UNAVAILABLE');
   const product = v3EngineProductFor(b);
   const rows = admitExpertV11Product(product,b.relationshipContext);
-  requireExpertV11(v3PeriodPolicy(product,b.relationshipContext,b.period.monthCount).isolatedCandidate, 'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
+  requireExpertV11(v3PeriodPolicy(product,b.relationshipContext,b.period.monthCount,b.editorialProductId).isolatedCandidate, 'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
   requireExpertV11(Number.isInteger(b.period.startMonth.year) && b.period.startMonth.year >= 1801 && b.period.startMonth.year <= 2299
     && Number.isInteger(b.period.startMonth.month) && b.period.startMonth.month >= 1 && b.period.startMonth.month <= 12
     && b.period.startMonth.year*12+b.period.startMonth.month-1+b.period.monthCount <= 2300*12
