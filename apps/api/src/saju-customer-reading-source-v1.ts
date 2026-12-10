@@ -78,7 +78,7 @@ export function projectCustomerReadingSourceV1(input:Input):Result{
   });
   return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,
    scope:'single',period:source.period,engineCommit:source.engineCommit,sourceHash:source.sourceHash,chapters,coverageSummary:coverageSummary(chapters),
-   sourceData:{natal:source.natal,sourceRows:source.sourceRows,sections:source.sections},sourceAuthority:'isolated_research_preview',
+   sourceData:{snapshotId:source.snapshotId,calculationHash:source.calculationHash,natal:source.natal,sourceRows:source.sourceRows,sections:source.sections},sourceAuthority:'isolated_research_preview',
    authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
  }
  requireExpertV11((product.route==='pair'||product.route==='temporal')&&'independent' in input&&independentProductId(product.id),'CUSTOMER_READING_SOURCE_ROUTE');
