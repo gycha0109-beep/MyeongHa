@@ -116,6 +116,9 @@ async function generateSingleChartSources(){
  const tempRoot=v3TemporaryRoot(),result={};
  try{
   for(const person of people){
+   const chosen=CASES.find(c=>c.id===person.id);
+   const ids=[...(chosen.base?[BASE]:[]),...chosen.deep];
+   if(ids.length===0)continue;
    const request={version:EXPERT_V11_V3_REQUEST,mode:'isolated_service_delivery',
     requestId:randomUUID(),attemptId:randomUUID(),requesterRef:'synthetic-'+person.id,
     referenceDateTime:'2026-12-10T00:00:00.000Z',period:{startMonth:{year:2026,month:12},monthCount:12},
@@ -127,8 +130,7 @@ async function generateSingleChartSources(){
    const {archive,delivery}=engine.openStoredServiceArchive(directory);
    assert.equal(engine.verifyServiceReceipt(delivery.receipt,request,trust,authorization),true);
    const reader=engine.openVerifiedServiceDelivery(delivery.receipt,delivery.packets,archive,request,trust,authorization);
-   const chosen=CASES.find(c=>c.id===person.id);
-   const ids=[...(chosen.base?[BASE]:[]),...chosen.deep],products={};
+   const products={};
    for(const productId of ids){
     const product=getEditorialProductV2(productId);
     const chapterId=product.kind==='base'?null:product.engineIds[0];
