@@ -1,3 +1,4 @@
+import { getEditorialProductV2 } from '../../domain/src/saju-editorial-products-v2.js';
 import { narrativeUiCopy } from './narrative-localization.js';
 import { describe, it, expect } from 'vitest';
 import { MyeongHaApiClientV1 } from './http.js';
@@ -71,6 +72,19 @@ describe('V1.1 isolated preview user boundary',()=>{
   expect(()=>projectExpertV11Preview({artifact:a,sections:[{...rows[0]!,state:'guaranteed'},...rows.slice(1)]},v11)).toThrow();
   expect(()=>projectExpertV11Preview({artifact:a,sections:[{...rows[0]!,evidenceIds:['invalid']},...rows.slice(1)]},v11)).toThrow();
   expect(()=>projectExpertV11Preview({artifact:a,sections:[...rows.slice(1),rows[0]!]},v11)).toThrow();
+ });
+ it('renders the exact purchased editorial manuscript without exposing evidence metadata',()=>{
+  const p=getEditorialProductV2('wealth.base');
+  const owned={...v11,editorialProductId:p.id};
+  const editorial={version:'customer-editorial-writer-v1',productId:p.id,character:p.character,sourceHash:'a'.repeat(64),promptHash:'b'.repeat(64),previewOnly:true,maySell:false,sections:p.sections.map(s=>({id:s.id,title:s.title,summary:'핵심 결론',keyPoint:'핵심 문장',reflectionQuestion:'최근 경험은 어떠셨나요?',paragraphs:['개인 해설 본문'],evidenceIds:['a'.repeat(64)]}))};
+  const artifact={...a,period:{monthCount:12},editorial};
+  const result=projectExpertV11Preview({artifact,sections:[]},owned);
+  expect(result.map(s=>s.id)).toEqual(p.sections.map(s=>s.id));
+  expect(result[0]?.summary).toBe('핵심 결론');
+  expect(result[0]).not.toHaveProperty('evidenceIds');
+  expect(()=>projectExpertV11Preview({artifact,sections:[]},v11)).toThrow();
+  expect(()=>projectExpertV11Preview({artifact:{...artifact,period:{monthCount:1}},sections:[]},owned)).toThrow();
+  expect(()=>projectExpertV11Preview({artifact:a,sections:rows},owned)).toThrow();
  });
  it('requires both directions for a pair preview',()=>{
   const pair={...v11,specialtyId:'romance' as const,chapterId:'romance.develop'};
