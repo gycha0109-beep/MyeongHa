@@ -12,7 +12,6 @@ import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
 
 const items = [
   { key: 'saju', label: '사주' },
-  { key: 'face', label: '관상' },
 ] as const satisfies ReadonlyArray<{ key: MobileReadingSubtab; label: string }>;
 
 export function ReadingSubnav() {

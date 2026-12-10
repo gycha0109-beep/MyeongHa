@@ -1,5 +1,5 @@
 import { parseChatThreadIdV1 } from '@myeongha/api-client';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ImageBackground, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
@@ -115,7 +115,9 @@ function ValidChatThread({ threadId }: { threadId: string }) {
   );
 }
 
-export default function ChatThreadScreen() {
+export default function ChatThreadScreen() { return <Redirect href="/narrative" />; }
+
+export function HeldChatThreadScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { threadId: routeThreadId } = useLocalSearchParams<{ threadId?: string | string[] }>();
   const threadId = resolveThreadId(routeThreadId);

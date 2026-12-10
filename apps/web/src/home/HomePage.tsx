@@ -81,10 +81,10 @@ export function HomePage() {
 
       <section className="mhx-characters" aria-labelledby="mhx-characters-title">
         <div className="mhx-characters-intro">
-          <span className="mhx-small-label">✧ 명하의 이야기 동행자</span>
-          <h2 id="mhx-characters-title">당신의 이야기를<br />들어줄 사람이 있어요</h2>
-          <p>각기 다른 시선으로, 당신의 고민에 귀 기울이는 명하의 캐릭터를 만나보세요.</p>
-          <a className="mhx-primary-link mhx-compact-link" href="chat-hub.html">인물 둘러보기 <span aria-hidden="true">→</span></a>
+          <span className="mhx-small-label">✧ 명하의 전문 해설</span>
+          <h2 id="mhx-characters-title">당신의 삶을 읽는<br />아홉 가지 시선</h2>
+          <p>각기 다른 전문 분야에서 사주를 해설하는 명하의 캐릭터를 만나보세요.</p>
+          <a className="mhx-primary-link mhx-compact-link" href="narrative.html">전문 해설 둘러보기 <span aria-hidden="true">→</span></a>
         </div>
         <div className="mhx-character-list">
           {featuredReaders.map((reader) => (
@@ -98,7 +98,7 @@ export function HomePage() {
               </div>
               <div className="mhx-character-footer">
                 <p>{reader.tone}</p>
-                <a href={reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'}>대화 살펴보기 <span aria-hidden="true">→</span></a>
+                <a href="narrative.html">전문 해설 보기 <span aria-hidden="true">→</span></a>
               </div>
             </article>
           ))}

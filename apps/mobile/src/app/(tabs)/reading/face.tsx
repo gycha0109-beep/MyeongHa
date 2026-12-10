@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -41,7 +41,9 @@ function sizeLabel(bytes: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 }
 
-export default function FaceScreen() {
+export default function FaceScreen() { return <Redirect href="/reading" />; }
+
+export function HeldFaceScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
   const { colors } = useMobileTheme();

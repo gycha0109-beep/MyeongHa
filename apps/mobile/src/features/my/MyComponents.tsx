@@ -347,7 +347,6 @@ export function MyBirthEmptyCard() {
 const flowItems = Object.freeze([
   { route: '/reading', symbol: '命', kicker: 'SAJU', title: '내 사주', body: '현재 명식 계산을 확인합니다.' },
   { route: '/records', symbol: '▤', kicker: 'RECORDS', title: '기록', body: '현세록, 지난 읽기와 기억을 확인합니다.' },
-  { route: '/chat', symbol: '◌', kicker: 'CHAT', title: '대화', body: '대화 허브로 이동합니다.' },
 ] as const);
 
 export function MyFlowCards() {
