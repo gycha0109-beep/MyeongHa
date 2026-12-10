@@ -8,7 +8,7 @@ import type { ExpertV11Purchase } from './saju-expert-v11-issuance.js';
 
 const schema = 'expert_v11_foundation_private';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
-export type ExpertV11Spec = Omit<ExpertV11Binding, 'attemptId' | 'subjectId'> & { consentId?: string };
+export type ExpertV11Spec = Omit<ExpertV11Binding, 'attemptId' | 'subjectId'> & { consentId?: string; editorialProductId?:string };
 export type ExpertV11Job = {
   id: string; user_id: string; subject_id: string; spec: ExpertV11Spec; lease: string | null;
   state: 'queued' | 'running' | 'ready' | 'held' | 'denied';
