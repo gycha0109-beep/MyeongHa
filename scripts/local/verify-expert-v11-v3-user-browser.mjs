@@ -331,6 +331,51 @@ if(temporalAndroid){
   await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
   assert.equal((await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base')).status,404);
   mark('editorial-other-owner-denied');
+  if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only'){
+   const prefix='/__narrative_rehearsal/independent/';
+   for(const id of ['relationship','compatibility']){
+    await nav('narrative.html?view=detail&product='+id,'document.querySelector("[data-testid=independent-consent]")!==null');
+    await click('[data-testid=independent-consent]');
+    await wait('document.querySelector("[data-testid=independent-revoke]")!==null');
+   }
+   await switchUser(process.env.MYEONGHA_REHEARSAL_EMAIL);
+   const independentItems=[];
+   for(const id of ['relationship','compatibility','year','month']){
+    await nav('narrative.html?view=detail&product='+id,'document.querySelector("[data-testid=independent-buy]")!==null');
+    const titles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+    assert.ok(titles.length>0);
+    await click('[data-testid=independent-buy]');
+    await wait('document.querySelector("[data-testid=independent-generate]")!==null');
+    await click('[data-testid=independent-generate]');
+    const issued=await until(async()=>{
+     const response=await api(prefix+'library');assert.equal(response.status,200);
+     const item=response.body.data.find(x=>x.productId===id);
+     if(item&&['held','terminal_failed','revoked'].includes(item.status))throw Error('INDEPENDENT_ISSUANCE_HELD_'+id);
+     return item?.status==='ready'?item:null;
+    },'independent ready '+id,1200000);
+    independentItems.push(issued);
+    await nav('narrative.html?view=reader&product='+id+'&reading='+issued.readingId,'document.querySelectorAll(".narrative-reader section").length>0');
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)'),titles);
+    assert.equal(await evaluate('document.querySelectorAll(".narrative-reader [data-source-state]").length'),0);
+    await shot('independent-reader-'+id);
+    if(existsSync(file))rmSync(file);
+    await click('[data-testid=independent-pdf-download]');
+    await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','independent PDF '+id,30000);
+    mark('independent-ui-purchase-reader-pdf-'+id,{sections:titles.length,bytes:readFileSync(file).length});
+   }
+   await nav('narrative.html?view=library','Array.from(document.querySelectorAll(".narrative-card h3")).length>=4');
+   await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
+   for(const item of independentItems)assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:item.productId,readingId:item.readingId}))).status,404);
+   await nav('narrative.html?view=detail&product=relationship','document.querySelector("[data-testid=independent-revoke]")!==null');
+   await click('[data-testid=independent-revoke]');
+   await wait('document.querySelector("[data-testid=independent-revoke]")===null');
+   await switchUser(process.env.MYEONGHA_REHEARSAL_EMAIL);
+   const pair=independentItems.find(x=>x.productId==='relationship');
+   assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:pair.productId,readingId:pair.readingId}))).status,404);
+   const compatibility=independentItems.find(x=>x.productId==='compatibility');
+   assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:compatibility.productId,readingId:compatibility.readingId}))).status,200);
+   mark('independent-ui-owner-and-consent-boundary');
+  }
  }else{
  await nav('narrative.html','document.querySelectorAll(".narrative-character").length===9');await shot('web-catalog');
  const birth=await api('/api/me/birth-profile');assert.equal(birth.status,200);assert.ok(birth.body.data.birthProfile.currentRevision.revisionId);mark('web-birth-profile');
