@@ -43,5 +43,5 @@ process.once('message',async input=>{
   const metrics={generatedMs,verifiedMs,peakRssKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,rawBytes:archive.raw.byteLength,
     compressedRawBytes:archive.raw.compressedBytes,packets:delivery.packets.size,maxPacketBytes,packetBytes,projection,...await inventory(input.directory)};
   process.send({metrics},()=>process.disconnect());
- }catch{process.exitCode=1;process.send({error:'EXPERT_V11_V3_CHILD_FAILED'},()=>process.disconnect())}
+ }catch(error){process.exitCode=1;process.send({error:'EXPERT_V11_V3_CHILD_FAILED',detail:error instanceof Error?error.message:'UNKNOWN_CHILD_ERROR'},()=>process.disconnect())}
 });
