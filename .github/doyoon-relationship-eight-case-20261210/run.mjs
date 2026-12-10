@@ -129,7 +129,6 @@ async function generateSingleChartSources(){
     domains:[product.domain],chapters:product.engineIds};
    const authorization=engine.authorizeServiceRequest(request,trust,requestKeys.privateKey);
    const jobId=randomUUID(),spoolRoot=v3TemporaryRoot(jobId),directory=join(spoolRoot,'delivery');
-   mkdirSync(directory,{recursive:true});
    try{
     await executeV3Child({operation:'generate',directory,request,authorization},{
      trust,engineSigningKey:engineKeys.privateKey,heartbeat:async()=>{},spool:{root:spoolRoot,jobId}
