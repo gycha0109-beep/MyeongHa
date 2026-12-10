@@ -47,11 +47,12 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  ensure(preview.source.sections.length===p.sections.length&&design.sections.length===p.sections.length,'EDITORIAL_WRITER_OUTLINE');
  const evidence=new Map(preview.source.evidence.map(e=>[e.id,e.rows]));
  const unique=new Map<string,{id:string;data:unknown}>();
+ const references=new Map<string,Map<string,string[]>>();
  const allowed=new Map<string,string[]>();
  const sections=preview.source.sections.map((s,i)=>{
   const expected=p.sections[i],q=design.sections[i];
   ensure(expected&&q&&s.id===expected.id&&s.title===expected.title&&q.sectionId===expected.id&&q.title===expected.title,'EDITORIAL_WRITER_OUTLINE');
-  const ids:string[]=[];
+  const ids:string[]=[];const refs=new Map<string,string[]>();
   for(const original of s.evidenceIds){
    const rows=evidence.get(original);
    ensure(rows&&rows.length,'EDITORIAL_WRITER_EVIDENCE_MISSING');
@@ -63,9 +64,11 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
     let e=unique.get(hash);
     if(!e){e={id:'E'+(unique.size+1),data};unique.set(hash,e);}
     if(!ids.includes(e.id))ids.push(e.id);
+    const originals=refs.get(e.id)??[];
+    if(!originals.includes(original))refs.set(e.id,[...originals,original]);
    }
   }
-  allowed.set(s.id,ids);
+  allowed.set(s.id,ids);references.set(s.id,refs);
   return {id:s.id,title:s.title,mode:s.mode,coverage:s.coverage,sourceStatus:s.sourceStatus,missingSources:s.missingSources,
    ...(s.season?{season:s.season}:{}),questions:q.questions,evidenceIds:ids,
    ...('seasonalSelection' in s?{seasonalSelection:compact(s.seasonalSelection)}:{}),
@@ -79,19 +82,20 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  '출력 JSON: {"sections":[{"id":"목차 ID","summary":"핵심 결론","keyPoint":"핵심 한 문장","reflectionQuestion":"고객의 경험을 확인할 질문","paragraphs":["본문"],"evidenceIds":["E1"]}]}. 정확한 목차 순서와 ID를 유지한다. 사용한 근거는 해당 목차의 허용 ID만 명시한다. 근거가 없는 목차에는 허위 판단 대신 한계를 설명한다.'
  ].join('\n\n');
  const user=JSON.stringify({product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(preview.source.context),evidence:[...unique.values()]});
- return {system,user,allowed,promptHash:expertV11Digest({system,user})};
+ return {system,user,allowed,references,promptHash:expertV11Digest({system,user})};
 }
 const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
 function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)}
 export function admitCustomerEditorialOutput(preview:Preview,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,output:unknown):CustomerEditorialManuscript{
  const p=getEditorialProductV2(preview.productId);
  ensure(record(output)&&Array.isArray(output.sections)&&output.sections.length===p.sections.length,'EDITORIAL_OUTPUT_OUTLINE');
+ const outputSections=output.sections as unknown[];
  const sections=p.sections.map((s,i)=>{
-  const x=output.sections[i] as unknown;
+  const x=outputSections[i];
   ensure(record(x)&&x.id===s.id&&prose(x.summary)&&prose(x.keyPoint)&&prose(x.reflectionQuestion)&&Array.isArray(x.paragraphs)&&x.paragraphs.length>0&&x.paragraphs.every(prose)&&Array.isArray(x.evidenceIds),'EDITORIAL_OUTPUT_SECTION');
   const permitted=prompt.allowed.get(s.id)??[];
   ensure(x.evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(x.evidenceIds).size===x.evidenceIds.length&&(permitted.length===0||x.evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
-  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],evidenceIds:x.evidenceIds as string[]};
+  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],evidenceIds:[...new Set((x.evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
  });
  return {version:CUSTOMER_EDITORIAL_WRITER_VERSION,productId:p.id,character:p.character,sourceHash:preview.source.sourceHash,promptHash:prompt.promptHash,sections,previewOnly:true,maySell:false};
 }
