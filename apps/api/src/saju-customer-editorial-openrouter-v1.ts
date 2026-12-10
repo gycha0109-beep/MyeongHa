@@ -19,7 +19,7 @@ export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config)
   ensure(inputBound<=500000&&maxTokens>=1024,'EDITORIAL_PROVIDER_BUDGET_OR_INPUT_LIMIT');
   const body=JSON.stringify({model:CUSTOMER_EDITORIAL_MODEL,messages:[{role:'system',content:input.system},{role:'user',content:input.user}],temperature:0.7,max_tokens:maxTokens,stream:false,response_format:{type:'json_object'},reasoning:{enabled:false},provider:{max_price:{prompt:0.30,completion:1.20},allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}});
   dispatched=true;
-  const response=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+config.apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(240000)});
+  const response=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+config.apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(150000)});
   ensure(response.ok&&response.body&&response.headers.get('content-type')?.toLowerCase().includes('application/json'),'EDITORIAL_PROVIDER_HTTP_FAILURE');
   const reader=response.body.getReader(),chunks:Uint8Array[]=[];
   let size=0;
