@@ -32,7 +32,7 @@ export function admitV3Spec(spec:V3Spec){
   const editorial=getEditorialProductV2(spec.editorialProductId);
   requireExpertV11((editorial.route==='specialist'||editorial.route==='seasonal')&&editorial.domain===product.domain,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
  }
- requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
+ requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount,spec.editorialProductId).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
  requireExpertV11(spec.counterpartRevisionId===undefined?spec.relationshipContext===undefined&&spec.consentId===undefined:
  uuid.test(spec.counterpartRevisionId)&&spec.counterpartRevisionId!==spec.birthRevisionId&&typeof spec.consentId==='string'&&uuid.test(spec.consentId)&&typeof spec.relationshipContext==='string',
  'EXPERT_V11_PAIR_CONSENT_REQUIRED');
