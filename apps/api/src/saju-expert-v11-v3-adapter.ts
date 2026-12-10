@@ -213,6 +213,7 @@ export async function executeV3Child(input:ChildInput, config:{ trust:V3Trust; e
       if(message&&typeof message==='object'&&'stage' in message&&message.stage==='generation-started'&&config.spool&&input.operation==='generate'){
         try{requireExpertV11(child.pid,'EXPERT_V11_V3_SPOOL_ENGINE_PID');writeFileSync(join(config.spool.root,'generation-started.json'),JSON.stringify({pid:child.pid}),{flag:'wx',mode:0o600})}catch(e){stop(e instanceof Error?e:Error('EXPERT_V11_V3_SPOOL_MARKER'))}
       }else if(message&&typeof message==='object'&&'metrics' in message)metrics=message.metrics as V3ChildMetrics;
+      else if(message&&typeof message==='object'&&'error' in message)stop(Error(String('detail' in message?message.detail:message.error)));
       else stop(Error('EXPERT_V11_V3_CHILD_REJECTED'));
     });
     child.on('error',e=>stop(e));
