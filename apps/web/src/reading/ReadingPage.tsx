@@ -1,5 +1,6 @@
 import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
+import { SajuEditorialCatalog } from './SajuEditorialCatalog.js';
 import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
 import {BusinessPartnerPreviewForm,type BusinessPartnerPreviewPort} from './BusinessPartnerPreviewForm.js';
@@ -21,6 +22,7 @@ const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts;businessPartnerPreview?:BusinessPartnerPreviewPort } = {}) {
+  const editorialProductId=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('product');
   const resumedPreview = typeof window === 'undefined' ? null : resumePreviewHrefV1(window.location.search);
   // Preserve historic detail URLs in the route layer, but do not surface the
   // retired general-natal product through the present Home/Saju catalogs.
@@ -46,7 +48,7 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
 
   return (
     <div className="gm-shell">
-      <a href="narrative.html" className="saju-primary-button">전문 분야별 사주 해설</a>
+      <a href="#saju-design-products-title" className="saju-primary-button">전문 분야별 사주 해설</a>
       <h1 className="gm-page-title saju-design-sr-title">사주</h1>
       <div className="saju-status" id="saju-status" role="status">내 사주를 확인하는 중입니다…</div>
       <button id="saju-calculation-retry" className="saju-calculation-retry" type="button" hidden>
@@ -176,9 +178,9 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
           </section>
         </div>
 
-        <section className="saju-design-products" aria-labelledby="saju-design-products-title">
-          <h2 id="saju-design-products-title">사주 해석 상품</h2>
-          <p>2026년 11월 6일 확정된 단품·관계 비교·패키지 구성과 가격입니다. 아래 상태는 현재 화면에서 확인 가능한 풀이 경로를 뜻하며, 준비 중 항목은 개인 풀이가 완성된 것처럼 표시하지 않습니다.</p>
+        {approvedCheckout!==undefined&&(<section className="saju-design-products" aria-labelledby="legacy-saju-test-title">
+          <h2 id="legacy-saju-test-title">기존 구매 호환성 · 관리자 테스트</h2>
+          <p>기존 거래 및 발급 호환성 확인 전용입니다. 신규 상품 목록이나 판매 조건이 아닙니다.</p>
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
           )}
@@ -216,22 +218,12 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
               </div>
             </section>
           ))}
-        </section>
-
-        <section className="saju-design-example" aria-labelledby="saju-design-example-title">
-          <div className="saju-design-example-copy">
-            <h2 id="saju-design-example-title">보고서 구성 미리보기 <span>구성 예시</span></h2>
-            <p>공식 보고서는 구매한 상품의 해석 범위에 따라 목차와 근거가 구성됩니다. 이 영역은 실제 개인별 결과가 아닌 문서 구성 안내입니다.</p>
-          </div>
-          <div className="saju-design-example-sheet" aria-label="공식 보고서 구성 예시. 개인별 해석이 아닙니다.">
-            <h3>1. 핵심 해석 및 명식 근거</h3>
-            <p>개인별 공식 해석 · 주제별 상세 내용 · 근거와 한계 · 발행 버전 · 기록 재열람</p>
-          </div>
-        </section>
+        </section>)}
 
         <div className="saju-design-preview-link"><span>지금 확인할 수 있는 무료 개인별 사주 프리뷰</span><a href={resumedVisibleTopic ?? '#saju-design-products-title'}>{resumedVisibleTopic ? '선택한 해석 이어보기 →' : '주제별 해석 살펴보기 →'}</a></div>
         <span id="saju-flow-year" hidden aria-hidden="true" />
       </section>
+      <SajuEditorialCatalog selectedId={editorialProductId}/>
     </div>
   );
 }

@@ -447,3 +447,5 @@ html[data-theme="dark"] .saju-preview-entry p { color: #d6c3ca; }
 }
 .saju-calculation-retry[hidden] { display: none; }
 .saju-calculation-retry:focus-visible { outline: 3px solid #ae6685; outline-offset: 3px; }
+
+.saju-editorial-detail{display:grid;gap:12px;margin:18px 0}.saju-editorial-detail header{display:flex;gap:16px;align-items:center}.saju-editorial-detail header img{object-fit:cover;border-radius:14px}.saju-editorial-detail li{line-height:1.8;margin:4px 0}.saju-editorial-detail button:disabled{opacity:.65;cursor:not-allowed}.saju-editorial-product-card a{display:inline-flex;min-height:44px;align-items:center}.saju-editorial-product-card p{overflow-wrap:anywhere}
