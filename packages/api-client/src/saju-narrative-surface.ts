@@ -139,7 +139,7 @@ export async function readNarrativeLibrary(client:MyeongHaApiClientV1,bearer:str
      (r.status!=='purchased'&&!NARRATIVE_JOB_STATES.includes(r.status as SajuNarrativeJobStatusV1['status']))||
      (r.engineVersion!==undefined&&r.engineVersion!==EXPERT_V11_PREVIEW)||
      typeof r.purchasedAt!=='string'||!Number.isFinite(Date.parse(r.purchasedAt)))return invalid();
-  const editorial=r.editorialProductId===undefined?undefined:SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===r.editorialProductId&&p.route==='specialist'&&p.domain===specialtyId&&(p.kind==='base'?r.chapterId===null:r.chapterId===p.id));
+  const editorial=r.editorialProductId===undefined?undefined:SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===r.editorialProductId&&(p.route==='specialist'||p.route==='seasonal')&&p.domain===specialtyId&&(p.kind==='base'?r.chapterId===null:r.chapterId===p.id));
   if(r.editorialProductId!==undefined&&(!editorial||r.engineVersion!==EXPERT_V11_PREVIEW))return invalid();
   let retention:NarrativeRetention|undefined;
    if(r.retention!==undefined){
@@ -261,13 +261,13 @@ export function projectExpertV11Preview(data:SajuNarrativeReaderResponseV1,item:
  if(item.engineVersion!==EXPERT_V11_PREVIEW||item.status!=='ready'||!item.jobId||
     a.engineVersion!==EXPERT_V11_PREVIEW||a.authority!=='preview_only'||a.readingId!==item.readingId||
     a.jobId!==item.jobId||a.version!=='myeongha-expert-v11-narrative-v1'||
-    !product||product.domain!==item.specialtyId||product.chapterId!==item.chapterId||
+    !product||product.domain!==item.specialtyId||product.chapterId!==(item.editorialProductId==='health.seasonal'&&item.chapterId==='health.seasonal'?null:item.chapterId)||
     !period||!['single','pair'].includes(String(a.scope)))return invalid();
  if(a.editorial!==undefined){
   const e=a.editorial as Record<string,unknown>|null;
   const p=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===e?.productId);
   if(!e||!p||item.editorialProductId!==p.id||e.version!=='customer-editorial-writer-v1'||e.previewOnly!==true||e.maySell!==false||
-     p.route!=='specialist'||p.domain!==item.specialtyId||(p.kind==='base'?item.chapterId!==null:item.chapterId!==p.id)||
+     (p.route!=='specialist'&&p.route!=='seasonal')||p.domain!==item.specialtyId||(p.kind==='base'?item.chapterId!==null:item.chapterId!==p.id)||
      p.character!==e.character||period.monthCount!==12||a.scope!=='single'||data.sections.length!==0||
      typeof e.sourceHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.sourceHash))||typeof e.promptHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.promptHash))||
      !Array.isArray(e.sections)||e.sections.length!==p.sections.length)return invalid();
