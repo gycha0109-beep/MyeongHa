@@ -171,7 +171,7 @@ export class IndependentEditorialWorker{
     const compressed=gzipSync(raw);raw.fill(0);
     requireExpertV11(compressed.length>0&&compressed.length<=64*1024*1024,'INDEPENDENT_ARCHIVE_LIMIT');
     const parts:Buffer[]=[];for(let i=0;i<compressed.length;i+=480000)parts.push(compressed.subarray(i,i+480000));
-    const manifest=signed(manifestVersion,{version:manifestVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,engineCommit:source.engineCommit,compressedHash:digestBytes(compressed),partHashes:parts.map(digestBytes),officialIssueAuthorized:false as const,maySell:false as const},issuer);
+    const manifest=signed<Manifest>(manifestVersion,{version:manifestVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,engineCommit:source.engineCommit,compressedHash:digestBytes(compressed),partHashes:parts.map(digestBytes),officialIssueAuthorized:false as const,maySell:false as const},issuer);
     checkManifest(scope,manifest,issuer);
     await tx(async c=>{
      await c.query("insert into "+schema+".independent_editorial_archive(job_id,manifest_hash,proof,part_count) values($1,$2,$3,$4)",[job.id,expertV11Digest(manifest),JSON.stringify(manifest),parts.length]);
@@ -184,7 +184,7 @@ export class IndependentEditorialWorker{
     compressed.fill(0);
     const editorial=await generateCustomerEditorialManuscript(preview,provider);
     const body:IndependentEditorialArtifact={version:INDEPENDENT_EDITORIAL_DELIVERY,authority:'preview_only',productId,scope:source.scope,period:source.period,editorial,sections:[]};
-    const issue=signed(issuanceVersion,{version:issuanceVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,sourceManifestHash:expertV11Digest(manifest),artifactHash:expertV11Digest(body),officialIssueAuthorized:false as const,maySell:false as const},issuer);
+    const issue=signed<Issuance>(issuanceVersion,{version:issuanceVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,sourceManifestHash:expertV11Digest(manifest),artifactHash:expertV11Digest(body),officialIssueAuthorized:false as const,maySell:false as const},issuer);
     const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity:cryptoIdentity(scope,source.sourceHash),plaintext:JSON.stringify(body),keyProvider:keys});
     await readBody(scope,issue,encrypted,issuer,keys,manifest);
     await tx(async c=>{
