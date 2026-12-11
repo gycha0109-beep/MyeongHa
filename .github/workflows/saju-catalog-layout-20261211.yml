@@ -1,0 +1,32 @@
+name: Saju catalog browser layout
+on:
+  push:
+    branches: [release/saju-catalog-frontend-only-20261211]
+    paths:
+      - 'apps/web/src/reading/**'
+      - 'scripts/verify-editorial-catalog-layout.mjs'
+      - '.github/workflows/saju-catalog-layout-20261211.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:web
+      - run: npx --no-install vitest run apps/web/src/reading/saju-approved-checkout-ui.test.tsx
+      - run: node scripts/verify-editorial-catalog-layout.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: editorial-catalog-layout
+          path: artifacts/editorial-layout
+          if-no-files-found: warn
+          retention-days: 7
