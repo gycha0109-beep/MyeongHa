@@ -206,6 +206,22 @@ export class ExpertV11FoundationPostgres {
     });
   }
 
+  /** Two bounded workers may run in the same disposable database; legacy workers
+   * take the original exclusive lock and cannot overlap either slot. */
+  async withBoundedWorkerSlot<T>(operation: () => Promise<T>) {
+    requireExpertV11(this.role==='worker'&&process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
+      &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only','EXPERT_V11_PARALLEL_TRIAL_ONLY');
+    return this.transaction(async c=>{
+      const {rows:[gate]}=await c.query("select pg_try_advisory_xact_lock_shared(hashtext('myeongha-expert-v11-engine-slot-v1')) acquired");
+      if(!gate?.acquired)return 'idle' as const;
+      for(const slot of [1,2]){
+        const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-bounded-slot-v1'),$1::integer) acquired",[slot]);
+        if(lock?.acquired)return operation();
+      }
+      return 'idle' as const;
+    });
+  }
+
   async fence(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>) {
     const result = await c.query(`select id from ${schema}.job
       where id=$1 and lease=$2 and state='running' and lease_until>clock_timestamp() for update`, [job.id, job.lease]);

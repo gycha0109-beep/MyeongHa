@@ -1,5 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import { freemem } from 'node:os';
 import { mkdir } from 'node:fs/promises';
 import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
@@ -79,6 +80,17 @@ export class ExpertV11V3Worker{
  }
  private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
  async runOnce(){
+  const trial=process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
+   &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only';
+  if(trial&&freemem()>=6*1024**3){
+   const result=await this.db.foundation.withBoundedWorkerSlot(async()=>{
+    // Recheck after acquiring the slot. Keep extra headroom for the parent and the other engine.
+    if(freemem()<6*1024**3)return 'idle' as const;
+    const job=await this.db.claim(true);
+    return job?this.runClaimed(job):'idle' as const;
+   });
+   if(result!=='idle')return result;
+  }
   return this.db.foundation.withWorkerSlot(async()=>{
    const job=await this.db.claim();
    if(!job)return 'idle' as const;
@@ -179,6 +191,11 @@ export class ExpertV11V3Worker{
    return 'ready';
   }catch(e){
    if(e instanceof Error&&['EXPERT_V11_V3_SPOOL_OWNER_ACTIVE','EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE'].includes(e.message))return 'deferred' as const;
+   // Temporary resource shortage before any durable attempt must not consume a purchase.
+   // After reservation/dispatch, keep the existing conservative hold/recovery rules.
+   if(e instanceof Error&&e.message==='EXPERT_V11_V3_RESOURCE_PREFLIGHT'
+     &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only'
+     &&await this.db.transaction(c=>this.db.deferUnstarted(c,job)))return 'deferred' as const;
    const state=denied(e)?'denied':'held';
    // Fence before cleanup: a stale worker cannot delete another worker's data.
    await this.db.transaction(async c=>{await this.db.foundation.fence(c,job);await this.archive.discardPending(c,job.id);await this.db.foundation.finish(c,job,state)});

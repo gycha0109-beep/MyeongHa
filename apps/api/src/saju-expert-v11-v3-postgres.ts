@@ -85,13 +85,25 @@ export class ExpertV11V3Postgres {
   requireExpertV11(job,'EXPERT_V11_JOB_UNAVAILABLE');
   return {job,scope:await this.scope(c,job)};
  }
- claim(){
+ claim(bounded=false){
   requireExpertV11(this.role==='worker','EXPERT_V11_RUNTIME_ROLE_MISMATCH');
+  if(bounded)requireExpertV11(process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only','EXPERT_V11_PARALLEL_TRIAL_ONLY');
   return this.transaction(async c=>{
    await c.query("select pg_advisory_xact_lock(hashtext('myeongha-expert-v11-queue-v1'))");
-   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select id from "+schema+".job where spec->>'deliveryVersion'=$3 and (state='queued' or (state='running' and lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job where state='running' and lease_until>clock_timestamp()) order by created_at,id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
+   // Keep the historical exclusive path unchanged. Trial claims only new, paid
+   // single-person editorial jobs; recovery and independent/pair/long jobs remain serial.
+   const eligibility=(alias:string)=>alias+".spec->>'deliveryVersion'=$3 and "+alias+".spec ? 'editorialProductId' and "+alias+".spec#>>'{period,monthCount}'='12' and not ("+alias+".spec ?| array['counterpartRevisionId','consentId','relationshipContext'])";
+   const selector=bounded
+    ? "j.state='queued' and "+eligibility('j')+" and (select count(*) from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())<2 and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp() and (a.subject_id=j.subject_id or not coalesce(("+eligibility('a')+"),false)))"
+    : "j.spec->>'deliveryVersion'=$3 and (j.state='queued' or (j.state='running' and j.lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())";
+   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select j.id from "+schema+".job j where "+selector+" order by j.created_at,j.id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
    return job;
   });
+ }
+ async deferUnstarted(c:PoolClient,job:V3Job){
+  await this.foundation.fence(c,job);
+  const r=await c.query("update "+schema+".job j set state='queued',lease=null,lease_until=null where j.id=$1 and not exists(select 1 from "+schema+".v3_attempt a where a.job_id=j.id) and not exists(select 1 from "+schema+".v3_archive a where a.job_id=j.id) and not exists(select 1 from "+schema+".dispatch a where a.job_id=j.id) and not exists(select 1 from "+schema+".artifact a where a.job_id=j.id)",[job.id]);
+  return r.rowCount===1;
  }
  async refresh(c:PoolClient,job:V3Job,expected?:V3Scope){
   const scope=await this.scope(c,job);
