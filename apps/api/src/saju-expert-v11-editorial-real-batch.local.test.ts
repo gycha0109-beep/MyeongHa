@@ -8,7 +8,7 @@ import type { ChapterId } from './saju-expert-v11-service-adapter.js';
 import type { ExpertV11Product } from './saju-expert-v11-consumption.js';
 import {
   loadPinnedExpertV11V3, v3Trust, executeV3Child, v3TemporaryRoot, v3Cleanup,
-  EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, type V3Request
+  EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, v3ResourceProfile, type V3Request
 } from './saju-expert-v11-v3-adapter.js';
 import { assembleEditorialPlanV2 } from './saju-expert-v11-editorial-plan-v2.js';
 
@@ -70,7 +70,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
     };
     console.log('EDITORIAL_BATCH_BEGIN '+JSON.stringify({domains,periodMonths,products:products.length,chapters:chapters.length}));
     const authorization = engine.authorizeServiceRequest(request, trust, requestKeys.privateKey);
-    const root = v3TemporaryRoot();
+    const root = v3TemporaryRoot(undefined,request);
     const directory = join(root, 'delivery');
     const started = Date.now();
     let heartbeatCount = 0;
@@ -184,10 +184,12 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         fields: results.reduce((n, r) => n + Number(r.fields), 0),
         nativeTexts: results.reduce((n, r) => n + Number(r.nativeTexts), 0),
         coverage,
+        resourceProfile:v3ResourceProfile(request),
         engineMetrics: {
           generatedMs: metrics.generatedMs,
           verifiedMs: metrics.verifiedMs,
           peakRssKiB: metrics.peakRssKiB,
+          rawBytes:metrics.rawBytes, diskBytes:metrics.diskBytes, heapUsed:metrics.heapUsed,
           maxPacketBytes: metrics.maxPacketBytes,
           packets: metrics.packets,
           heartbeatCount
@@ -202,6 +204,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         engineChapterCount: summary.engineChapterCount,
         sectionCount: summary.sectionCount,
         coverage: summary.coverage,
+        resourceProfile:summary.resourceProfile,
         engineMetrics: summary.engineMetrics,
         elapsedMs: summary.elapsedMs,
         outputPath

@@ -186,10 +186,21 @@ export function v3TimeoutMs(months: number) {
   requireExpertV11(limit[months], 'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
   return limit[months]!;
 }
-export function v3TemporaryRoot(jobId?:string) {
+// Experimental profile only, based on the nine-domain 12-month baseline.
+// Heap ceiling is not an RSS cap. Keep disk, trust, deadlines and long/pair paths unchanged.
+export function v3ResourceProfile(request?:V3Request,operation:'generate'|'replay'|'field'='generate',trial=process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only'){
+  const domain=request?.domains[0];
+  const bounded=trial&&operation==='generate'&&request?.period.monthCount===12&&!request.target
+    &&request.domains.length===1&&request.chapters.length>0
+    &&new Set(request.chapters).size===request.chapters.length
+    &&request.chapters.every(id=>SAJU_EXPERT_V11_PRODUCTS.some(p=>p.id===id&&p.domain===domain));
+  return bounded?{name:'bounded-12m-trial',startFreeBytes:4*GiB,runningFreeBytes:2*GiB,heapMiB:3072}
+    :{name:'legacy-conservative',startFreeBytes:8*GiB,runningFreeBytes:4*GiB,heapMiB:9000};
+}
+export function v3TemporaryRoot(jobId?:string,request?:V3Request) {
   assertV3Isolated();
   const stat=statfsSync(tmpdir(),{bigint:true});
-  requireExpertV11(freemem()>=8*GiB&&stat.bavail*stat.bsize>=12n*1024n**3n,'EXPERT_V11_V3_RESOURCE_PREFLIGHT');
+  requireExpertV11(freemem()>=v3ResourceProfile(request).startFreeBytes&&stat.bavail*stat.bsize>=12n*1024n**3n,'EXPERT_V11_V3_RESOURCE_PREFLIGHT');
   return jobId?createV3JobSpool(jobId):mkdtempSync(join(tmpdir(),'myeongha-v3-attempt-'));
 }
 export function v3Cleanup(dir:string) {
@@ -205,14 +216,16 @@ export async function executeV3Child(input:ChildInput, config:{ trust:V3Trust; e
   assertV3Isolated();validateV3Trust(config.trust);
   if(input.operation!=='replay')requireExpertV11(config.engineSigningKey?.type==='private'
     &&createPublicKey(config.engineSigningKey).equals(config.trust.verificationKey),'EXPERT_V11_V3_ENGINE_KEY');
-  requireExpertV11(freemem()>=8*GiB,'EXPERT_V11_V3_RESOURCE_PREFLIGHT');
+  const profile=v3ResourceProfile(input.request,input.operation);
+  const stat=statfsSync(tmpdir(),{bigint:true});
+  requireExpertV11(freemem()>=profile.startFreeBytes&&stat.bavail*stat.bsize>=12n*1024n**3n,'EXPERT_V11_V3_RESOURCE_PREFLIGHT');
   const t=config.trust;
   const trust={...t,verificationKey:t.verificationKey.export({type:'spki',format:'pem'}),requestVerificationKey:t.requestVerificationKey.export({type:'spki',format:'pem'})};
   const deadline=config.deadlineMs??v3TimeoutMs(input.request.period.monthCount);
   requireExpertV11(deadline>0&&deadline<=v3TimeoutMs(input.request.period.monthCount),'EXPERT_V11_V3_TIMEOUT_POLICY');
   await config.heartbeat();
   return new Promise((ok,fail)=>{
-    const child=fork(resolve('scripts/local/run-saju-expert-v11-v3-engine.mjs'),[],{execArgv:['--max-old-space-size=9000'],
+    const child=fork(resolve('scripts/local/run-saju-expert-v11-v3-engine.mjs'),[],{execArgv:['--max-old-space-size='+profile.heapMiB],
       stdio:['ignore','ignore','ignore','ipc'],
       env:{NODE_ENV:"test",...Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|HOME|APPDATA|LOCALAPPDATA|COMSPEC|SYSTEMDRIVE|PROGRAMFILES|PROGRAMFILES\(X86\)|MYEONGHA_EXPERT_V11_V3_VALIDATION|MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE|MYEONGHA_EXPERT_V11_DB)$/i.test(k))) } as NodeJS.ProcessEnv});
     let failure:Error|undefined, metrics:V3ChildMetrics|undefined, checking=false,closed=false;
@@ -223,7 +236,7 @@ export async function executeV3Child(input:ChildInput, config:{ trust:V3Trust; e
       checking=true;
       void (async()=>{
         const stat=statfsSync(tmpdir(),{bigint:true});
-        if(freemem()<4*GiB||stat.bavail*stat.bsize<10n*1024n**3n)throw Error('EXPERT_V11_V3_RESOURCE_GUARD');
+        if(freemem()<profile.runningFreeBytes||stat.bavail*stat.bsize<10n*1024n**3n)throw Error('EXPERT_V11_V3_RESOURCE_GUARD');
         await config.heartbeat();
       })().catch(e=>stop(e instanceof Error?e:Error('EXPERT_V11_V3_HEARTBEAT_FAILED'))).finally(()=>{checking=false});
     },3000);

@@ -115,7 +115,7 @@ export class ExpertV11V3Worker{
    if(!header){
     // A previously reserved but incomplete attempt is never regenerated automatically.
     requireExpertV11(!state.reserved,'EXPERT_V11_V3_ATTEMPT_ALREADY_RESERVED');
-    root=v3TemporaryRoot(job.id);
+    root=v3TemporaryRoot(job.id,scope.request);
     await this.db.transaction(c=>this.db.reserve(c,job,scope));
     const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
     const directory=join(root,'delivery');
