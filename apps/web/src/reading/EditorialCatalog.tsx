@@ -30,6 +30,7 @@ function Outline({product:p}:{product:EditorialProductV2}){
 function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[]}){
  const dialog=useRef<HTMLDialogElement>(null);
  const additions=useRef<HTMLDetailsElement>(null);
+ const outline=useRef<HTMLDetailsElement>(null);
  const reader=findReaderPresentation(p.character);
  const theme=themes[p.domain??'']??standalone[p.id]??themes.wealth!;
  const glyph=standalone[p.id]?.glyph;
@@ -38,9 +39,10 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
    const el=dialog.current;if(!el||el.open)return;
    el.showModal();
    el.scrollTop=0;
-   if(additions.current){additions.current.open=showAdditions;if(showAdditions) additions.current.scrollIntoView({block:'nearest'});}
+   if(outline.current)outline.current.open=true;
+   if(additions.current)additions.current.open=showAdditions;
  };
- return <article className="saju-design-product-card saju-editorial-card" data-editorial-product={p.id} style={{'--editorial-accent':theme.color} as CSSProperties}>
+ return <article className="saju-editorial-card" data-editorial-product={p.id} style={{'--editorial-accent':theme.color} as CSSProperties}>
    <button type="button" className="editorial-card-main" onClick={()=>open()} aria-label={p.title+' 상세 보기'}>
     <div className="editorial-card-heading">
      {p.kind==='base'&&reader?<img className="editorial-portrait" src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<span className="editorial-symbol" aria-hidden="true">{glyph}</span>}
@@ -59,7 +61,7 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
       {reader&&<img src={reader.portrait} alt="" loading="lazy" decoding="async"/>}
      </div>
      <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled>판매 준비 중</button><small>판매 예정가 · 현재 구매할 수 없습니다.</small></section>
-     <details className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
+     <details ref={outline} className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
      {additional.length>0&&<details ref={additions} className="editorial-detail-addons">
       <summary>추가 해설 <span>{additional.length}종</span></summary>
       <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/></details>)}</div>
@@ -73,8 +75,8 @@ export function EditorialCatalog(){
  const base=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base'), deep=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='deep'), separate=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='separate');
  return <div className="editorial-catalog">
   <div className="editorial-catalog-intro"><p>당신의 삶을 더 깊이, 더 구체적으로 해석하는 전문 해설서입니다.</p><span className="editorial-sale-badge">ⓘ 지금은 판매 준비 중입니다.</span></div>
-  <section className="saju-design-product-group" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다. 기본 9종 · 추가 32종</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
-  <section className="saju-design-product-group" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p}/>)}</div></section>
   <p className="editorial-retention-note">표시 가격은 판매 예정가입니다. 신규 해설서는 발급 완료일부터 1년간 온라인 보관되며 PDF를 무료로 다운로드할 수 있습니다.</p>
  </div>;
 }

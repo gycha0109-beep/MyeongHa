@@ -175,7 +175,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
         </div>
 
         <section className="saju-design-products" aria-labelledby="saju-design-products-title">
-          <h2 id="saju-design-products-title">사주 해석 상품</h2>
+          <h2 id="saju-design-products-title">사주 해설 상품</h2>
           {approvedCheckout === undefined ? <EditorialCatalog/> : <p>기존 상품의 비공개 테스트 결제 확인</p>}
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
