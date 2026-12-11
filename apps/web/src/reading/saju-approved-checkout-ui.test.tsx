@@ -16,6 +16,11 @@ describe('14 approved Saju product cards and private checkout entry', () => {
     expect(markup.match(/<details[^>]*class="editorial-addon"[^>]*data-editorial-product=/gu)).toHaveLength(32);
     expect(markup).not.toMatch(/<details[^>]*\bopen(?:=|>| )/gu);
     expect(markup).toContain('독립 해설');
+    expect(markup.match(/<dialog /gu)).toHaveLength(13);
+    expect(markup.match(/class="editorial-portrait"/gu)).toHaveLength(9);
+    expect(markup).toContain('추가 해설 4종');
+    expect(markup).not.toMatch(/<dialog[^>]*\bopen(?:=|>| )/gu);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>판매 준비 중/);
     expect(markup).not.toContain('테스트 결제·발급 확인');
     expect(renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts}/>).match(/class="saju-design-product-card"/gu)).toHaveLength(14);
   });
