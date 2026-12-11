@@ -251,7 +251,7 @@ function MyPageBody() {
         setAccount({
           kind: 'unavailable',
           message: sessionRequired
-            ? '내 정보를 보려면 현재 세션이 필요합니다. 사주·기록·대화 화면은 계속 둘러볼 수 있습니다.'
+            ? '내 정보를 보려면 현재 세션이 필요합니다. 사주·기록 화면은 계속 둘러볼 수 있습니다.'
             : '현재 내 정보를 불러올 수 없습니다. 확인되지 않은 계정 정보를 대신 표시하지 않습니다.',
           login: sessionRequired,
           hasStoredMemberSession: Boolean(readMemberSession()),
