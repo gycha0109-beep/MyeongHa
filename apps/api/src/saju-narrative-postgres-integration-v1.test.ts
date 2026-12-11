@@ -484,10 +484,10 @@ const x=JSON.parse(process.argv[1]);
     if(released)await admin.query("insert into commerce_saju_private.narrative_offer_release_v1(offer_id,capability_set_id,specialty,chapter_id) values($1,$2,$3,$4)",[offer,cap,specialty,target.kind==='chapter'?target.chapterId:null]);
     return offer;
    };
-   const buy=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,baseReadingId?:string,defer=false,buyer={subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},independent?:{productId:IndependentEditorialProductId;consentId?:string})=>{
+   const buy=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,baseReadingId?:string,defer=false,buyer={subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},independent?:{productId:IndependentEditorialProductId;consentId?:string},offerOverride?:string)=>{
     const {subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty}=buyer;
     const identity={kind:'member' as const,verifiedAuthUserId:authId};
-    const offerId=await seed(independent?.productId??specialty,target);
+    const offerId=offerOverride??await seed(independent?.productId??specialty,target);
     const args={pool:adapt(member),verifiedEvidence:identity,mode,offerId,recordId,idempotencyKey:randomUUID(),...(baseReadingId?{baseReadingId}:{})};
     await expect(admitSajuNarrativePurchaseV1({...args,mode:'approved_release'})).rejects.toThrow('NARRATIVE_SALE_HELD');
     await expect(admitSajuNarrativePurchaseV1({...args,verifiedEvidence:{kind:'member',verifiedAuthUserId:otherAuthId}})).rejects.toThrow('NARRATIVE_RECORD_UNAVAILABLE');
@@ -510,7 +510,7 @@ const x=JSON.parse(process.argv[1]);
      expect((await call('confirm',accepted)).status).toBe(200);
      expect((await call('confirm',accepted)).status).toBe(200);
      console.log('V11_EXPERT_CUSTOMER_CONSENT_PASS',target.kind);
-    }else if((retentionPolicy&&specialty==='wealth'&&target.kind==='base')||process.env.MYEONGHA_V3_RETENTION_UI==='1'){
+    }else if((retentionPolicy&&specialty==='wealth'&&target.kind==='base')||process.env.MYEONGHA_V3_RETENTION_UI==='1'||process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only'){
      await expect(admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,otherSubjectId,'saju-v11-retention-20261206'])).rejects.toThrow('V3_CHECKOUT_RETENTION_DENIED');
      for(let i=0;i<2;i++)await admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,subjectId,'saju-v11-retention-20261206']);
     }
@@ -581,6 +581,76 @@ const x=JSON.parse(process.argv[1]);
     expect(response.status).toBe(200);
     const body=await response.json();const profile=body.data.birthProfile;
     expect(profile?.currentRevision?.revisionId).toBeTruthy();
+    if(process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only'){
+     // Real isolated paid scopes for distinct synthetic users. No external AI or real payment.
+     const {ExpertV11V3Postgres}=await import('./saju-expert-v11-v3-postgres.js');
+     const {ExpertV11V3Worker,ExpertV11V3Reader}=await import('./saju-expert-v11-v3-worker.js');
+     const {EXPERT_V11_V3_VERSION,loadPinnedExpertV11V3,v3Trust}=await import('./saju-expert-v11-v3-adapter.js');
+     const {SAJU_NARRATIVE_ARTIFACT_KEY_ENV_V1:k}=await import('./saju-narrative-keyring-v1.js');
+     const offer=await seed('wealth',base);
+     const purchases=[];
+     for(let n=0;n<20;n++){
+      const authId=randomUUID(),subjectId=randomUUID(),recordId=randomUUID(),profileId=randomUUID(),birthRevisionId=randomUUID();
+      await admin.query("insert into auth.users(id) values($1)",[authId]);
+      await admin.query("insert into public.subjects(id,kind,auth_user_id,status,created_at,updated_at) values($1,'member',$2,'active',now(),now())",[subjectId,authId]);
+      await admin.query("insert into public.birth_profiles(id,subject_id,profile_kind,created_at,updated_at) values($1,$2,'self',now(),now())",[profileId,subjectId]);
+      await admin.query("insert into public.birth_profile_revisions(id,birth_profile_id,subject_id,revision_no,calendar_type,birth_date,birth_time,time_known,is_leap_month,sex,input_hash,created_at) values($1,$2,$3,1,'solar',$4::date,'04:30',true,false,$5,$6,now())",[birthRevisionId,profileId,subjectId,'1974-02-'+String(n+1).padStart(2,'0'),n%2?'female':'male','capacity-'+birthRevisionId]);
+      await admin.query("update public.birth_profiles set current_revision_id=$1 where id=$2",[birthRevisionId,profileId]);
+      await admin.query("insert into public.commerce_saju_records_v1(id,subject_id,birth_revision_id) values($1,$2,$3)",[recordId,subjectId,birthRevisionId]);
+      const p=await buy('wealth',base,undefined,true,{subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},undefined,offer);
+      purchases.push({actor:{userId:authId,subjectId},spec:{deliveryVersion:EXPERT_V11_V3_VERSION,readingId:p.f.readingId,grantId:p.f.grantId,specialtyId:'wealth' as const,target:base,birthRevisionId,referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:2026,month:12},monthCount:12},editorialProductId:'wealth.base'}});
+     }
+     const apiPassword=randomBytes(24).toString('hex'),workerPassword=randomBytes(24).toString('hex');
+     await admin.query("alter role expert_v11_fixture_api password '"+apiPassword+"'; alter role expert_v11_fixture_worker password '"+workerPassword+"'");
+     const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
+     try{
+      const api=new ExpertV11V3Postgres(ap,'api'),db=new ExpertV11V3Postgres(wp,'worker');
+      const t=performance.now();
+      const jobs=await Promise.all(purchases.map(p=>api.enqueue(p.actor,p.spec)));
+      expect(new Set(jobs.map(j=>j.jobId)).size).toBe(20);
+      expect(jobs.every(j=>j.state==='queued')).toBe(true);
+      expect(await api.enqueue(purchases[0]!.actor,purchases[0]!.spec)).toEqual(jobs[0]);
+      const enqueueMs=performance.now()-t;
+      const source=generateKeyPairSync('ed25519'),request=generateKeyPairSync('ed25519'),issuer=generateKeyPairSync('ed25519');
+      const engine=loadPinnedExpertV11V3(),trust=v3Trust(source.publicKey,request.publicKey);
+      const keys=createSajuNarrativeEnvironmentKeyProviderV1({[k.activeKeyRef]:'capacity-fixture',[k.keyringJson]:JSON.stringify({'capacity-fixture':randomBytes(32).toString('base64')})});
+      let dispatchCount=0;
+      const config={engine,trust,keys,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer.privateKey,verificationKey:issuer.publicKey},
+       editorialProvider:async(input:{user:string})=>{
+        dispatchCount++;
+        return {sections:(JSON.parse(input.user).sections as {id:string;evidenceIds:string[]}[]).map(s=>({id:s.id,summary:'합성 검증용 해설입니다.',keyPoint:'실제 운세 판단이 아닙니다.',reflectionQuestion:'검증 내용을 확인하셨나요?',paragraphs:['구매 및 발급 경로를 확인하는 시험용 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
+       }};
+      let arrived=0,release!:()=>void,both!:()=>void;
+      const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
+      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===2)both();await gate}};
+      const w1=new ExpertV11V3Worker(db,{...config,checkpoint}),w2=new ExpertV11V3Worker(db,{...config,checkpoint}),w3=new ExpertV11V3Worker(db,config);
+      const start=performance.now(),runs=Promise.allSettled([w1.runOnce(),w2.runOnce()]);
+      let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
+      try{
+       await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('TWO_WORKERS_DID_NOT_CLAIM')),20000)})]);
+       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(2);
+       expect(await w3.runOnce()).toBe('idle');
+       expect(await db.foundation.withWorkerSlot(async()=> 'legacy-entered')).toBe('idle');
+      }catch(e){gateError=e}finally{if(timer)clearTimeout(timer);release();}
+      const outcomes=await runs;
+      if(gateError)throw gateError;
+      expect(outcomes).toEqual([{status:'fulfilled',value:'ready'},{status:'fulfilled',value:'ready'}]);
+      expect(dispatchCount).toBe(2);
+      const rows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
+      const ready=rows.filter(x=>x.state==='ready');
+      expect(ready).toHaveLength(2);expect(rows.filter(x=>x.state==='queued')).toHaveLength(18);
+      const reader=new ExpertV11V3Reader(api,config);
+      for(const row of ready){
+       const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
+       const artifact=await reader.read(p.actor,row.id);
+       expect(artifact.editorial?.productId).toBe('wealth.base');
+       expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
+       await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
+      }
+      console.log('CAPACITY_TRIAL_TWO_REAL_ISSUED '+JSON.stringify({queued:20,ready:ready.length,remaining:18,enqueueMs,elapsedMs:performance.now()-start,workers:[w1.lastMetrics,w2.lastMetrics].map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+     }finally{await ap.end();await wp.end()}
+     return;
+    }
     if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_PG==='explicit-local-only'){
      const contexts=['colleague','romantic_partner'] as const;
      const consents=new Map<string,string>();
@@ -951,6 +1021,7 @@ const x=JSON.parse(process.argv[1]);
    await expect(admitSajuNarrativePurchaseV1({pool:adapt(member),verifiedEvidence:identity,mode,offerId:heldOffer,recordId,baseReadingId:randomUUID(),idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_OFFER_HELD');
   }finally{await commerce.end();}
  }
+ if(process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only')it('V3 capacity trial twenty queued two issued',()=>verifiedCommerceFixture(false,true,true),1800000);
  if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_PG==='explicit-local-only')it('V11 independent editorial paid issuance',()=>verifiedCommerceFixture(false,true,true),1800000);
  if(process.env.MYEONGHA_V3_RETENTION_POLICY==='1')it('V11 checkout retention policy linkage',()=>verifiedCommerceFixture(false,true,true,true),process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'?600000:90000);
  it('issues nine new base purchases and an independent chapter through verified Commerce, replays and revokes exact grants',()=>verifiedCommerceFixture(),60000);
