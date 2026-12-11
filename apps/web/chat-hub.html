@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <script src="/ui-i18n-boot.js"></script>
+  <meta http-equiv="refresh" content="0; url=reading.html" />
+  <meta name="robots" content="noindex, nofollow" />
+  
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="명하 대화 — 이어지고 있는 관계와 이야기를 확인하고 대화를 계속합니다." />
@@ -9,13 +11,13 @@
   <link rel="stylesheet" href="product.css" vite-ignore />
   <link rel="stylesheet" href="chat-hub.css" vite-ignore />
   <link rel="stylesheet" href="conversation-v2.css" vite-ignore />
-  <script src="product-theme.js"></script>
+  
   <link rel="stylesheet" href="ui-i18n.css" vite-ignore />
   <link rel="stylesheet" href="product-clarity.css" vite-ignore />
   <link rel="stylesheet" href="shared-product-header.css" vite-ignore />
-  <script type="module" src="/ui-i18n.js"></script>
+  
 </head>
-<body class="product-page chat-hub-page" data-page="chat-hub">
+<body hidden inert style="display:none!important" class="product-page chat-hub-page" data-page="chat-hub">
   <header class="product-header">
     <div class="product-shell product-header-inner">
       <a class="product-brand" href="hall.html" aria-label="명하 홈">
@@ -26,8 +28,6 @@
       <nav class="product-nav" aria-label="주요 메뉴">
         <a class="product-nav-link" href="hall.html">홈</a>
         <a class="product-nav-link" href="reading.html">사주</a>
-        <a class="product-nav-link" href="face-reading.html">관상</a>
-        <a class="product-nav-link" href="chat-hub.html" aria-current="page">대화</a>
         <a class="product-nav-link" href="records.html">기록</a>
 
       </nav>
@@ -67,12 +67,10 @@
   <nav class="mobile-bottom-nav" aria-label="모바일 주요 메뉴">
     <a class="mobile-nav-link" href="hall.html"><span class="mobile-nav-icon" aria-hidden="true">⌂</span><span>홈</span></a>
     <a class="mobile-nav-link" href="reading.html"><span class="mobile-nav-icon" aria-hidden="true">✦</span><span>사주</span></a>
-    <a class="mobile-nav-link" href="face-reading.html"><span class="mobile-nav-icon" aria-hidden="true">相</span><span>관상</span></a>
-    <a class="mobile-nav-link" href="chat-hub.html" aria-current="page"><span class="mobile-nav-icon" aria-hidden="true">◌</span><span>대화</span></a>
     <a class="mobile-nav-link" href="records.html"><span class="mobile-nav-icon" aria-hidden="true">▤</span><span>기록</span></a>
     <a class="mobile-nav-link" href="my.html"><span class="mobile-nav-icon" aria-hidden="true">♙</span><span>마이</span></a>
   </nav>
 
-  <script type="module" src="/src/chat-hub/main.tsx"></script>
+  
 </body>
 </html>
