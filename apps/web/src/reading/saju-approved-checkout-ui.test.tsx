@@ -11,9 +11,11 @@ describe('14 approved Saju product cards and private checkout entry', () => {
   it('shows the exact public 45-product catalog without historical test offers', () => {
     const markup=renderToStaticMarkup(<ReadingPage />);
     expect(markup.match(/data-editorial-product="/gu)).toHaveLength(45);
-    expect(markup).toContain('기본 해설 9종');
-    expect(markup).toContain('심화 해설 32종');
-    expect(markup).toContain('독립 해설 4종');
+    expect(markup).toContain('기본 9종 · 추가 32종');
+    expect(markup.match(/<article[^>]*data-editorial-product=/gu)).toHaveLength(13);
+    expect(markup.match(/<details[^>]*class="editorial-addon"[^>]*data-editorial-product=/gu)).toHaveLength(32);
+    expect(markup).not.toMatch(/<details[^>]*\bopen(?:=|>| )/gu);
+    expect(markup).toContain('독립 해설');
     expect(markup).not.toContain('테스트 결제·발급 확인');
     expect(renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts}/>).match(/class="saju-design-product-card"/gu)).toHaveLength(14);
   });
