@@ -1,5 +1,6 @@
 import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
+import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
 import type { ApprovedSajuCheckoutPanelPorts } from '../commerce/approved-saju-sandbox-checkout.js';
 import type { ApprovedSajuOfferV1 } from './approved-saju-catalog.js';
@@ -175,11 +176,11 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
 
         <section className="saju-design-products" aria-labelledby="saju-design-products-title">
           <h2 id="saju-design-products-title">사주 해석 상품</h2>
-          <p>2026년 11월 6일 확정된 단품·관계 비교·패키지 구성과 가격입니다. 아래 상태는 현재 화면에서 확인 가능한 풀이 경로를 뜻하며, 준비 중 항목은 개인 풀이가 완성된 것처럼 표시하지 않습니다.</p>
+          {approvedCheckout === undefined ? <EditorialCatalog/> : <p>기존 상품의 비공개 테스트 결제 확인</p>}
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
           )}
-          {APPROVED_SAJU_CATALOG_GROUPS_V1.map((group) => (
+          {approvedCheckout !== undefined && APPROVED_SAJU_CATALOG_GROUPS_V1.map((group) => (
             <section className="saju-design-product-group" key={group.id} aria-labelledby={`approved-saju-group-${group.id}`}>
               <h3 id={`approved-saju-group-${group.id}`}>{group.title}</h3>
               <div className="saju-design-product-grid">
