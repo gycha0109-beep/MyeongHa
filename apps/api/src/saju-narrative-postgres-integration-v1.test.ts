@@ -624,7 +624,14 @@ const x=JSON.parse(process.argv[1]);
       const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
       const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===2)both();await gate}};
       const w1=new ExpertV11V3Worker(db,{...config,checkpoint}),w2=new ExpertV11V3Worker(db,{...config,checkpoint}),w3=new ExpertV11V3Worker(db,config);
-      const start=performance.now(),runs=Promise.allSettled([w1.runOnce(),w2.runOnce()]);
+      const start=performance.now();
+      const samples:Record<string,unknown>[]=[];
+      const measured=async(worker:InstanceType<typeof ExpertV11V3Worker>)=>{
+       const before=performance.now(),state=await worker.runOnce();
+       if(state==='ready')samples.push({...worker.lastMetrics,completedAtMs:performance.now()-start,runMs:performance.now()-before});
+       return state;
+      };
+      const runs=Promise.allSettled([measured(w1),measured(w2)]);
       let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
       try{
        await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('TWO_WORKERS_DID_NOT_CLAIM')),20000)})]);
@@ -648,6 +655,40 @@ const x=JSON.parse(process.argv[1]);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
       console.log('CAPACITY_TRIAL_TWO_REAL_ISSUED '+JSON.stringify({queued:20,ready:ready.length,remaining:18,enqueueMs,elapsedMs:performance.now()-start,workers:[w1.lastMetrics,w2.lastMetrics].map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+      // Drain the same twenty admitted purchases, not twenty repeated copies of a report.
+      // Two independently polling lanes keep the next calculation moving without a batch barrier.
+      const drainDeadline=start+22*60*1000;
+      const lane=async()=>{
+       const worker=new ExpertV11V3Worker(db,config);
+       while(performance.now()<drainDeadline){
+        const state=await measured(worker);
+        if(state==='ready')continue;
+        if(state!=='idle'&&state!=='deferred')throw Error('CAPACITY_UNEXPECTED_STATE_'+state);
+        const {rows:[remaining]}=await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state in ('queued','running')");
+        if(remaining.n===0)return;
+        await new Promise(r=>setTimeout(r,1000));
+       }
+       throw Error('CAPACITY_DRAIN_DEADLINE');
+      };
+      const drained=await Promise.allSettled([lane(),lane()]);
+      expect(drained).toEqual([{status:'fulfilled',value:undefined},{status:'fulfilled',value:undefined}]);
+      const totalElapsedMs=performance.now()-start;
+      const finalRows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
+      expect(finalRows).toHaveLength(20);
+      expect(finalRows.every(x=>x.state==='ready')).toBe(true);
+      expect(dispatchCount).toBe(20);
+      expect(samples).toHaveLength(20);
+      const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled");
+      expect(counts).toEqual({attempts:20,artifacts:20,settled:20});
+      for(const row of finalRows){
+       const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
+       const artifact=await reader.read(p.actor,row.id);
+       expect(artifact.editorial?.productId).toBe('wealth.base');
+       expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
+       await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
+      }
+      const completion=samples.map(s=>Number(s.completedAtMs)).sort((a,b)=>a-b);
+      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
      }finally{await ap.end();await wp.end()}
      return;
     }

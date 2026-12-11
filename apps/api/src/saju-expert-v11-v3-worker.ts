@@ -99,6 +99,7 @@ export class ExpertV11V3Worker{
  }
  private async runClaimed(job:V3Job){
   const t=performance.now();delete this.lastMetrics;
+  const phase:Record<string,number>={};
   const checkpoint=async(b:Boundary)=>this.config.checkpoint?.(b,job);
   let root:string|undefined;
   try{
@@ -130,16 +131,21 @@ export class ExpertV11V3Worker{
     root=v3TemporaryRoot(job.id,scope.request);
     await this.db.transaction(c=>this.db.reserve(c,job,scope));
     const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
+    const engineStarted=performance.now();
     const directory=join(root,'delivery');
     const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root,jobId:job.id}});
+    phase.engineMs=performance.now()-engineStarted;
     await checkpoint('engine-verified');
+    const archiveStarted=performance.now();
     const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
     header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
     const {projection,...measurement}=saved.metrics;
+    phase.archiveMs=performance.now()-archiveStarted;
     this.lastMetrics={...measurement};
    }
    requireExpertV11(header,'EXPERT_V11_V3_ARCHIVE_MISSING');
    root??=v3TemporaryRoot(job.id);
+   const projectionStarted=performance.now();
    const cache=join(root,'selection');await mkdir(cache,{mode:0o700});
    const selected=await consumeExpertV11V3(input,header,cache,h=>transaction(c=>this.archive.readPacket(c,input,header!,h)));
    // Only the explicitly opted-in local fixture may use the customer manuscript
@@ -162,12 +168,16 @@ export class ExpertV11V3Worker{
      requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
     }
    }
+   phase.projectionMs=performance.now()-projectionStarted;
    await checkpoint('before-dispatch');
    await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id,...(editorialPreview?{editorialProductId:editorialPreview.productId,sourceHash:editorialPreview.source.sourceHash}:{})})])});
    await checkpoint('during-dispatch');
    const plan=planExpertV11Narrative(selected.value);
    const legacy=writeExpertV11SyntheticNarrative(selected.value,plan);
+   const writerStarted=performance.now();
    const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider):undefined;
+   phase.writerMs=performance.now()-writerStarted;
+   const finalizeStarted=performance.now();
    const body=manuscript?{...legacy,sections:[],editorial:manuscript}:legacy;
    const binding=manuscript?{
     groundingHash:expertV11Digest(selected.value),planHash:expertV11Digest({plan,productId:manuscript.productId,sourceHash:manuscript.sourceHash,promptHash:manuscript.promptHash}),
@@ -187,7 +197,8 @@ export class ExpertV11V3Worker{
     await this.db.foundation.finish(c,job,'ready');
    });
    await checkpoint('ready');
-   this.lastMetrics={...this.lastMetrics,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
+   phase.finalizeMs=performance.now()-finalizeStarted;
+   this.lastMetrics={...this.lastMetrics,phaseMs:phase,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
    return 'ready';
   }catch(e){
    if(e instanceof Error&&['EXPERT_V11_V3_SPOOL_OWNER_ACTIVE','EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE'].includes(e.message))return 'deferred' as const;
