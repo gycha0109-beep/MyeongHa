@@ -147,7 +147,8 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         // Only the already verified real single-person plan is used. No model
         // calls or new paid issuance. Measure before promoting the candidate.
         let writingCandidate:Record<string,unknown>|undefined;
-        if(!request.target&&selectedDomain==='wealth'){
+        // Held by user decision: no routine evidence reduction experiments.
+        if(process.env.MYEONGHA_WRITING_REDUCTION_RESEARCH==='explicit-local-only'&&!request.target&&selectedDomain==='wealth'){
           const started=performance.now();
           const candidate=buildSpecialistWritingCandidateV1(plan);
           const prompt=prepareCustomerEditorialPrompt(candidate.preview,loadCustomerEditorialQuestions().get(product.id)!);
