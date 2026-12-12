@@ -175,7 +175,7 @@ export class ExpertV11V3Worker{
    const plan=planExpertV11Narrative(selected.value);
    const legacy=writeExpertV11SyntheticNarrative(selected.value,plan);
    const writerStarted=performance.now();
-   const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider):undefined;
+   const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider,undefined,timing=>{phase.promptMs=timing.promptMs;phase.providerMs=timing.providerMs;phase.validationMs=timing.validationMs;phase.promptBytes=timing.promptBytes;}):undefined;
    phase.writerMs=performance.now()-writerStarted;
    const finalizeStarted=performance.now();
    const body=manuscript?{...legacy,sections:[],editorial:manuscript}:legacy;
