@@ -8,7 +8,7 @@ import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
 import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
 import { ExpertV11V3Postgres,type V3Job,type V3Identity } from './saju-expert-v11-v3-postgres.js';
 import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
-import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings } from './saju-expert-v11-narrative.js';
+import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings,EXPERT_V11_NARRATIVE_VERSION } from './saju-expert-v11-narrative.js';
 import { sign,verify } from 'node:crypto';
 import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-reading-pdf.js';
 import { prepareExpertReadingPdfV1 } from './saju-expert-reading-pdf-v1.js';
@@ -173,12 +173,11 @@ export class ExpertV11V3Worker{
    await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id,...(editorialPreview?{editorialProductId:editorialPreview.productId,sourceHash:editorialPreview.source.sourceHash}:{})})])});
    await checkpoint('during-dispatch');
    const plan=planExpertV11Narrative(selected.value);
-   const legacy=writeExpertV11SyntheticNarrative(selected.value,plan);
    const writerStarted=performance.now();
-   const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider,undefined,timing=>{phase.promptMs=timing.promptMs;phase.providerMs=timing.providerMs;phase.validationMs=timing.validationMs;phase.promptBytes=timing.promptBytes;}):undefined;
+   const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider,undefined,timing=>{phase.promptMs=timing.promptMs;phase.providerMs=timing.providerMs;phase.validationMs=timing.validationMs;phase.promptBytes=timing.promptBytes;if(timing.expandedEvidenceBytes!==undefined)phase.expandedEvidenceBytes=timing.expandedEvidenceBytes;if(timing.sharedEvidenceCount!==undefined)phase.sharedEvidenceCount=timing.sharedEvidenceCount;console.log('EDITORIAL_WRITER_INPUT_PROFILE '+JSON.stringify({productId:editorialPreview.productId,...timing,withinExistingInputLimit:timing.promptBytes+4096<=500000}));}):undefined;
    phase.writerMs=performance.now()-writerStarted;
    const finalizeStarted=performance.now();
-   const body=manuscript?{...legacy,sections:[],editorial:manuscript}:legacy;
+   const body=manuscript?{version:EXPERT_V11_NARRATIVE_VERSION,authority:'preview_only' as const,product:selected.value.product,scope:selected.value.scope,period:selected.value.requestedPeriod,sections:[],editorial:manuscript}:writeExpertV11SyntheticNarrative(selected.value,plan);
    const binding=manuscript?{
     groundingHash:expertV11Digest(selected.value),planHash:expertV11Digest({plan,productId:manuscript.productId,sourceHash:manuscript.sourceHash,promptHash:manuscript.promptHash}),
     renderHash:expertV11Digest({version:manuscript.version,body}),artifactHash:expertV11Digest(body)
