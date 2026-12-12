@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Pool } from 'pg';
 import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 import { PostgresSajuNarrativeArtifactRepositoryV1, type SajuNarrativeSqlClientV1 } from './saju-narrative-persistence-v1.js';
@@ -56,7 +57,12 @@ const newKeys=createSajuNarrativeEnvironmentKeyProviderV1({
  MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:rotatedKeyring,
 });
 let dispatches=0;
-function pool(user:string,password:string){return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:6,connectionTimeoutMillis:5000});}
+function pool(user:string,password:string){
+ const capacity=process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only';
+ // Keep established connections for the duration of the disposable capacity trial.
+ // The default 10s idle eviction otherwise forces new handshakes between long CPU phases.
+ return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:6,connectionTimeoutMillis:5000,...(capacity?{idleTimeoutMillis:0}: {})});
+}
 function adapt(p:Pool,role?:string):PostgresSubjectPoolV1{
  return {async connect(){const c=await p.connect();if(role)await c.query('SET ROLE '+role);
   return {query:async<R=Record<string,unknown>>(sql:string,values?:readonly unknown[])=>await c.query(sql,values?[...values]:[]) as unknown as {rows:readonly R[];rowCount:number|null},
@@ -605,6 +611,18 @@ const x=JSON.parse(process.argv[1]);
      const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
      try{
       const api=new ExpertV11V3Postgres(ap,'api'),db=new ExpertV11V3Postgres(wp,'worker');
+      // Two long-lived slot holders plus two active transaction/heartbeat clients.
+      // Establish the bounded pool before starting the timed issuance rather than
+      // creating new TCP connections while the engine and archive are under load.
+      const poolState=(p:Pool)=>({total:p.totalCount,idle:p.idleCount,waiting:p.waitingCount});
+      const poolEvents={connect:0,remove:0,error:0};
+      wp.on('connect',()=>{poolEvents.connect++});
+      wp.on('remove',()=>{poolEvents.remove++});
+      const idleError=(error:Error)=>{poolEvents.error++;console.error('CAPACITY_POOL_IDLE_ERROR '+JSON.stringify({name:error.name,code:(error as NodeJS.ErrnoException).code??null,pool:poolState(wp)}));};
+      wp.on('error',idleError);
+      const warm=await Promise.allSettled(Array.from({length:4},()=>wp.connect()));
+      for(const c of warm)if(c.status==='fulfilled')c.value.release();
+      expect(warm.every(c=>c.status==='fulfilled')).toBe(true);
       const t=performance.now();
       const jobs=await Promise.all(purchases.map(p=>api.enqueue(p.actor,p.spec)));
       expect(new Set(jobs.map(j=>j.jobId)).size).toBe(20);
@@ -626,10 +644,23 @@ const x=JSON.parse(process.argv[1]);
       const w1=new ExpertV11V3Worker(db,{...config,checkpoint}),w2=new ExpertV11V3Worker(db,{...config,checkpoint}),w3=new ExpertV11V3Worker(db,config);
       const start=performance.now();
       const samples:Record<string,unknown>[]=[];
+      const lag=monitorEventLoopDelay({resolution:20});lag.enable();
+      const diagnostics=()=>({elapsedMs:Math.round(performance.now()-start),workerPool:poolState(wp),adminPool:poolState(admin),poolEvents:{...poolEvents},eventLoopMaxMs:Math.round(lag.max/1e6),rssMiB:Math.round(process.memoryUsage().rss/1024**2)});
       const measured=async(worker:InstanceType<typeof ExpertV11V3Worker>)=>{
-       const before=performance.now(),state=await worker.runOnce();
-       if(state==='ready')samples.push({...worker.lastMetrics,completedAtMs:performance.now()-start,runMs:performance.now()-before});
-       return state;
+       const before=performance.now();
+       try{
+        const state=await worker.runOnce();
+        if(state==='ready'){
+         const sample={...worker.lastMetrics,completedAtMs:performance.now()-start,runMs:performance.now()-before};
+         samples.push(sample);
+         console.log('CAPACITY_JOB_READY '+JSON.stringify({completed:samples.length,sample,...diagnostics()}));
+        }
+        return state;
+       }catch(error){
+        const e=error as Error & {code?:string;cause?:Error};
+        console.error('CAPACITY_JOB_FAILURE '+JSON.stringify({name:e.name,message:e.message,code:e.code??null,cause:e.cause?.message??null,stack:e.stack,...diagnostics()}));
+        throw error;
+       }
       };
       const runs=Promise.allSettled([measured(w1),measured(w2)]);
       let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
@@ -659,7 +690,7 @@ const x=JSON.parse(process.argv[1]);
       // Two independently polling lanes keep the next calculation moving without a batch barrier.
       const drainDeadline=start+22*60*1000;
       const lane=async()=>{
-       const worker=new ExpertV11V3Worker(db,config);
+       const worker=new ExpertV11V3Worker(db,{...config,checkpoint:async boundary=>{console.log('CAPACITY_JOB_PHASE '+JSON.stringify({boundary,...diagnostics()}));}});
        while(performance.now()<drainDeadline){
         const state=await measured(worker);
         if(state==='ready')continue;
@@ -671,6 +702,8 @@ const x=JSON.parse(process.argv[1]);
        throw Error('CAPACITY_DRAIN_DEADLINE');
       };
       const drained=await Promise.allSettled([lane(),lane()]);
+      lag.disable();
+      console.log('CAPACITY_DRAIN_END '+JSON.stringify(diagnostics()));
       expect(drained).toEqual([{status:'fulfilled',value:undefined},{status:'fulfilled',value:undefined}]);
       const totalElapsedMs=performance.now()-start;
       const finalRows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
