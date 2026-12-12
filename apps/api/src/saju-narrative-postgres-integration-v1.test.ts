@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import {v3CapacityTrialSlots,v3CapacityTrialResources} from './saju-expert-v11-capacity-policy.js';
+import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityTrialJobSlots,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import { Pool } from 'pg';
 import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 import { PostgresSajuNarrativeArtifactRepositoryV1, type SajuNarrativeSqlClientV1 } from './saju-narrative-persistence-v1.js';
@@ -62,7 +62,7 @@ function pool(user:string,password:string){
  const capacity=process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only';
  // Keep established connections for the duration of the disposable capacity trial.
  // The default 10s idle eviction otherwise forces new handshakes between long CPU phases.
- return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:6,connectionTimeoutMillis:5000,...(capacity?{idleTimeoutMillis:0}: {})});
+ return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:capacity&&user==='expert_v11_fixture_worker'&&v3CapacityPipelineTrial()?12:6,connectionTimeoutMillis:5000,...(capacity?{idleTimeoutMillis:0}: {})});
 }
 function adapt(p:Pool,role?:string):PostgresSubjectPoolV1{
  return {async connect(){const c=await p.connect();if(role)await c.query('SET ROLE '+role);
@@ -612,12 +612,13 @@ const x=JSON.parse(process.argv[1]);
      const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
      try{
       const api=new ExpertV11V3Postgres(ap,'api'),db=new ExpertV11V3Postgres(wp,'worker');
-      const lanes=v3CapacityTrialSlots();
+      const lanes=v3CapacityTrialSlots(),jobSlots=v3CapacityTrialJobSlots(),pipelineTrial=v3CapacityPipelineTrial();
       const resources=v3CapacityTrialResources(lanes);
       console.log('CAPACITY_RESOURCE_ADMISSION '+JSON.stringify(resources));
       expect(resources.admitted,'CAPACITY_TRIAL_RESOURCE_UNAVAILABLE').toBe(true);
       const preparedTrial=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only';
-      // One slot holder and one active transaction/heartbeat client per lane.
+      // Job slot holders, active transaction/heartbeat clients, and (only
+      // in the pipeline comparison) separate computation lock holders.
       // Establish the bounded pool before starting the timed issuance rather than
       // creating new TCP connections while the engine and archive are under load.
       const poolState=(p:Pool)=>({total:p.totalCount,idle:p.idleCount,waiting:p.waitingCount});
@@ -626,7 +627,7 @@ const x=JSON.parse(process.argv[1]);
       wp.on('remove',()=>{poolEvents.remove++});
       const idleError=(error:Error)=>{poolEvents.error++;console.error('CAPACITY_POOL_IDLE_ERROR '+JSON.stringify({name:error.name,code:(error as NodeJS.ErrnoException).code??null,pool:poolState(wp)}));};
       wp.on('error',idleError);
-      const warm=await Promise.allSettled(Array.from({length:lanes*2},()=>wp.connect()));
+      const warm=await Promise.allSettled(Array.from({length:jobSlots*2+(pipelineTrial?lanes:0)},()=>wp.connect()));
       for(const c of warm)if(c.status==='fulfilled')c.value.release();
       expect(warm.every(c=>c.status==='fulfilled')).toBe(true);
       const t=performance.now();
@@ -646,8 +647,8 @@ const x=JSON.parse(process.argv[1]);
        }};
       let arrived=0,release!:()=>void,both!:()=>void;
       const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
-      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===lanes)both();await gate}};
-      const initialWorkers=Array.from({length:lanes},()=>new ExpertV11V3Worker(db,{...config,checkpoint}));
+      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===jobSlots)both();await gate}};
+      const initialWorkers=Array.from({length:jobSlots},()=>new ExpertV11V3Worker(db,{...config,checkpoint}));
       const extraWorker=new ExpertV11V3Worker(db,config);
       const start=performance.now();
       const samples:Record<string,unknown>[]=[];
@@ -673,17 +674,20 @@ const x=JSON.parse(process.argv[1]);
       let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
       try{
        await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('CAPACITY_WORKERS_DID_NOT_CLAIM')),20000)})]);
-       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(lanes);
+       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(jobSlots);
        expect(await extraWorker.runOnce()).toBe('idle');
        expect(await db.foundation.withWorkerSlot(async()=> 'legacy-entered')).toBe('idle');
       }catch(e){gateError=e}finally{if(timer)clearTimeout(timer);release();}
       const outcomes=await runs;
       if(gateError)throw gateError;
-      expect(outcomes).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:'ready'})));
-      expect(dispatchCount).toBe(lanes);
+      if(pipelineTrial)expect(outcomes.every(o=>o.status==='fulfilled'&&(o.value==='ready'||o.value==='deferred'))).toBe(true);
+      else expect(outcomes).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:'ready'})));
+      const initialReady=outcomes.filter(o=>o.status==='fulfilled'&&o.value==='ready').length;
+      expect(initialReady).toBeGreaterThan(0);
+      expect(dispatchCount).toBe(initialReady);
       const rows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
       const ready=rows.filter(x=>x.state==='ready');
-      expect(ready).toHaveLength(lanes);expect(rows.filter(x=>x.state==='queued')).toHaveLength(20-lanes);
+      expect(ready).toHaveLength(initialReady);expect(rows.filter(x=>x.state==='queued')).toHaveLength(20-initialReady);
       const reader=new ExpertV11V3Reader(api,config);
       for(const row of ready){
        const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
@@ -692,7 +696,7 @@ const x=JSON.parse(process.argv[1]);
        expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
-      console.log('CAPACITY_TRIAL_INITIAL_REAL_ISSUED '+JSON.stringify({lanes,queued:20,ready:ready.length,remaining:20-lanes,enqueueMs,elapsedMs:performance.now()-start,workers:initialWorkers.map(w=>w.lastMetrics).map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+      console.log('CAPACITY_TRIAL_INITIAL_REAL_ISSUED '+JSON.stringify({lanes,jobSlots,pipelineTrial,queued:20,ready:ready.length,remaining:20-initialReady,enqueueMs,elapsedMs:performance.now()-start,workers:initialWorkers.map(w=>w.lastMetrics).map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
       // Simulate a worker disappearing immediately after claiming an admitted job.
       // No engine attempt, dispatch or artifact has been written. Expire only this
       // disposable lease; the real serial recovery path must reclaim it exactly once.
@@ -719,10 +723,10 @@ const x=JSON.parse(process.argv[1]);
        }
        throw Error('CAPACITY_DRAIN_DEADLINE');
       };
-      const drained=await Promise.allSettled(Array.from({length:lanes},()=>lane()));
+      const drained=await Promise.allSettled(Array.from({length:jobSlots},()=>lane()));
       lag.disable();
       console.log('CAPACITY_DRAIN_END '+JSON.stringify(diagnostics()));
-      expect(drained).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:undefined})));
+      expect(drained).toEqual(Array.from({length:jobSlots},()=>({status:'fulfilled',value:undefined})));
       const totalElapsedMs=performance.now()-start;
       const finalRows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
       expect(finalRows).toHaveLength(20);
@@ -744,7 +748,15 @@ const x=JSON.parse(process.argv[1]);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
       const completion=samples.map(s=>Number(s.completedAtMs)).sort((a,b)=>a-b);
-      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({lanes,preparedCount,queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
+      const times=samples.map(s=>({begin:Number(s.engineStartedAtMs),end:Number(s.engineFinishedAtMs),archive:Number(s.archiveReadyAtMs)}));
+      expect(times.every(t=>Number.isFinite(t.begin)&&t.begin>=start&&t.end>=t.begin&&t.archive>=t.end)).toBe(true);
+      const maxActiveComputations=Math.max(...times.map(t=>times.filter(x=>x.begin<=t.begin&&x.end>t.begin).length));
+      const maxComputeAndArchive=Math.max(...times.map(t=>times.filter(x=>x.begin<=t.begin&&x.archive>t.begin).length));
+      expect(maxActiveComputations).toBeLessThanOrEqual(lanes);
+      expect(maxComputeAndArchive).toBeLessThanOrEqual(jobSlots);
+      const archiveCompletion=times.map(t=>t.archive-start).sort((a,b)=>a-b);
+      const computeArchiveOverlap=times.filter(t=>times.some(x=>x!==t&&x.end<=t.begin&&x.archive>t.begin)).length;
+      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({lanes,jobSlots,pipelineTrial,preparedCount,maxActiveComputations,maxComputeAndArchive,computeArchiveOverlap,archiveP50Ms:archiveCompletion[9],archiveP95Ms:archiveCompletion[18],archiveMaxMs:archiveCompletion[19],archiveFiveMinuteTargetMet:archiveCompletion[19]!<=300000,queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
      }finally{await ap.end();await wp.end()}
      return;
     }
