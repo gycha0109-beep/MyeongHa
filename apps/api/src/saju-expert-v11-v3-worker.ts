@@ -177,7 +177,7 @@ export class ExpertV11V3Worker{
    const manuscript=editorialPreview&&this.config.editorialProvider?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider,undefined,timing=>{phase.promptMs=timing.promptMs;phase.providerMs=timing.providerMs;phase.validationMs=timing.validationMs;phase.promptBytes=timing.promptBytes;if(timing.expandedEvidenceBytes!==undefined)phase.expandedEvidenceBytes=timing.expandedEvidenceBytes;if(timing.sharedEvidenceCount!==undefined)phase.sharedEvidenceCount=timing.sharedEvidenceCount;console.log('EDITORIAL_WRITER_INPUT_PROFILE '+JSON.stringify({productId:editorialPreview.productId,...timing,withinExistingInputLimit:timing.promptBytes+4096<=500000}));}):undefined;
    phase.writerMs=performance.now()-writerStarted;
    const finalizeStarted=performance.now();
-   const body=manuscript?{version:EXPERT_V11_NARRATIVE_VERSION,authority:'preview_only' as const,product:selected.value.product,scope:selected.value.scope,period:selected.value.requestedPeriod,sections:[],editorial:manuscript}:writeExpertV11SyntheticNarrative(selected.value,plan);
+   const body:import('./saju-expert-v11-narrative.js').ExpertV11Narrative=manuscript?{version:EXPERT_V11_NARRATIVE_VERSION,authority:'preview_only' as const,product:selected.value.product,scope:selected.value.scope,period:selected.value.requestedPeriod,sections:[],editorial:manuscript}:writeExpertV11SyntheticNarrative(selected.value,plan);
    const binding=manuscript?{
     groundingHash:expertV11Digest(selected.value),planHash:expertV11Digest({plan,productId:manuscript.productId,sourceHash:manuscript.sourceHash,promptHash:manuscript.promptHash}),
     renderHash:expertV11Digest({version:manuscript.version,body}),artifactHash:expertV11Digest(body)
