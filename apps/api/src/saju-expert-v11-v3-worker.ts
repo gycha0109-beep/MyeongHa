@@ -116,11 +116,17 @@ export class ExpertV11V3Worker{
     const {scope,header}=state;
     const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
     await checkpoint('claimed');
-    root=adoptV3ComputedSpool(job.id,expertV11Digest(header.manifest));
-    const directory=join(root,'delivery'),started=performance.now();
-    const store=()=>this.archive.storePending({...this.input(scope),directory,transaction,checkpoint},header);
+    const manifestHash=expertV11Digest(header.manifest),started=performance.now();
+    const store=async()=>{
+     await transaction(async()=>{});
+     const adopted=adoptV3ComputedSpool(job.id,manifestHash);root=adopted;
+     return this.archive.storePending({...this.input(scope),directory:join(adopted,'delivery'),transaction,checkpoint},header);
+    };
     const saved=v3CapacityPipelineTrial()?await this.db.foundation.withBoundedArchiveSlot(store):await store();
-    requireExpertV11(saved!=='idle','EXPERT_V11_ARCHIVE_SLOT_UNAVAILABLE');
+    if(saved==='idle'){
+     await transaction(c=>this.db.releaseGenerated(c,job,scope,manifestHash));
+     return 'deferred' as const;
+    }
     phase.archiveMs=performance.now()-started;
     this.lastMetrics={...saved.metrics,phaseMs:phase,archiveReadyAtMs:performance.now(),endToEndMs:performance.now()-t};
     v3Cleanup(root);root=undefined;
