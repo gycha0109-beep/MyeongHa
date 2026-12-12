@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {v3CapacityTrialSlots} from './saju-expert-v11-capacity-policy.js';
+import {v3CapacityTrialSlots,v3CapacityTrialJobSlots,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import type { Pool, PoolClient } from 'pg';
 import { EXPERT_V11_DELIVERY_VERSION, expertV11Digest, expertV11RequestFor,
   type ExpertV11Binding, type VerifiedPerson } from './saju-expert-v11-service-adapter.js';
@@ -215,8 +215,22 @@ export class ExpertV11FoundationPostgres {
     return this.transaction(async c=>{
       const {rows:[gate]}=await c.query("select pg_try_advisory_xact_lock_shared(hashtext('myeongha-expert-v11-engine-slot-v1')) acquired");
       if(!gate?.acquired)return 'idle' as const;
-      for(let slot=1;slot<=v3CapacityTrialSlots();slot++){
+      for(let slot=1;slot<=v3CapacityTrialJobSlots();slot++){
         const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-bounded-slot-v1'),$1::integer) acquired",[slot]);
+        if(lock?.acquired)return operation();
+      }
+      return 'idle' as const;
+    });
+  }
+
+  /** Separate computation lock; releases as soon as the verified child exits.
+   * The outer job slot and shared legacy gate remain held during archive storage.
+   * Both locks are database-wide, not in-process counters. */
+  async withBoundedComputeSlot<T>(operation:()=>Promise<T>){
+    requireExpertV11(this.role==='worker'&&v3CapacityPipelineTrial(),'EXPERT_V11_PIPELINE_TRIAL_ONLY');
+    return this.transaction(async c=>{
+      for(let slot=1;slot<=v3CapacityTrialSlots();slot++){
+        const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-compute-slot-v1'),$1::integer) acquired",[slot]);
         if(lock?.acquired)return operation();
       }
       return 'idle' as const;
