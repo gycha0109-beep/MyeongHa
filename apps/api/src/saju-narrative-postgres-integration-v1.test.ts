@@ -670,6 +670,51 @@ const x=JSON.parse(process.argv[1]);
         }finally{if(timeout)clearTimeout(timeout);releaseStorage();await locks;}
        }
        const started=performance.now();
+       if(process.env.MYEONGHA_V3_PRESTORE_HANDOFF_TRIAL==='explicit-local-only'){
+        const storage=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),config);
+        expect(await storage.runOnce('store')).toBe('idle');
+        expect(await calculator.runOnce('generate')).toBe('generated');
+        expect(dispatchCount).toBe(0);
+        const {rows:[prepared]}=await admin.query("select j.id::text,j.state,j.lease,a.state archive_state,a.manifest_hash from expert_v11_foundation_private.job j join expert_v11_foundation_private.v3_archive a on a.job_id=j.id");
+        expect(prepared).toMatchObject({state:'queued',lease:null,archive_state:'pending'});
+        const id=prepared.id as string;
+        const counts=async()=>(await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.v3_file) files,(select count(*)::int from expert_v11_foundation_private.v3_file_part) parts,(select count(*)::int from expert_v11_foundation_private.dispatch) dispatches,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts")).rows[0];
+        expect(await counts()).toEqual({attempts:1,files:0,parts:0,dispatches:0,artifacts:0});
+        expect(await finisher.runOnce('finish')).toBe('idle');
+        // Both archive slots are occupied. The storage claim must return
+        // without deleting the already computed original or reserving again.
+        if(pipelineTrial){
+         let release!:()=>void,joined!:()=>void,entered=0;
+         const hold=new Promise<void>(r=>{release=r}),ready=new Promise<void>(r=>{joined=r});
+         const occupy=()=>db.foundation.withBoundedArchiveSlot(async()=>{if(++entered===2)joined();await hold;return 'held';});
+         const locks=Promise.allSettled([occupy(),occupy()]);
+         let timer:ReturnType<typeof setTimeout>|undefined;
+         try{
+          await Promise.race([ready,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('ARCHIVE_SLOTS_NOT_ADMITTED')),10000)})]);
+          expect(await storage.runOnce('store')).toBe('deferred');
+          expect(await counts()).toEqual({attempts:1,files:0,parts:0,dispatches:0,artifacts:0});
+         }finally{if(timer)clearTimeout(timer);release();await locks;}
+        }
+        // Expired storage ownership must be safely recoverable before writing.
+        const abandoned=await db.claim(false,'store');expect(abandoned?.id).toBe(id);
+        expect((await admin.query("update expert_v11_foundation_private.job set lease_until=clock_timestamp()-interval '1 second' where id=$1 and lease=$2",[id,abandoned!.lease])).rowCount).toBe(1);
+        expect(await storage.runOnce('store')).toBe('calculated');
+        expect(dispatchCount).toBe(0);
+        const {rows:[stored]}=await admin.query("select j.state,j.lease,a.state archive_state,a.manifest_hash from expert_v11_foundation_private.job j join expert_v11_foundation_private.v3_archive a on a.job_id=j.id where j.id=$1",[id]);
+        expect(stored).toEqual({state:'queued',lease:null,archive_state:'ready',manifest_hash:prepared.manifest_hash});
+        const beforeFinish=await counts();expect(beforeFinish.attempts).toBe(1);expect(beforeFinish.files).toBeGreaterThan(0);expect(beforeFinish.parts).toBeGreaterThan(0);
+        expect(await finisher.runOnce('finish')).toBe('ready');
+        expect(dispatchCount).toBe(1);
+        expect(await counts()).toEqual({...beforeFinish,dispatches:1,artifacts:1});
+        const p=purchases[jobs.findIndex(j=>j.jobId===id)]!;
+        const reader=new ExpertV11V3Reader(api,config);
+        expect((await reader.read(p.actor,id)).editorial?.productId).toBe('wealth.base');
+        expect((await reader.metadata(p.actor,id))?.pdfAvailable).toBe(true);
+        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,id)).rejects.toThrow();
+        expect(await storage.runOnce('store')).toBe('idle');
+        console.log('PRESTORE_CALCULATION_HANDOFF_PASS '+JSON.stringify({totalMs:performance.now()-started,attempts:1,files:beforeFinish.files,parts:beforeFinish.parts,artifacts:1,otherQueued:19}));
+        return;
+       }
        const forcedCrash=process.env.MYEONGHA_V3_HANDOFF_FORCE_CRASH==='explicit-local-only';
        if(forcedCrash){
         const marker=join(dirname(process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!),'crash-'+randomUUID()+'.json');
