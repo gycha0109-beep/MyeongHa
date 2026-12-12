@@ -208,6 +208,7 @@ export function v3Cleanup(dir:string) {
   requireExpertV11(!existsSync(dir),'EXPERT_V11_V3_TEMP_CLEANUP');
 }
 export type V3ChildMetrics = { generatedMs:number; verifiedMs:number; peakRssKiB:number; heapUsed:number; rawBytes:number;
+  generationBreakdown?:{prepareMs:number;interpretMs:number;archiveMs:number;deliveryMs:number};
   compressedRawBytes:number; packets:number; maxPacketBytes:number; packetBytes:number; diskBytes:number; fileSetHash:string; projection:{charts:Json[];periods:Json[]} };
 type ChildInput = { operation:'generate'|'replay'|'field'; directory:string; request:V3Request; authorization:V3Authorization;
   chapterId?:ChapterId; ref?:FieldRef; fieldDirectory?:string };
