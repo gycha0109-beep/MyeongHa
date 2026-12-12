@@ -49,6 +49,9 @@ if(capacityTrial){
  const handoff=process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL;
  if(handoff!==undefined&&handoff!=='explicit-local-only')throw Error('CAPACITY_HANDOFF_FLAG_INVALID');
  if(handoff)env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL=handoff;
+ const forceCrash=process.env.MYEONGHA_V3_HANDOFF_FORCE_CRASH;
+ if(forceCrash!==undefined&&(forceCrash!=='explicit-local-only'||handoff!=='explicit-local-only'))throw Error('CAPACITY_HANDOFF_CRASH_FLAG_INVALID');
+ if(forceCrash)env.MYEONGHA_V3_HANDOFF_FORCE_CRASH=forceCrash;
 
  env.MYEONGHA_CUSTOMER_EDITORIAL_UI='explicit-local-only';
  env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE='explicit-synthetic-only';
