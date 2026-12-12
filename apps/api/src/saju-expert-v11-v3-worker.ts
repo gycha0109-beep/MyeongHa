@@ -1,6 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
-import {v3CapacityTrialSlots,v3CapacityTrialResources} from './saju-expert-v11-capacity-policy.js';
+import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import { mkdir } from 'node:fs/promises';
 import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
@@ -131,14 +131,32 @@ export class ExpertV11V3Worker{
    if(!header){
     // A previously reserved but incomplete attempt is never regenerated automatically.
     requireExpertV11(!state.reserved,'EXPERT_V11_V3_ATTEMPT_ALREADY_RESERVED');
-    root=v3TemporaryRoot(job.id,scope.request);
-    await this.db.transaction(c=>this.db.reserve(c,job,scope));
-    const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
-    const engineStarted=performance.now();
-    const directory=join(root,'delivery');
-    const editorialProduct=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&this.config.editorialProvider&&job.spec.editorialProductId&&job.spec.editorialProductId!=='health.seasonal'&&!scope.request.target&&scope.request.period.monthCount===12?{id:job.spec.editorialProductId,engineProduct:scope.product}:undefined;
-    const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization,...(editorialProduct?{editorialProduct}:{})},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root,jobId:job.id}});
-    phase.engineMs=performance.now()-engineStarted;
+    const generate=async()=>{
+     const workRoot=v3TemporaryRoot(job.id,scope.request);
+     root=workRoot;
+     await this.db.transaction(c=>this.db.reserve(c,job,scope));
+     const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
+     const engineStartedAtMs=performance.now();
+     const directory=join(workRoot,'delivery');
+     const editorialProduct=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&this.config.editorialProvider&&job.spec.editorialProductId&&job.spec.editorialProductId!=='health.seasonal'&&!scope.request.target&&scope.request.period.monthCount===12?{id:job.spec.editorialProductId,engineProduct:scope.product}:undefined;
+     const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization,...(editorialProduct?{editorialProduct}:{})},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root:workRoot,jobId:job.id}});
+     const engineFinishedAtMs=performance.now();
+     phase.engineMs=engineFinishedAtMs-engineStartedAtMs;
+     return {authorization,directory,editorialProduct,metrics,engineStartedAtMs,engineFinishedAtMs};
+    };
+    // Only the disposable comparison permits a fourth admitted job. It must
+    // obtain one of the three computation locks before reserving an attempt.
+    // A refused job has no attempt, spool or dispatch and returns to the queue.
+    const generated=v3CapacityPipelineTrial()
+     ?await this.db.foundation.withBoundedComputeSlot(async()=>v3CapacityTrialResources(v3CapacityTrialSlots()).admitted?generate():'idle' as const)
+     :await generate();
+    if(generated==='idle'){
+     requireExpertV11(await this.db.transaction(c=>this.db.deferUnstarted(c,job)),'EXPERT_V11_PIPELINE_DEFER_FENCE');
+     return 'deferred' as const;
+    }
+    const {authorization,directory,editorialProduct,metrics,engineStartedAtMs,engineFinishedAtMs}=generated;
+    // Computation lock is released now; the existing job/lease gate still
+    // protects archive publication and recovery for this purchase.
     await checkpoint('engine-verified');
     const archiveStarted=performance.now();
     const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
@@ -148,7 +166,7 @@ export class ExpertV11V3Worker{
     preparedProof=preparedWriting;
     if(preparedWriting){phase.preparedInEngineMs=preparedWriting.prepareMs;phase.preparedTransferBytes=preparedWriting.bytes;}
     phase.archiveMs=performance.now()-archiveStarted;
-    this.lastMetrics={...measurement};
+    this.lastMetrics={...measurement,engineStartedAtMs,engineFinishedAtMs,archiveReadyAtMs:performance.now()};
    }
    requireExpertV11(header,'EXPERT_V11_V3_ARCHIVE_MISSING');
    root??=v3TemporaryRoot(job.id);
