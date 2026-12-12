@@ -8,6 +8,7 @@ on:
       - 'apps/api/src/saju-customer-independent-reading-source-v1.ts'
       - 'apps/api/src/saju-customer-reading-source-v1.ts'
       - 'apps/api/src/saju-independent-editorial-*.ts'
+      - 'apps/api/src/saju-narrative-postgres-integration-v1.test.ts'
       - 'docs/operations/candidates/2640_saju_independent_editorial_checkout.sql'
 permissions:
   contents: read
