@@ -168,6 +168,31 @@ export class IndependentEditorialWorker{
     requireExpertV11(source.sourceAuthority===authority&&source.engineCommit===EXPERT_V11_V3_PIN&&hash.test(source.sourceHash),'INDEPENDENT_SOURCE_INVALID');
     const preview=buildCustomerCharacterFirstPreviewV1(source);
     const raw=Buffer.from(JSON.stringify(source));
+    // Measure the annual source before enforcing unchanged archival admission.
+    // This worker is isolated; do not log evidence, birth values or hashes.
+    if(productId==='year'&&raw.length<=512*1024*1024){
+     const data=source.sourceData as {sources?:readonly {id:string;scenario?:number;value?:unknown}[]};
+     const fields:{source:string;scenario:number|null;field:string;bytes:number;duplicateOf:string|null}[]=[];
+     const first=new Map<string,string>();
+     let repeatedBytes=0;
+     for(const row of data.sources??[]){
+      if(!row.value||typeof row.value!=='object')continue;
+      for(const [field,value] of Object.entries(row.value)){
+       const encoded=JSON.stringify(value);
+       if(encoded===undefined)continue;
+       const bytes=Buffer.byteLength(encoded),key=createHash('sha256').update(encoded).digest('hex');
+       const location=row.id+':'+String(row.scenario??0)+':'+field;
+       const duplicateOf=first.get(key)??null;
+       if(duplicateOf!==null)repeatedBytes+=bytes;else first.set(key,location);
+       fields.push({source:row.id,scenario:row.scenario??null,field,bytes,duplicateOf});
+      }
+     }
+     const compressedProbe=gzipSync(raw);
+     console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:compressedProbe.length,exactRepeatedFieldBytes:repeatedBytes,fields,rawLimitBytes:128*1024*1024,gzipLimitBytes:64*1024*1024}));
+     compressedProbe.fill(0);
+    }else if(productId==='year'){
+     console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:null,reason:'diagnostic_bound_exceeded'}));
+    }
     requireExpertV11(raw.length<=128*1024*1024,'INDEPENDENT_ARCHIVE_LIMIT');
     const compressed=gzipSync(raw);raw.fill(0);
     requireExpertV11(compressed.length>0&&compressed.length<=64*1024*1024,'INDEPENDENT_ARCHIVE_LIMIT');
