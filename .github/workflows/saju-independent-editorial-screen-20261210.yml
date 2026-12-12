@@ -7,6 +7,9 @@ on:
       - 'apps/api/src/saju-independent-editorial-*.ts'
       - 'apps/api/src/saju-customer-independent-reading-source-v1.ts'
       - 'apps/api/src/saju-customer-reading-source-v1.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'apps/api/src/saju-expert-v11-v3-worker.ts'
+      - 'scripts/local/run-saju-expert-v11-v3-engine.mjs'
 permissions:
   contents: read
 concurrency:
