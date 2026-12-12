@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey,createPublicKey,createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { realpathSync,readdirSync,statSync,createReadStream } from 'node:fs';
+import { join,dirname } from 'node:path';
+import { realpathSync,readdirSync,statSync,createReadStream,writeFileSync } from 'node:fs';
 const pin='1645af4aa896337d53aab88da3ff325182b4a9e0',tree='3f89fa52677a6fca9317df9f7cdff8ebb62505b4';
 const check=(v)=>{if(!v)throw Error('V3_CHILD_INVALID')};
 const digest=v=>createHash('sha256').update(JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x)).digest('hex');
@@ -38,10 +38,18 @@ process.once('message',async input=>{
   const periods=charts.map(chart=>{const p=verified.periodFrames(chart.role);return {role:chart.role,personRef:p.personRef,snapshotId:p.snapshotId,requestedPeriod:p.requestedPeriod,requestedInterval:p.requestedInterval,scenarios:p.scenarios.map(s=>({scenarioRef:s.scenarioRef,primaryCount:s.primaryFrames.length,parentCount:s.parentFrames.length,fullCoverage:s.fullCoverage,coverageHolds:s.series.coverageHolds,frameHash:digest(s.frames)}))}});
   const projection={charts,periods};
   const verifiedMs=performance.now()-start-generatedMs;
+  let preparedWriting;
+  if(input.editorialProduct){
+   check(input.operation==='generate'&&!q.target&&q.period.monthCount===12);
+   const {prepareVerifiedSpecialistWritingV1}=await import('../../dist/apps/api/src/saju-customer-prepared-writing-v1.js');
+   const result=prepareVerifiedSpecialistWritingV1({request:q,authorization:a,receipt:delivery.receipt,productId:input.editorialProduct.id,engineProduct:input.editorialProduct.engineProduct},verified);
+   writeFileSync(join(dirname(input.directory),'editorial-prepared.json'),result.bytes,{flag:'wx',mode:0o600});
+   preparedWriting=result.proof;
+  }
   let maxPacketBytes=0,packetBytes=0;
   for(const [h,p] of delivery.packets){const n=Buffer.byteLength(JSON.stringify(p));check(n<=131072&&digest(p)===h);maxPacketBytes=Math.max(maxPacketBytes,n);packetBytes+=n}
   const generationBreakdown=input.operation==='generate'?Object.fromEntries(['prepareMs','interpretMs','archiveMs','deliveryMs'].map(k=>{const n=stored.metrics?.[k];check(typeof n==='number'&&Number.isFinite(n)&&n>=0);return [k,n]})):undefined;
-  const metrics={generatedMs,verifiedMs,...(generationBreakdown?{generationBreakdown}:{}),peakRssKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,rawBytes:archive.raw.byteLength,
+  const metrics={generatedMs,verifiedMs,...(preparedWriting?{preparedWriting}:{}),...(generationBreakdown?{generationBreakdown}:{}),peakRssKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,rawBytes:archive.raw.byteLength,
     compressedRawBytes:archive.raw.compressedBytes,packets:delivery.packets.size,maxPacketBytes,packetBytes,projection,...await inventory(input.directory)};
   process.send({metrics},()=>process.disconnect());
  }catch(error){process.exitCode=1;process.send({error:'EXPERT_V11_V3_CHILD_FAILED',detail:error instanceof Error?error.message:'UNKNOWN_CHILD_ERROR'},()=>process.disconnect())}
