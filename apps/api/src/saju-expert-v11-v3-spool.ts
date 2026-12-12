@@ -1,4 +1,4 @@
-import { mkdirSync,writeFileSync,readFileSync,lstatSync,readdirSync,existsSync,rmSync,mkdtempSync,realpathSync } from 'node:fs';
+import { mkdirSync,writeFileSync,readFileSync,lstatSync,readdirSync,existsSync,rmSync,mkdtempSync,realpathSync,renameSync } from 'node:fs';
 import { basename,dirname,join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { requireExpertV11 } from './saju-expert-v11-consumption.js';
@@ -54,4 +54,38 @@ export function recoverV3JobSpool(jobId:string){
  }
  for(const dir of removable){rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:100});requireExpertV11(!existsSync(dir),'EXPERT_V11_V3_TEMP_CLEANUP')}
  return removable.length;
+}
+
+function handoffGuard(){
+ guard();requireExpertV11(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only','EXPERT_V11_HANDOFF_TRIAL_ONLY');
+}
+/** Only the current owner may release a completed engine spool. No source data
+ * is copied or retained outside the existing protected temporary directory. */
+export function releaseV3ComputedSpool(root:string,jobId:string,manifestHash:string){
+ handoffGuard();safeDir(root,jobId);
+ const owner=regularJson(root,'owner.json') as Owner;
+ requireExpertV11(owner.version===1&&owner.jobId===jobId&&owner.pid===process.pid&&/^[a-f0-9]{64}$/u.test(manifestHash),'EXPERT_V11_V3_SPOOL_OWNER');
+ const child=regularJson(root,'engine.json');
+ requireExpertV11(pid(child.pid)&&!alive(child.pid),'EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE');
+ writeFileSync(join(root,'released.json'),JSON.stringify({jobId,manifestHash,pid:owner.pid}),{flag:'wx',mode:0o600});
+}
+/** Current DB lease and worker gate required. Same-host process failure only;
+ * the signed DB manifest remains authoritative, never this local marker. */
+export function adoptV3ComputedSpool(jobId:string,manifestHash:string){
+ handoffGuard();requireExpertV11(uuid.test(jobId)&&/^[a-f0-9]{64}$/u.test(manifestHash),'EXPERT_V11_V3_SPOOL_SCOPE');
+ const found=readdirSync(tmpdir(),{withFileTypes:true}).filter(e=>namePattern.exec(e.name)?.[1]===jobId);
+ requireExpertV11(found.length===1,'EXPERT_V11_HANDOFF_SPOOL_MISSING');
+ const root=join(tmpdir(),found[0]!.name);safeDir(root,jobId);
+ const owner=regularJson(root,'owner.json') as Owner;
+ const released=regularJson(root,'released.json');
+ const child=regularJson(root,'engine.json');
+ requireExpertV11(owner.version===1&&owner.jobId===jobId&&pid(owner.pid)&&released.jobId===jobId&&released.manifestHash===manifestHash&&pid(released.pid)&&pid(child.pid)&&!alive(child.pid),'EXPERT_V11_HANDOFF_SPOOL_INVALID');
+ // After adoption the release is no longer valid for a live storage owner.
+ const adopted=existsSync(join(root,'storage-adopted.json'));
+ requireExpertV11(adopted?!alive(owner.pid):owner.pid===released.pid,'EXPERT_V11_V3_SPOOL_OWNER_ACTIVE');
+ if(!adopted)writeFileSync(join(root,'storage-adopted.json'),JSON.stringify({jobId}),{flag:'wx',mode:0o600});
+ const temp=join(root,'owner-next-'+process.pid+'.json');
+ writeFileSync(temp,JSON.stringify({version:1,jobId,pid:process.pid} satisfies Owner),{flag:'wx',mode:0o600});
+ renameSync(temp,join(root,'owner.json'));
+ return root;
 }
