@@ -40,6 +40,23 @@ function assertSameOutline(product:EditorialProductV2,rows:readonly {id:string;t
   requireExpertV11(expected&&actual&&expected.id===actual.id&&expected.title===actual.title&&expected.mode===actual.mode,'CUSTOMER_READING_CHAPTER_ORDER');
  }
 }
+/** Only receives a plan already derived from an admitted, verified reader. */
+export function projectCustomerSpecialistPlanV1(plan:ReturnType<typeof readStoredEditorialPlanV2>,scope:'single'|'pair'):Result{
+ const product=getEditorialProductV2(plan.product.id);
+ requireExpertV11(product.route==='specialist'&&plan.authority==='isolated_test_only'&&plan.maySell===false,'CUSTOMER_READING_SOURCE_ROUTE');
+  assertSameOutline(product,plan.sections);
+  const chapters=plan.sections.map((section,index)=>({
+   id:section.id,title:section.title,order:index+1,mode:section.mode,engineTopics:section.topicCoverage.map(x=>x.engineChapter),
+   sourceGroups:[...new Set(section.groupCoverage.map(x=>x.group))],evidenceIds:[...new Set([...section.fieldIds,...section.nativeTextIds])],
+   missingSources:section.topicCoverage.flatMap(topic=>topic.missingGroups.map(group=>topic.engineChapter+':'+group)),
+   coverage:specialistCoverage(section.coverage),sourceStatus:section.coverage,...(section.season?{season:section.season}:{})
+  }));
+  return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,
+   scope,period:plan.period,engineCommit:plan.engineCommit,sourceHash:plan.sourceHash,
+   chapters,coverageSummary:coverageSummary(chapters),sourceData:{fields:plan.fields,nativeTexts:plan.nativeTexts,
+    sections:plan.sections.map(section=>({id:section.id,groupCoverage:section.groupCoverage,topicCoverage:section.topicCoverage})),coverage:plan.coverageSummary},
+   sourceAuthority:plan.authority,authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
+}
 export function projectCustomerReadingSourceV1(input:Input):Result{
  const product=getEditorialProductV2(input.productId);
  if('businessPartner' in input){
@@ -53,18 +70,7 @@ export function projectCustomerReadingSourceV1(input:Input):Result{
   requireExpertV11('specialist' in input&&product.domain!==null,'CUSTOMER_READING_SOURCE_ROUTE');
   requireExpertV11(product.id!=='business.partner'||!input.specialist.request.target,'BUSINESS_PARTNER_ROLE_AND_RESOURCE_REQUIRED');
   const plan=readStoredEditorialPlanV2({...input.specialist,editorialProductId:product.id});
-  assertSameOutline(product,plan.sections);
-  const chapters=plan.sections.map((section,index)=>({
-   id:section.id,title:section.title,order:index+1,mode:section.mode,engineTopics:section.topicCoverage.map(x=>x.engineChapter),
-   sourceGroups:[...new Set(section.groupCoverage.map(x=>x.group))],evidenceIds:[...new Set([...section.fieldIds,...section.nativeTextIds])],
-   missingSources:section.topicCoverage.flatMap(topic=>topic.missingGroups.map(group=>topic.engineChapter+':'+group)),
-   coverage:specialistCoverage(section.coverage),sourceStatus:section.coverage,...(section.season?{season:section.season}:{})
-  }));
-  return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,
-   scope:input.specialist.request.target?'pair':'single',period:plan.period,engineCommit:plan.engineCommit,sourceHash:plan.sourceHash,
-   chapters,coverageSummary:coverageSummary(chapters),sourceData:{fields:plan.fields,nativeTexts:plan.nativeTexts,
-    sections:plan.sections.map(section=>({id:section.id,groupCoverage:section.groupCoverage,topicCoverage:section.topicCoverage})),coverage:plan.coverageSummary},
-   sourceAuthority:plan.authority,authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
+  return projectCustomerSpecialistPlanV1(plan,input.specialist.request.target?'pair':'single');
  }
  if(product.route==='seasonal'){
   requireExpertV11('seasonal' in input&&product.id==='health.seasonal','CUSTOMER_READING_SOURCE_ROUTE');
