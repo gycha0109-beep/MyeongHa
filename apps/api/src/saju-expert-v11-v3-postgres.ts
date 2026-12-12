@@ -1,3 +1,4 @@
+import {v3CapacityTrialSlots} from './saju-expert-v11-capacity-policy.js';
 import { randomUUID } from 'node:crypto';
 import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import type { Pool,PoolClient } from 'pg';
@@ -93,8 +94,9 @@ export class ExpertV11V3Postgres {
    // Keep the historical exclusive path unchanged. Trial claims only new, paid
    // single-person editorial jobs; recovery and independent/pair/long jobs remain serial.
    const eligibility=(alias:string)=>alias+".spec->>'deliveryVersion'=$3 and "+alias+".spec ? 'editorialProductId' and "+alias+".spec#>>'{period,monthCount}'='12' and not ("+alias+".spec ?| array['counterpartRevisionId','consentId','relationshipContext'])";
+   const maxRunning=v3CapacityTrialSlots();
    const selector=bounded
-    ? "j.state='queued' and "+eligibility('j')+" and (select count(*) from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())<2 and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp() and (a.subject_id=j.subject_id or not coalesce(("+eligibility('a')+"),false)))"
+    ? "j.state='queued' and "+eligibility('j')+" and (select count(*) from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())<"+maxRunning+" and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp() and (a.subject_id=j.subject_id or not coalesce(("+eligibility('a')+"),false)))"
     : "j.spec->>'deliveryVersion'=$3 and (j.state='queued' or (j.state='running' and j.lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())";
    const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select j.id from "+schema+".job j where "+selector+" order by j.created_at,j.id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
    return job;
