@@ -36,6 +36,13 @@ if(capacityTrial){
  env.MYEONGHA_V3_CAPACITY_TRIAL='explicit-local-only';
  env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL='explicit-local-only';
  env.MYEONGHA_V3_PARALLEL_TRIAL='explicit-local-only';
+ // These flags are deliberately confined to the disposable capacity fixture.
+ const prepared=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL;
+ if(prepared!==undefined&&prepared!=='explicit-local-only')throw Error('CAPACITY_PREPARED_FLAG_INVALID');
+ if(prepared)env.MYEONGHA_V3_PREPARED_WRITING_TRIAL=prepared;
+ const lanes=process.env.MYEONGHA_V3_CAPACITY_LANES??'2';
+ if(!['2','3'].includes(lanes))throw Error('CAPACITY_LANES_INVALID');
+ env.MYEONGHA_V3_CAPACITY_LANES=lanes;
  env.MYEONGHA_CUSTOMER_EDITORIAL_UI='explicit-local-only';
  env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE='explicit-synthetic-only';
 }
