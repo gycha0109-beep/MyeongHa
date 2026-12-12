@@ -686,6 +686,17 @@ const x=JSON.parse(process.argv[1]);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
       console.log('CAPACITY_TRIAL_TWO_REAL_ISSUED '+JSON.stringify({queued:20,ready:ready.length,remaining:18,enqueueMs,elapsedMs:performance.now()-start,workers:[w1.lastMetrics,w2.lastMetrics].map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+      // Simulate a worker disappearing immediately after claiming an admitted job.
+      // No engine attempt, dispatch or artifact has been written. Expire only this
+      // disposable lease; the real serial recovery path must reclaim it exactly once.
+      const abandoned=await db.claim(true);
+      expect(abandoned).toBeTruthy();
+      const abandonedId=abandoned!.id;
+      const expired=await admin.query("update expert_v11_foundation_private.job set lease_until=clock_timestamp()-interval '1 second' where id=$1 and state='running' and lease=$2",[abandonedId,abandoned!.lease]);
+      expect(expired.rowCount).toBe(1);
+      const beforeRecovery=(await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt where job_id=$1) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where job_id=$1) dispatches,(select count(*)::int from expert_v11_foundation_private.artifact where job_id=$1) artifacts",[abandonedId])).rows[0];
+      expect(beforeRecovery).toEqual({attempts:0,dispatches:0,artifacts:0});
+      console.log('CAPACITY_EXPIRED_CLAIM_INJECTED');
       // Drain the same twenty admitted purchases, not twenty repeated copies of a report.
       // Two independently polling lanes keep the next calculation moving without a batch barrier.
       const drainDeadline=start+22*60*1000;
@@ -713,6 +724,9 @@ const x=JSON.parse(process.argv[1]);
       expect(samples).toHaveLength(20);
       const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled");
       expect(counts).toEqual({attempts:20,artifacts:20,settled:20});
+      const recovered=(await admin.query("select state,lease,(select count(*)::int from expert_v11_foundation_private.v3_attempt where job_id=j.id) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where job_id=j.id and state='settled') settled,(select count(*)::int from expert_v11_foundation_private.artifact where job_id=j.id) artifacts from expert_v11_foundation_private.job j where id=$1",[abandonedId])).rows[0];
+      expect(recovered).toEqual({state:'ready',lease:null,attempts:1,settled:1,artifacts:1});
+      console.log('CAPACITY_EXPIRED_CLAIM_RECOVERY_PASS');
       for(const row of finalRows){
        const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
        const artifact=await reader.read(p.actor,row.id);
