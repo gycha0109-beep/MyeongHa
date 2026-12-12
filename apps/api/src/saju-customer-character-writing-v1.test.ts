@@ -91,6 +91,35 @@ describe('customer manuscript writer',()=>{
   }
   expect(sections).toBe(253);
  });
+ it('preserves prompt bytes, section permissions and evidence identity with repeated row reuse',async()=>{
+  const source=fixture('wealth.base');
+  const shared=source.chapters[0]!.evidenceIds[0]!;
+  source.chapters=source.chapters.map(c=>({...c,evidenceIds:[...new Set([shared,...c.evidenceIds])]}));
+  const preview=buildCustomerCharacterFirstPreviewV1(source);
+  const design=loadCustomerEditorialQuestions().get('wealth.base')!;
+  const expected=prepareCustomerEditorialPrompt(preview,design);
+  // Force distinct row objects while preserving all JSON data, so no cache hits
+  // occur across sections: comparison is against equivalent uncached row identities.
+  const evidenceRows=new Map(preview.source.evidence.map(e=>[e.id,e.rows]));
+  const expanded=structuredClone(preview);
+  expanded.source.evidence=[];
+  expanded.source.sections=preview.source.sections.map((section,i)=>({...section,evidenceIds:section.evidenceIds.map(id=>{
+   const alias=id+'-copy-'+i;
+   expanded.source.evidence.push({id:alias,rows:structuredClone(evidenceRows.get(id)!)});
+   return alias;
+  })}));
+  const actual=prepareCustomerEditorialPrompt(expanded,design);
+  expect(actual.user).toBe(expected.user);
+  expect(actual.system).toBe(expected.system);
+  expect(actual.promptHash).toBe(expected.promptHash);
+  expect(actual.allowed).toEqual(expected.allowed);
+  let measured=false;
+  await generateCustomerEditorialManuscript(preview,async({user})=>modelOutput(user),loadCustomerEditorialQuestions(),m=>{
+   expect(m.promptBytes).toBe(Buffer.byteLength(expected.system)+Buffer.byteLength(expected.user));
+   expect([m.promptMs,m.providerMs,m.validationMs].every(n=>Number.isFinite(n)&&n>=0)).toBe(true);measured=true;
+  });
+  expect(measured).toBe(true);
+ });
  it('rejects evidence outside the current section and internal terminology',()=>{
   const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
   const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
