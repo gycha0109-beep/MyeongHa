@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/saju-editorial-capacity-trial-20261211.yml'
       - 'apps/api/src/saju-expert-v11-resource-profile.test.ts'
+      - 'apps/api/src/saju-expert-v11-capacity-policy.ts'
+      - 'apps/api/src/saju-expert-v11-v3-consumption.ts'
       - 'apps/api/src/saju-expert-v11-v3-adapter.ts'
       - 'apps/api/src/saju-expert-v11-v3-worker.ts'
       - 'apps/api/src/saju-expert-v11-v3-archive.ts'
@@ -27,6 +29,10 @@ jobs:
   paid-queue:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        lanes: [2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -53,6 +59,7 @@ jobs:
       - run: node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
         env:
           MYEONGHA_V3_PREPARED_WRITING_TRIAL: explicit-local-only
+          MYEONGHA_V3_CAPACITY_LANES: ${{ matrix.lanes }}
   bounded-domain:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
