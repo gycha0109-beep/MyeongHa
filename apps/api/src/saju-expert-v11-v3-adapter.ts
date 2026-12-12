@@ -209,9 +209,10 @@ export function v3Cleanup(dir:string) {
 }
 export type V3ChildMetrics = { generatedMs:number; verifiedMs:number; peakRssKiB:number; heapUsed:number; rawBytes:number;
   generationBreakdown?:{prepareMs:number;interpretMs:number;archiveMs:number;deliveryMs:number};
+  preparedWriting?:import('./saju-customer-prepared-writing-v1.js').PreparedWritingProof;
   compressedRawBytes:number; packets:number; maxPacketBytes:number; packetBytes:number; diskBytes:number; fileSetHash:string; projection:{charts:Json[];periods:Json[]} };
 type ChildInput = { operation:'generate'|'replay'|'field'; directory:string; request:V3Request; authorization:V3Authorization;
-  chapterId?:ChapterId; ref?:FieldRef; fieldDirectory?:string };
+  chapterId?:ChapterId; ref?:FieldRef; fieldDirectory?:string; editorialProduct?:{id:string;engineProduct:ExpertV11Product} };
 export async function executeV3Child(input:ChildInput, config:{ trust:V3Trust; engineSigningKey?:KeyObject;
   heartbeat:()=>Promise<void>; engineRoot?:string; deadlineMs?:number; spool?:{root:string;jobId:string} }):Promise<V3ChildMetrics> {
   assertV3Isolated();validateV3Trust(config.trust);
