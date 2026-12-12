@@ -1,5 +1,5 @@
 import {createHash,randomUUID,sign,verify,type KeyObject} from 'node:crypto';
-import {gzipSync} from 'node:zlib';
+import {gzipSync,gunzipSync} from 'node:zlib';
 import type {Pool,PoolClient} from 'pg';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {CHARACTER_RUNTIME_AUTHORING_V1} from '../../../packages/character-content/src/runtime-authoring-v1.js';
@@ -29,11 +29,91 @@ type PaidScope={spec:Spec;subjectId:string;userId:string;jobId:string;purchase:{
 type Issuer={id:string;verificationKey:KeyObject};
 type Signer=Issuer&{signingKey:KeyObject};
 type Signed<T>={payload:T;signature:string};
-type Manifest={version:typeof manifestVersion;authority:typeof authority;issuer:string;jobId:string;productId:IndependentEditorialProductId;scopeHash:string;sourceHash:string;engineCommit:string;compressedHash:string;partHashes:string[];officialIssueAuthorized:false;maySell:false};
+type Manifest={version:typeof manifestVersion;authority:typeof authority;issuer:string;jobId:string;productId:IndependentEditorialProductId;scopeHash:string;sourceHash:string;engineCommit:string;compressedHash:string;partHashes:string[];archiveEncoding?:'json-dag-v1';expandedBytes?:number;officialIssueAuthorized:false;maySell:false};
 type Issuance={version:typeof issuanceVersion;authority:typeof authority;issuer:string;jobId:string;productId:IndependentEditorialProductId;scopeHash:string;sourceHash:string;sourceManifestHash:string;artifactHash:string;officialIssueAuthorized:false;maySell:false};
 export type IndependentEditorialArtifact={version:typeof INDEPENDENT_EDITORIAL_DELIVERY;authority:'preview_only';productId:IndependentEditorialProductId;scope:'single'|'pair';period:Period;editorial:CustomerEditorialManuscript;sections:[]};
 function digestBytes(b:Buffer){return createHash('sha256').update(b).digest('hex')}
 function same(a:unknown,b:unknown){return expertV11Digest(a)===expertV11Digest(b)}
+const rawArchiveLimit=128*1024*1024,compressedArchiveLimit=64*1024*1024;
+type Atom=null|boolean|number|string;
+type Link=Atom|[number];
+type ArchiveNode=['a',Link[]]|['o',[string,Link][]];
+const omitted=(v:unknown)=>v===undefined||typeof v==='function'||typeof v==='symbol';
+function archiveAtom(v:unknown):Atom {
+ if(omitted(v)||v===null)return null;
+ if(typeof v==='number')return Number.isFinite(v)?v: null;
+ if(typeof v==='string'||typeof v==='boolean')return v;
+ throw Error('INDEPENDENT_ARCHIVE_NON_JSON');
+}
+/** Lossless, per-report JSON subtree interning. Equal JSON subtrees are stored
+ * once, irrespective of their position; no evidence or judgment is projected away.
+ * References point only to earlier nodes. No cross-customer dictionary. */
+export function packIndependentAnnualArchiveV1(source:unknown){
+ const nodes:ArchiveNode[]=[],sizes:number[]=[],intern=new Map<string,number>();
+ const memo=new WeakMap<object,number>(),visiting=new WeakSet<object>();
+ const size=(v:Link)=>Array.isArray(v)?sizes[v[0]]!:Buffer.byteLength(JSON.stringify(v));
+ const encode=(v:unknown):Link=>{
+  if(v===null||typeof v!=='object')return archiveAtom(v);
+  const prior=memo.get(v);if(prior!==undefined)return [prior];
+  requireExpertV11(!visiting.has(v)&&typeof (v as {toJSON?:unknown}).toJSON!=='function','INDEPENDENT_ARCHIVE_NON_JSON');
+  visiting.add(v);
+  let n:ArchiveNode,expanded:number;
+  if(Array.isArray(v)){
+   const children=Array.from(v,x=>encode(x));
+   n=['a',children];expanded=2+Math.max(0,children.length-1)+children.reduce((a,x)=>a+size(x),0);
+  }else{
+   const o=v as Record<string,unknown>,entries=Object.keys(o).filter(k=>!omitted(o[k])).map(k=>[k,encode(o[k])] as [string,Link]);
+   n=['o',entries];expanded=2+Math.max(0,entries.length-1)+entries.reduce((a,[k,x])=>a+Buffer.byteLength(JSON.stringify(k))+1+size(x),0);
+  }
+  const key=JSON.stringify(n);let id=intern.get(key);
+  if(id===undefined){id=nodes.length;nodes.push(n);sizes.push(expanded);intern.set(key,id);}
+  memo.set(v,id);visiting.delete(v);return [id];
+ };
+ const root=encode(source),expandedBytes=size(root);
+ requireExpertV11(Number.isSafeInteger(expandedBytes),'INDEPENDENT_ARCHIVE_NON_JSON');
+ const raw=Buffer.from(JSON.stringify({version:'json-dag-v1',root,nodes}));
+ requireExpertV11(raw.length<=rawArchiveLimit,'INDEPENDENT_ARCHIVE_LIMIT');
+ return {raw,expandedBytes,nodeCount:nodes.length};
+}
+export function unpackIndependentAnnualArchiveV1(raw:Buffer){
+ requireExpertV11(raw.length<=rawArchiveLimit,'INDEPENDENT_ARCHIVE_LIMIT');
+ const data=JSON.parse(raw.toString('utf8')) as {version:string;root:Link;nodes:ArchiveNode[]};
+ requireExpertV11(data.version==='json-dag-v1'&&Array.isArray(data.nodes),'INDEPENDENT_ARCHIVE_ENCODING');
+ const decoded:unknown[]=[];
+ const read=(v:Link):unknown=>{
+  if(Array.isArray(v)){
+   requireExpertV11(v.length===1&&Number.isSafeInteger(v[0])&&v[0]>=0&&v[0]<decoded.length,'INDEPENDENT_ARCHIVE_REFERENCE');
+   return decoded[v[0]];
+  }
+  requireExpertV11(v===null||['string','number','boolean'].includes(typeof v),'INDEPENDENT_ARCHIVE_ENCODING');
+  return v;
+ };
+ for(const node of data.nodes){
+  requireExpertV11(Array.isArray(node)&&node.length===2&&Array.isArray(node[1]),'INDEPENDENT_ARCHIVE_ENCODING');
+  if(node[0]==='a')decoded.push(node[1].map(read));
+  else{
+   requireExpertV11(node[0]==='o'&&node[1].every(e=>Array.isArray(e)&&e.length===2&&typeof e[0]==='string')&&new Set(node[1].map(e=>e[0])).size===node[1].length,'INDEPENDENT_ARCHIVE_ENCODING');
+   decoded.push(Object.fromEntries(node[1].map(([k,v])=>[k,read(v)])));
+  }
+ }
+ return read(data.root);
+}
+/** Compare JSON meaning, including field order, without materializing hundreds of
+ * megabytes of repeated JSON or trusting the compressed representation alone. */
+export function assertIndependentArchiveRoundTripV1(source:unknown,restored:unknown){
+ const seen=new WeakMap<object,unknown>();
+ const check=(a:unknown,b:unknown):boolean=>{
+  if(a===null||typeof a!=='object')return archiveAtom(a)===b;
+  if(!b||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  if(seen.has(a))return seen.get(a)===b;
+  seen.set(a,b);
+  if(Array.isArray(a))return Array.isArray(b)&&a.length===b.length&&Array.from(a).every((v,i)=>check(v,b[i]));
+  const x=a as Record<string,unknown>,y=b as Record<string,unknown>;
+  const keys=Object.keys(x).filter(k=>!omitted(x[k])),actual=Object.keys(y);
+  return keys.length===actual.length&&keys.every((k,i)=>k===actual[i]&&check(x[k],y[k]));
+ };
+ requireExpertV11(check(source,restored),'INDEPENDENT_ARCHIVE_ROUNDTRIP');
+}
 function signed<T>(domain:string,payload:T,issuer:Signer):Signed<T>{return {payload,signature:sign(null,Buffer.from(domain+'\0'+expertV11Digest(payload)),issuer.signingKey).toString('base64url')}}
 function verified<T>(domain:string,proof:Signed<T>,issuer:Issuer){
  return typeof proof?.signature==='string'&&/^[A-Za-z0-9_-]{86}$/u.test(proof.signature)&&verify(null,Buffer.from(domain+'\0'+expertV11Digest(proof.payload)),issuer.verificationKey,Buffer.from(proof.signature,'base64url'));
@@ -117,7 +197,7 @@ export class IndependentEditorialRepository{
 }
 function checkManifest(scope:PaidScope,proof:Signed<Manifest>,issuer:Issuer){
  const p=proof?.payload;
- requireExpertV11(p?.version===manifestVersion&&p.authority===authority&&p.issuer===issuer.id&&p.jobId===scope.jobId&&p.productId===scope.spec.editorialProductId&&p.scopeHash===expertV11Digest(scope)&&p.engineCommit===EXPERT_V11_V3_PIN&&hash.test(p.sourceHash)&&hash.test(p.compressedHash)&&Array.isArray(p.partHashes)&&p.partHashes.length>0&&p.partHashes.length<=1024&&p.partHashes.every(h=>hash.test(h))&&p.officialIssueAuthorized===false&&p.maySell===false&&verified(manifestVersion,proof,issuer),'INDEPENDENT_MANIFEST_INVALID');
+ requireExpertV11(p?.version===manifestVersion&&p.authority===authority&&p.issuer===issuer.id&&p.jobId===scope.jobId&&p.productId===scope.spec.editorialProductId&&p.scopeHash===expertV11Digest(scope)&&p.engineCommit===EXPERT_V11_V3_PIN&&hash.test(p.sourceHash)&&hash.test(p.compressedHash)&&((p.archiveEncoding===undefined&&p.expandedBytes===undefined)||(p.productId==='year'&&p.archiveEncoding==='json-dag-v1'&&Number.isSafeInteger(p.expandedBytes)&&p.expandedBytes!>0))&&Array.isArray(p.partHashes)&&p.partHashes.length>0&&p.partHashes.length<=1024&&p.partHashes.every(h=>hash.test(h))&&p.officialIssueAuthorized===false&&p.maySell===false&&verified(manifestVersion,proof,issuer),'INDEPENDENT_MANIFEST_INVALID');
 }
 function checkIssue(scope:PaidScope,proof:Signed<Issuance>,issuer:Issuer,manifest?:Signed<Manifest>){
  const p=proof?.payload;
@@ -167,37 +247,22 @@ export class IndependentEditorialWorker{
     const source=projectCustomerReadingSourceV1({productId,independent});
     requireExpertV11(source.sourceAuthority===authority&&source.engineCommit===EXPERT_V11_V3_PIN&&hash.test(source.sourceHash),'INDEPENDENT_SOURCE_INVALID');
     const preview=buildCustomerCharacterFirstPreviewV1(source);
-    const raw=Buffer.from(JSON.stringify(source));
-    let compressedProbe:Buffer|undefined;
-    // Measure the annual source before enforcing unchanged archival admission.
-    // This worker is isolated; do not log evidence, birth values or hashes.
-    if(productId==='year'&&raw.length<=512*1024*1024){
-     const data=source.sourceData as {sources?:readonly {id:string;scenario?:number;value?:unknown}[]};
-     const fields:{source:string;scenario:number|null;field:string;bytes:number;duplicateOf:string|null}[]=[];
-     const first=new Map<string,string>();
-     let repeatedBytes=0;
-     for(const row of data.sources??[]){
-      if(!row.value||typeof row.value!=='object')continue;
-      for(const [field,value] of Object.entries(row.value)){
-       const encoded=JSON.stringify(value);
-       if(encoded===undefined)continue;
-       const bytes=Buffer.byteLength(encoded),key=createHash('sha256').update(encoded).digest('hex');
-       const location=row.id+':'+String(row.scenario??0)+':'+field;
-       const duplicateOf=first.get(key)??null;
-       if(duplicateOf!==null)repeatedBytes+=bytes;else first.set(key,location);
-       fields.push({source:row.id,scenario:row.scenario??null,field,bytes,duplicateOf});
-      }
-     }
-     compressedProbe=gzipSync(raw);
-     console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:compressedProbe.length,exactRepeatedFieldBytes:repeatedBytes,fields,rawLimitBytes:128*1024*1024,gzipLimitBytes:64*1024*1024}));
-    }else if(productId==='year'){
-     console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:null,reason:'diagnostic_bound_exceeded'}));
+    // Preserve the original signed sourceHash and all native source fields.
+    // Only the annual storage representation changes, not writer input or other products.
+    const packed=productId==='year'?packIndependentAnnualArchiveV1(source):undefined;
+    const raw=packed?.raw??Buffer.from(JSON.stringify(source));
+    requireExpertV11(raw.length<=rawArchiveLimit,'INDEPENDENT_ARCHIVE_LIMIT');
+    if(packed)assertIndependentArchiveRoundTripV1(source,unpackIndependentAnnualArchiveV1(raw));
+    const compressed=gzipSync(raw);
+    if(packed){
+     const restored=gunzipSync(compressed,{maxOutputLength:rawArchiveLimit});
+     requireExpertV11(restored.equals(raw),'INDEPENDENT_ARCHIVE_ROUNDTRIP');restored.fill(0);
+     console.log('INDEPENDENT_ANNUAL_ARCHIVE_COMPACT '+JSON.stringify({expandedBytes:packed.expandedBytes,packedBytes:raw.length,gzipBytes:compressed.length,nodeCount:packed.nodeCount,roundTrip:true}));
     }
-    if(raw.length>128*1024*1024){raw.fill(0);compressedProbe?.fill(0);throw Error('INDEPENDENT_ARCHIVE_LIMIT');}
-    const compressed=compressedProbe??gzipSync(raw);raw.fill(0);
-    if(compressed.length===0||compressed.length>64*1024*1024){compressed.fill(0);throw Error('INDEPENDENT_ARCHIVE_LIMIT');}
+    raw.fill(0);
+    if(compressed.length===0||compressed.length>compressedArchiveLimit){compressed.fill(0);throw Error('INDEPENDENT_ARCHIVE_LIMIT');}
     const parts:Buffer[]=[];for(let i=0;i<compressed.length;i+=480000)parts.push(compressed.subarray(i,i+480000));
-    const manifest=signed<Manifest>(manifestVersion,{version:manifestVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,engineCommit:source.engineCommit,compressedHash:digestBytes(compressed),partHashes:parts.map(digestBytes),officialIssueAuthorized:false as const,maySell:false as const},issuer);
+    const manifest=signed<Manifest>(manifestVersion,{version:manifestVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,engineCommit:source.engineCommit,compressedHash:digestBytes(compressed),partHashes:parts.map(digestBytes),...(packed?{archiveEncoding:'json-dag-v1' as const,expandedBytes:packed.expandedBytes}:{}),officialIssueAuthorized:false as const,maySell:false as const},issuer);
     checkManifest(scope,manifest,issuer);
     await tx(async c=>{
      await c.query("insert into "+schema+".independent_editorial_archive(job_id,manifest_hash,proof,part_count) values($1,$2,$3,$4)",[job.id,expertV11Digest(manifest),JSON.stringify(manifest),parts.length]);
