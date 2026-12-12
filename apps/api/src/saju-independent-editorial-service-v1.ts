@@ -168,6 +168,7 @@ export class IndependentEditorialWorker{
     requireExpertV11(source.sourceAuthority===authority&&source.engineCommit===EXPERT_V11_V3_PIN&&hash.test(source.sourceHash),'INDEPENDENT_SOURCE_INVALID');
     const preview=buildCustomerCharacterFirstPreviewV1(source);
     const raw=Buffer.from(JSON.stringify(source));
+    let compressedProbe:Buffer|undefined;
     // Measure the annual source before enforcing unchanged archival admission.
     // This worker is isolated; do not log evidence, birth values or hashes.
     if(productId==='year'&&raw.length<=512*1024*1024){
@@ -187,15 +188,14 @@ export class IndependentEditorialWorker{
        fields.push({source:row.id,scenario:row.scenario??null,field,bytes,duplicateOf});
       }
      }
-     const compressedProbe=gzipSync(raw);
+     compressedProbe=gzipSync(raw);
      console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:compressedProbe.length,exactRepeatedFieldBytes:repeatedBytes,fields,rawLimitBytes:128*1024*1024,gzipLimitBytes:64*1024*1024}));
-     compressedProbe.fill(0);
     }else if(productId==='year'){
      console.log('INDEPENDENT_ANNUAL_ARCHIVE_PROFILE '+JSON.stringify({rawBytes:raw.length,gzipBytes:null,reason:'diagnostic_bound_exceeded'}));
     }
-    requireExpertV11(raw.length<=128*1024*1024,'INDEPENDENT_ARCHIVE_LIMIT');
-    const compressed=gzipSync(raw);raw.fill(0);
-    requireExpertV11(compressed.length>0&&compressed.length<=64*1024*1024,'INDEPENDENT_ARCHIVE_LIMIT');
+    if(raw.length>128*1024*1024){raw.fill(0);compressedProbe?.fill(0);throw Error('INDEPENDENT_ARCHIVE_LIMIT');}
+    const compressed=compressedProbe??gzipSync(raw);raw.fill(0);
+    if(compressed.length===0||compressed.length>64*1024*1024){compressed.fill(0);throw Error('INDEPENDENT_ARCHIVE_LIMIT');}
     const parts:Buffer[]=[];for(let i=0;i<compressed.length;i+=480000)parts.push(compressed.subarray(i,i+480000));
     const manifest=signed<Manifest>(manifestVersion,{version:manifestVersion,authority,issuer:issuer.id,jobId:job.id,productId,scopeHash:expertV11Digest(scope),sourceHash:source.sourceHash,engineCommit:source.engineCommit,compressedHash:digestBytes(compressed),partHashes:parts.map(digestBytes),officialIssueAuthorized:false as const,maySell:false as const},issuer);
     checkManifest(scope,manifest,issuer);
