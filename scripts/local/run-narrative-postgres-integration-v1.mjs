@@ -43,6 +43,10 @@ if(capacityTrial){
  const lanes=process.env.MYEONGHA_V3_CAPACITY_LANES??'2';
  if(!['2','3'].includes(lanes))throw Error('CAPACITY_LANES_INVALID');
  env.MYEONGHA_V3_CAPACITY_LANES=lanes;
+ const pipeline=process.env.MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL;
+ if(pipeline!==undefined&&pipeline!==''&&(pipeline!=='explicit-local-only'||lanes!=='3'))throw Error('CAPACITY_PIPELINE_FLAG_INVALID');
+ if(pipeline)env.MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL=pipeline;
+
  env.MYEONGHA_CUSTOMER_EDITORIAL_UI='explicit-local-only';
  env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE='explicit-synthetic-only';
 }
