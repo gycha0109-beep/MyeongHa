@@ -60,10 +60,10 @@ export function packIndependentAnnualArchiveV1(source:unknown){
   let n:ArchiveNode,expanded:number;
   if(Array.isArray(v)){
    const children=Array.from(v,x=>encode(x));
-   n=['a',children];expanded=2+Math.max(0,children.length-1)+children.reduce((a,x)=>a+size(x),0);
+   n=['a',children];expanded=2+Math.max(0,children.length-1)+children.reduce<number>((a,x)=>a+size(x),0);
   }else{
    const o=v as Record<string,unknown>,entries=Object.keys(o).filter(k=>!omitted(o[k])).map(k=>[k,encode(o[k])] as [string,Link]);
-   n=['o',entries];expanded=2+Math.max(0,entries.length-1)+entries.reduce((a,[k,x])=>a+Buffer.byteLength(JSON.stringify(k))+1+size(x),0);
+   n=['o',entries];expanded=2+Math.max(0,entries.length-1)+entries.reduce<number>((a,[k,x])=>a+Buffer.byteLength(JSON.stringify(k))+1+size(x),0);
   }
   const key=JSON.stringify(n);let id=intern.get(key);
   if(id===undefined){id=nodes.length;nodes.push(n);sizes.push(expanded);intern.set(key,id);}
