@@ -280,13 +280,103 @@ if(temporalAndroid){
  }
 }else try{
  await until(async()=>{const r=await fetch(origin+'/hall.html');return r.ok},'Vite',60000);
- browser=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
+ const editorialBrowser=process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_EDITORIAL_BROWSER_PATH;
+ browser=spawn(editorialBrowser||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new',...(editorialBrowser&&process.platform==='linux'?['--no-sandbox']:[]),'--disable-gpu','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--remote-debugging-port=0','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
  const port=await until(()=>{const f=join(temp,'DevToolsActivePort');return existsSync(f)?readFileSync(f,'utf8').split(/\r?\n/)[0]:null},'Chrome');
  const tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}});
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Network.setBlockedURLs',{urls:['https://*']});await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  await login(process.env.MYEONGHA_REHEARSAL_EMAIL);await currentOwner();mark('web-login');
  const catalog=(await api(route+'catalog')).body.data;assert.equal(catalog.release.salesEnabled,false);assert.equal(catalog.release.officialIssuanceEnabled,false);assert.equal(catalog.specialties.length,9);assert.equal(catalog.engineChapterCandidates.length,34);assert.equal(catalog.engineChapterCandidates.filter(c=>c.meaningSupport==='bounded').length,8);assert.ok(!catalog.engineChapterCandidates.some(c=>c.chapterId==='romance.reunion'));mark('catalog-9-34-8-held');
+ if(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'){
+  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45');
+  const productIds=await evaluate('Array.from(document.querySelectorAll("[data-editorial-product]"),e=>e.dataset.editorialProduct)');
+  assert.equal(new Set(productIds).size,45);await shot('editorial-real-saju-catalog');mark('editorial-catalog-45');
+  await click('[data-editorial-product="wealth.base"] a');
+  await wait('document.querySelector("[data-testid=rehearsal-buy-base]")!==null');
+  const titles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+  assert.ok(titles.length>0);await click('[data-testid=rehearsal-buy-base]');
+  await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
+  await click('.narrative-card button.narrative-action:not(:disabled)');
+  const item=await until(async()=>{const x=await owned('wealth');if(x?.status==='held'||x?.status==='terminal_failed'||x?.status==='revoked')throw Error('EDITORIAL_GENERATION_HELD');return x?.status==='ready'?x:null},'editorial ready',1200000);
+  assert.equal(item.editorialProductId,'wealth.base');
+  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll(".narrative-reader section").length>0');
+  const shown=await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)');
+  assert.deepEqual(shown,titles);
+  assert.equal(await evaluate('document.querySelectorAll(".narrative-reader [data-source-state]").length'),0);
+  assert.equal(await evaluate('document.querySelectorAll(".narrative-editorial-summary").length'),titles.length);
+  await shot('editorial-real-reader');mark('editorial-purchased-reader',{sections:titles.length});
+  const data=await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base');
+  assert.equal(data.status,200);assert.equal(data.body.data.artifact.editorial.productId,'wealth.base');
+  assert.equal(data.body.data.artifact.period.monthCount,12);
+  assert.ok(item.retention?.pdfAvailable);
+  const downloadDir=join(temp,'downloads');mkdirSync(downloadDir);
+  await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloadDir});
+  await click('[data-testid="narrative-pdf-download"]');
+  const file=join(downloadDir,'myeongha-reading.pdf');
+  await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','editorial PDF download',30000);
+  mark('editorial-pdf-saved',{bytes:readFileSync(file).length});
+  await nav('narrative.html?view=detail&product=wealth.acquire','document.querySelector("[data-testid=rehearsal-buy-chapter]")!==null');
+  const deepTitles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+  await click('[data-testid=rehearsal-buy-chapter]');
+  await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
+  await click('.narrative-card button.narrative-action:not(:disabled)');
+  const deep=await until(async()=>{const x=await owned('wealth','wealth.acquire');return x?.status==='ready'?x:null},'editorial deep ready',1200000);
+  assert.equal(deep.editorialProductId,'wealth.acquire');assert.equal(deep.readingId,item.readingId);
+  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll(".narrative-reader section").length>0');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)'),deepTitles);
+  assert.ok(deep.retention?.pdfAvailable);await shot('editorial-real-deep-reader');mark('editorial-purchased-deep-reader',{sections:deepTitles.length});
+  const audit=(await api('/__narrative_rehearsal/audit')).body.data;
+  assert.equal(audit.dispatches,2);assert.equal(audit.encrypted,2);assert.equal(audit.plaintext,0);
+  await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
+  assert.equal((await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base')).status,404);
+  mark('editorial-other-owner-denied');
+  if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only'){
+   const prefix='/__narrative_rehearsal/independent/';
+   for(const id of ['relationship','compatibility']){
+    await nav('narrative.html?view=detail&product='+id,'document.querySelector("[data-testid=independent-consent]")!==null');
+    await click('[data-testid=independent-consent]');
+    await wait('document.querySelector("[data-testid=independent-revoke]")!==null');
+   }
+   await switchUser(process.env.MYEONGHA_REHEARSAL_EMAIL);
+   const independentItems=[];
+   for(const id of ['relationship','compatibility','year','month']){
+    await nav('narrative.html?view=detail&product='+id,'document.querySelector("[data-testid=independent-buy]")!==null');
+    const titles=await evaluate('Array.from(document.querySelectorAll(".narrative-card ol li"),e=>e.textContent)');
+    assert.ok(titles.length>0);
+    await click('[data-testid=independent-buy]');
+    await wait('document.querySelector("[data-testid=independent-generate]")!==null');
+    await click('[data-testid=independent-generate]');
+    const issued=await until(async()=>{
+     const response=await api(prefix+'library');assert.equal(response.status,200);
+     const item=response.body.data.find(x=>x.productId===id);
+     if(item&&['held','terminal_failed','revoked'].includes(item.status))throw Error('INDEPENDENT_ISSUANCE_HELD_'+id);
+     return item?.status==='ready'?item:null;
+    },'independent ready '+id,1200000);
+    independentItems.push(issued);
+    await nav('narrative.html?view=reader&product='+id+'&reading='+issued.readingId,'document.querySelectorAll(".narrative-reader section").length>0');
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".narrative-reader section h2"),e=>e.textContent)'),titles);
+    assert.equal(await evaluate('document.querySelectorAll(".narrative-reader [data-source-state]").length'),0);
+    await shot('independent-reader-'+id);
+    if(existsSync(file))rmSync(file);
+    await click('[data-testid=independent-pdf-download]');
+    await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','independent PDF '+id,30000);
+    mark('independent-ui-purchase-reader-pdf-'+id,{sections:titles.length,bytes:readFileSync(file).length});
+   }
+   await nav('narrative.html?view=library','Array.from(document.querySelectorAll(".narrative-card h3")).length>=4');
+   await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
+   for(const item of independentItems)assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:item.productId,readingId:item.readingId}))).status,404);
+   await nav('narrative.html?view=detail&product=relationship','document.querySelector("[data-testid=independent-revoke]")!==null');
+   await click('[data-testid=independent-revoke]');
+   await wait('document.querySelector("[data-testid=independent-revoke]")===null');
+   await switchUser(process.env.MYEONGHA_REHEARSAL_EMAIL);
+   const pair=independentItems.find(x=>x.productId==='relationship');
+   assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:pair.productId,readingId:pair.readingId}))).status,404);
+   const compatibility=independentItems.find(x=>x.productId==='compatibility');
+   assert.equal((await api(prefix+'reader?'+new URLSearchParams({productId:compatibility.productId,readingId:compatibility.readingId}))).status,200);
+   mark('independent-ui-owner-and-consent-boundary');
+  }
+ }else{
  await nav('narrative.html','document.querySelectorAll(".narrative-character").length===9');await shot('web-catalog');
  const birth=await api('/api/me/birth-profile');assert.equal(birth.status,200);assert.ok(birth.body.data.birthProfile.currentRevision.revisionId);mark('web-birth-profile');
  const wealth=await webBase('wealth');
@@ -633,6 +723,7 @@ if(temporalAndroid){
   try{await restart('narrative?view=reader&specialty=wealth&reading='+wealth.readingId);await screen('\ub85c\uadf8\uc778\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.',60000);nativeShot('09-erased-account');mark('native-erasure-denied')}catch(e){nativeError=e.message;console.error('NATIVE_ERASURE_FAILED',nativeError)}
  }
  if(nativeError)throw Error('Native: '+nativeError);
+ }
  }
 }catch(e){if(ws){try{await shot('failure-web');console.log('FAILURE_PAGE',await evaluate('document.body.innerText.slice(0,1800)'))}catch{}}throw e;}finally{
  if(ws)ws.close();if(browser)browser.kill();vite.kill();if(metro)metro.kill();try{rmSync(temp,{recursive:true,force:true})}catch{}writeFileSync(join(dir,'live-ui-db-result.json'),JSON.stringify({steps,shots,nativeError},null,2));

@@ -1,9 +1,11 @@
+import {v3CapacityTrialJobSlots} from './saju-expert-v11-capacity-policy.js';
 import { randomUUID } from 'node:crypto';
+import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import type { Pool,PoolClient } from 'pg';
 import { expertV11Digest,type VerifiedPerson,type ExpertV11Binding } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11 } from './saju-expert-v11-consumption.js';
-import { ExpertV11FoundationPostgres,expertV11Product,expertV11FoundationSchema as schema,type ExpertV11Spec,type ExpertV11Job } from './saju-expert-v11-foundation-postgres.js';
-import { assertV3Isolated,expertV11V3RequestFor,v3PeriodPolicy,EXPERT_V11_V3_VERSION,type V3Scope } from './saju-expert-v11-v3-adapter.js';
+import { ExpertV11FoundationPostgres,expertV11FoundationSchema as schema,type ExpertV11Spec,type ExpertV11Job } from './saju-expert-v11-foundation-postgres.js';
+import { assertV3Isolated,expertV11V3RequestFor,v3EngineProductFor,v3PeriodPolicy,EXPERT_V11_V3_VERSION,type V3Scope } from './saju-expert-v11-v3-adapter.js';
 import type { ExpertV11Purchase } from './saju-expert-v11-issuance.js';
 
 export type V3Spec=ExpertV11Spec & {deliveryVersion:typeof EXPERT_V11_V3_VERSION};
@@ -14,7 +16,7 @@ const version=EXPERT_V11_V3_VERSION;
 const leaseMs=180000;
 export function admitV3Spec(spec:V3Spec){
  requireExpertV11(spec&&typeof spec==='object'&&spec.deliveryVersion===version
- && Object.keys(spec).every(k=>['deliveryVersion','readingId','grantId','specialtyId','target','birthRevisionId','referenceDateTime','period','counterpartRevisionId','relationshipContext','consentId'].includes(k))
+ && Object.keys(spec).every(k=>['deliveryVersion','readingId','grantId','specialtyId','target','birthRevisionId','referenceDateTime','period','counterpartRevisionId','relationshipContext','consentId','editorialProductId'].includes(k))
  &&spec.target&&Object.keys(spec.target).every(k=>k==='kind'||spec.target.kind==='chapter'&&k==='chapterId')
  &&[spec.readingId,spec.grantId,spec.birthRevisionId].every(x=>typeof x==='string'&&uuid.test(x))
  &&spec.period&&Object.keys(spec.period).sort().join('|')==='monthCount|startMonth'
@@ -23,8 +25,15 @@ export function admitV3Spec(spec:V3Spec){
  &&Number.isInteger(spec.period.startMonth.month)&&spec.period.startMonth.month>=1&&spec.period.startMonth.month<=12
  &&typeof spec.referenceDateTime==='string'&&Number.isFinite(Date.parse(spec.referenceDateTime))&&new Date(spec.referenceDateTime).toISOString()===spec.referenceDateTime,
  'EXPERT_V11_V3_SPEC_INVALID');
- const product=expertV11Product(spec);
- requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
+ requireExpertV11(spec.target.kind==='base'||spec.target.kind==='chapter','EXPERT_V11_PRODUCT_INVALID');
+ const product=v3EngineProductFor(spec);
+ if(spec.editorialProductId!==undefined){
+  const exactId=spec.target.kind==='base'?spec.specialtyId+'.base':spec.target.chapterId;
+  requireExpertV11(typeof spec.editorialProductId==='string'&&spec.editorialProductId===exactId&&spec.period.monthCount===12&&!spec.counterpartRevisionId&&!spec.consentId,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+  const editorial=getEditorialProductV2(spec.editorialProductId);
+  requireExpertV11((editorial.route==='specialist'||editorial.route==='seasonal')&&editorial.domain===product.domain,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+ }
+ requireExpertV11(v3PeriodPolicy(product,spec.relationshipContext,spec.period.monthCount,spec.editorialProductId).isolatedCandidate,'EXPERT_V11_V3_PERIOD_NOT_VERIFIED');
  requireExpertV11(spec.counterpartRevisionId===undefined?spec.relationshipContext===undefined&&spec.consentId===undefined:
  uuid.test(spec.counterpartRevisionId)&&spec.counterpartRevisionId!==spec.birthRevisionId&&typeof spec.consentId==='string'&&uuid.test(spec.consentId)&&typeof spec.relationshipContext==='string',
  'EXPERT_V11_PAIR_CONSENT_REQUIRED');
@@ -48,8 +57,9 @@ export class ExpertV11V3Postgres {
   const product=admitV3Spec(job.spec);
   const {rows:[row]}=await c.query("select "+schema+".resolve_scope($1,$2,$3,$4::jsonb) scope",[job.id,job.user_id,job.subject_id,JSON.stringify(job.spec)]);
   const data=row.scope;
+  if(job.spec.editorialProductId==='health.seasonal')requireExpertV11(data.purchase.edition_ref==='saju-specialty-health-base-v1:chapter:health.seasonal','EXPERT_V11_EDITORIAL_SCOPE_HELD');
   const {deliveryVersion,consentId,...plain}=job.spec;
-  const binding:ExpertV11Binding={...plain,subjectId:job.subject_id,attemptId:job.id};
+  const binding:ExpertV11Binding & {editorialProductId?:string}={...plain,subjectId:job.subject_id,attemptId:job.id};
   const purchase:ExpertV11Purchase={userId:job.user_id,recordId:data.purchase.record_id,intentId:data.purchase.purchase_intent_id,receiptId:data.purchase.receipt_id,editionRef:data.purchase.edition_ref,counterpartConsentId:consentId??null};
   const request=expertV11V3RequestFor(binding,purchase,person(data.person,job.subject_id),data.counterpart?person(data.counterpart,job.subject_id):undefined);
   return {binding,purchase,product,request};
@@ -76,13 +86,26 @@ export class ExpertV11V3Postgres {
   requireExpertV11(job,'EXPERT_V11_JOB_UNAVAILABLE');
   return {job,scope:await this.scope(c,job)};
  }
- claim(){
+ claim(bounded=false){
   requireExpertV11(this.role==='worker','EXPERT_V11_RUNTIME_ROLE_MISMATCH');
+  if(bounded)requireExpertV11(process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only','EXPERT_V11_PARALLEL_TRIAL_ONLY');
   return this.transaction(async c=>{
    await c.query("select pg_advisory_xact_lock(hashtext('myeongha-expert-v11-queue-v1'))");
-   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select id from "+schema+".job where spec->>'deliveryVersion'=$3 and (state='queued' or (state='running' and lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job where state='running' and lease_until>clock_timestamp()) order by created_at,id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
+   // Keep the historical exclusive path unchanged. Trial claims only new, paid
+   // single-person editorial jobs; recovery and independent/pair/long jobs remain serial.
+   const eligibility=(alias:string)=>alias+".spec->>'deliveryVersion'=$3 and "+alias+".spec ? 'editorialProductId' and "+alias+".spec#>>'{period,monthCount}'='12' and not ("+alias+".spec ?| array['counterpartRevisionId','consentId','relationshipContext'])";
+   const maxRunning=v3CapacityTrialJobSlots();
+   const selector=bounded
+    ? "j.state='queued' and "+eligibility('j')+" and (select count(*) from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())<"+maxRunning+" and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp() and (a.subject_id=j.subject_id or not coalesce(("+eligibility('a')+"),false)))"
+    : "j.spec->>'deliveryVersion'=$3 and (j.state='queued' or (j.state='running' and j.lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())";
+   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select j.id from "+schema+".job j where "+selector+" order by j.created_at,j.id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
    return job;
   });
+ }
+ async deferUnstarted(c:PoolClient,job:V3Job){
+  await this.foundation.fence(c,job);
+  const r=await c.query("update "+schema+".job j set state='queued',lease=null,lease_until=null where j.id=$1 and not exists(select 1 from "+schema+".v3_attempt a where a.job_id=j.id) and not exists(select 1 from "+schema+".v3_archive a where a.job_id=j.id) and not exists(select 1 from "+schema+".dispatch a where a.job_id=j.id) and not exists(select 1 from "+schema+".artifact a where a.job_id=j.id)",[job.id]);
+  return r.rowCount===1;
  }
  async refresh(c:PoolClient,job:V3Job,expected?:V3Scope){
   const scope=await this.scope(c,job);

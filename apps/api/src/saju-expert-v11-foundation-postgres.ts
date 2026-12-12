@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import {v3CapacityTrialSlots,v3CapacityTrialJobSlots,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import type { Pool, PoolClient } from 'pg';
 import { EXPERT_V11_DELIVERY_VERSION, expertV11Digest, expertV11RequestFor,
   type ExpertV11Binding, type VerifiedPerson } from './saju-expert-v11-service-adapter.js';
@@ -8,7 +9,7 @@ import type { ExpertV11Purchase } from './saju-expert-v11-issuance.js';
 
 const schema = 'expert_v11_foundation_private';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
-export type ExpertV11Spec = Omit<ExpertV11Binding, 'attemptId' | 'subjectId'> & { consentId?: string };
+export type ExpertV11Spec = Omit<ExpertV11Binding, 'attemptId' | 'subjectId'> & { consentId?: string; editorialProductId?:string };
 export type ExpertV11Job = {
   id: string; user_id: string; subject_id: string; spec: ExpertV11Spec; lease: string | null;
   state: 'queued' | 'running' | 'ready' | 'held' | 'denied';
@@ -206,13 +207,43 @@ export class ExpertV11FoundationPostgres {
     });
   }
 
-  async fence(c: PoolClient, job: ExpertV11Job) {
+  /** Bounded workers may run in the same disposable database; legacy workers
+   * take the original exclusive lock and cannot overlap either slot. */
+  async withBoundedWorkerSlot<T>(operation: () => Promise<T>) {
+    requireExpertV11(this.role==='worker'&&process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
+      &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only','EXPERT_V11_PARALLEL_TRIAL_ONLY');
+    return this.transaction(async c=>{
+      const {rows:[gate]}=await c.query("select pg_try_advisory_xact_lock_shared(hashtext('myeongha-expert-v11-engine-slot-v1')) acquired");
+      if(!gate?.acquired)return 'idle' as const;
+      for(let slot=1;slot<=v3CapacityTrialJobSlots();slot++){
+        const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-bounded-slot-v1'),$1::integer) acquired",[slot]);
+        if(lock?.acquired)return operation();
+      }
+      return 'idle' as const;
+    });
+  }
+
+  /** Separate computation lock; releases as soon as the verified child exits.
+   * The outer job slot and shared legacy gate remain held during archive storage.
+   * Both locks are database-wide, not in-process counters. */
+  async withBoundedComputeSlot<T>(operation:()=>Promise<T>){
+    requireExpertV11(this.role==='worker'&&v3CapacityPipelineTrial(),'EXPERT_V11_PIPELINE_TRIAL_ONLY');
+    return this.transaction(async c=>{
+      for(let slot=1;slot<=v3CapacityTrialSlots();slot++){
+        const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-compute-slot-v1'),$1::integer) acquired",[slot]);
+        if(lock?.acquired)return operation();
+      }
+      return 'idle' as const;
+    });
+  }
+
+  async fence(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>) {
     const result = await c.query(`select id from ${schema}.job
       where id=$1 and lease=$2 and state='running' and lease_until>clock_timestamp() for update`, [job.id, job.lease]);
     requireExpertV11(result.rowCount === 1, 'EXPERT_V11_LEASE_LOST');
   }
 
-  async finish(c: PoolClient, job: ExpertV11Job, state: 'ready' | 'held' | 'denied') {
+  async finish(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>, state: 'ready' | 'held' | 'denied') {
     await this.fence(c, job);
     await c.query(`update ${schema}.job set state=$2,lease=null,lease_until=null where id=$1`, [job.id, state]);
   }

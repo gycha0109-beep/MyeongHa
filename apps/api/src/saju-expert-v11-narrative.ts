@@ -1,4 +1,6 @@
 import { expertV11Digest } from './saju-expert-v11-service-adapter.js';
+import type { CustomerEditorialManuscript } from './saju-customer-editorial-writer-v1.js';
+import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {
   requireExpertV11, verifiedExpertV11ConsumptionHash, type VerifiedExpertV11Consumption,
 } from './saju-expert-v11-consumption.js';
@@ -22,6 +24,7 @@ export type ExpertV11Narrative = {
   product: Source['product'];
   scope: Source['scope'];
   period: Source['requestedPeriod'];
+  editorial?: CustomerEditorialManuscript;
   sections: {
     id: string; title: string; perspective: Source['units'][number]['perspective'];
     state: Source['units'][number]['state']; sourceState: string; paragraphs: string[];
@@ -144,5 +147,13 @@ export async function openExpertV11Narrative(input: {
   const body = JSON.parse(plain) as ExpertV11Narrative;
   requireExpertV11(body.version === EXPERT_V11_NARRATIVE_VERSION && body.authority === 'preview_only'
     && expertV11Digest(body) === input.artifactHash, 'EXPERT_V11_ARTIFACT_MISMATCH');
+  if(body.editorial){
+    const e=body.editorial,p=getEditorialProductV2(e.productId);
+    requireExpertV11(e.version==='customer-editorial-writer-v1'&&e.previewOnly===true&&e.maySell===false&&(p.route==='specialist'||p.route==='seasonal')&&p.domain===body.product.domain&&
+      (p.kind==='base'||p.route==='seasonal'?body.product.chapterId===null:body.product.chapterId===p.id)&&body.scope==='single'&&body.period.monthCount===12&&
+      body.sections.length===0&&e.character===p.character&&e.sections.length===p.sections.length&&
+      e.sections.every((s,i)=>s.id===p.sections[i]?.id&&s.title===p.sections[i]?.title)&&/^[a-f0-9]{64}$/u.test(e.sourceHash)&&/^[a-f0-9]{64}$/u.test(e.promptHash),
+      'EXPERT_V11_EDITORIAL_ARTIFACT_MISMATCH');
+  }
   return body;
 }

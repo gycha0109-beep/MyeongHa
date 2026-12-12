@@ -72,6 +72,6 @@ export function projectCustomerSeasonalSourceV1(q:Request){
   return {id:s.id,title:s.title,mode:s.mode,season:s.season,selected,includeNatalContext:s.season==='all',
    coverage:selected.some(x=>x.healthClaimIds.length)?'native_health_record_linked':'needs_section_source'};
  });
- return {productId:product.id,character:product.character,engineCommit:EXPERT_V11_V3_PIN,period:q.period,snapshotId:person.snapshot.snapshotId,sections,natal,sourceRows,
-  sourceHash:expertV11Digest({snapshotId:person.snapshot.snapshotId,period:q.period,sections}),authority:'isolated_research_preview',maySell:false};
+ return {productId:product.id,character:product.character,engineCommit:EXPERT_V11_V3_PIN,period:q.period,snapshotId:person.snapshot.snapshotId,calculationHash:person.snapshot.calculationHash,sections,natal,sourceRows,
+  sourceHash:expertV11Digest({snapshotId:person.snapshot.snapshotId,calculationHash:person.snapshot.calculationHash,period:q.period,sections,natal,sourceRows}),authority:'isolated_research_preview',maySell:false};
 }

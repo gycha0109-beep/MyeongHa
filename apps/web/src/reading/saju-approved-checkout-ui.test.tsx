@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { APPROVED_SAJU_CATALOG_V1 } from './approved-saju-catalog.js';
 import type { ApprovedSajuCheckoutPanelPorts } from '../commerce/approved-saju-sandbox-checkout.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
@@ -8,16 +9,20 @@ import { ReadingPage } from './ReadingPage.js';
 const ownerPorts = {} as ApprovedSajuCheckoutPanelPorts;
 
 describe('14 approved Saju product cards and private checkout entry', () => {
-  it('retains 14 historical offers but only displays the two period offers in the public Saju sale catalog', () => {
+  it('retains 14 historical private offers while the public Saju page displays the canonical 45 products', () => {
     const markup = renderToStaticMarkup(<ReadingPage />);
     expect(APPROVED_SAJU_CATALOG_V1).toHaveLength(14);
-    expect(markup.match(/class="saju-design-product-card"/gu)).toHaveLength(2);
+    expect(markup.match(/class="saju-design-product-card"/gu)).toHaveLength(45);
+    for(const product of SAJU_EDITORIAL_PRODUCTS_V2){
+      expect(markup).toContain('data-editorial-product="'+product.id+'"');
+      expect(markup).toContain('product='+product.id);
+      expect(markup).toContain(product.title);
+    }
     const ownerMarkup = renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts} />);
     expect(ownerMarkup.match(/class="saju-design-product-card"/gu)).toHaveLength(14);
     for (const offer of APPROVED_SAJU_CATALOG_V1) {
       expect(ownerMarkup).toContain(offer.title);
-      const visible = offer.id === "year" || offer.id === "month";
-      if (visible) expect(markup).toContain(offer.title);
+
     }
   });
 

@@ -35,6 +35,7 @@ export function createExpertV11VersionedHttp(ports:{v2:ExpertV11FoundationPostgr
      return row&&row.version===null;
     });
     // Existing v2 grants remain bound to their historical job, never regenerated with v3.
+    requireExpertV11(!old||spec.editorialProductId===undefined,'EXPERT_V11_REQUEST_ALREADY_BOUND');
     return old?ports.v2.enqueue(id,spec):ports.v3.enqueue(id,{...spec,deliveryVersion:EXPERT_V11_V3_VERSION});
    },
    transaction:<T>(fn:(c:PoolClient)=>Promise<T>)=>ports.v3.transaction(fn),

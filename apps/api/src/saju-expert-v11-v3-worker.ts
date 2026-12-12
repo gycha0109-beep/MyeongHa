@@ -1,5 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import { mkdir } from 'node:fs/promises';
 import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
@@ -7,12 +8,16 @@ import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
 import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
 import { ExpertV11V3Postgres,type V3Job,type V3Identity } from './saju-expert-v11-v3-postgres.js';
 import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
-import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings } from './saju-expert-v11-narrative.js';
+import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings,EXPERT_V11_NARRATIVE_VERSION } from './saju-expert-v11-narrative.js';
 import { sign,verify } from 'node:crypto';
 import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-reading-pdf.js';
 import { prepareExpertReadingPdfV1 } from './saju-expert-reading-pdf-v1.js';
 import type { SajuNarrativeArtifactKeyProviderV1 } from './saju-narrative-artifact-crypto-v1.js';
 import { expertV11FoundationSchema as schema } from './saju-expert-v11-foundation-postgres.js';
+import { prepareCustomerCharacterFirstPreviewV1,buildCustomerCharacterFirstPreviewV1 } from './saju-customer-character-writing-v1.js';
+import { projectCustomerReadingSourceV1 } from './saju-customer-reading-source-v1.js';
+import { generateCustomerEditorialManuscript,generatePreparedCustomerEditorialManuscript,type CustomerEditorialProvider } from './saju-customer-editorial-writer-v1.js';
+import { readVerifiedSpecialistWritingV1,type PreparedWritingProof } from './saju-customer-prepared-writing-v1.js';
 
 type Binding={artifactHash:string;planHash:string;renderHash:string;groundingHash:string};
 type Issuer={id:string;verificationKey:KeyObject;signingKey:KeyObject};
@@ -56,6 +61,7 @@ export class ExpertV11V3Reader{
    requireExpertV11(header||retention?.evidence_deleted_at,'EXPERT_V11_ARTIFACT_MISSING');
    const binding=checkV3Issue(this.config.issuer,scope,header,row.issuance);
    const body=await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:row.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+   requireExpertV11(body.editorial?.productId===job.spec.editorialProductId,'EXPERT_V11_EDITORIAL_ARTIFACT_MISMATCH');
    if(!pdf)return body as T extends true?Buffer:typeof body;
    requireExpertV11(retention?.issued_at,'EXPERT_V11_PDF_UNAVAILABLE');
    const result=await renderPersonalReadingPdf(prepareExpertReadingPdfV1(body,retention.issued_at.toISOString(),job.spec.referenceDateTime,job.spec.relationshipContext),await readIsolatedPdfFont());
@@ -70,11 +76,23 @@ export class ExpertV11V3Reader{
 export class ExpertV11V3Worker{
  readonly archive:ExpertV11V3Archive;
  lastMetrics?:Record<string,unknown>;
- constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Issuer;engineSigningKey:KeyObject;requestSigningKey:KeyObject;keys:SajuNarrativeArtifactKeyProviderV1;checkpoint?:(boundary:Boundary,job:V3Job)=>Promise<void>}){
+ constructor(private readonly db:ExpertV11V3Postgres,private readonly config:{engine:V3Engine;trust:V3Trust;issuer:Issuer;engineSigningKey:KeyObject;requestSigningKey:KeyObject;keys:SajuNarrativeArtifactKeyProviderV1;editorialProvider?:CustomerEditorialProvider;checkpoint?:(boundary:Boundary,job:V3Job)=>Promise<void>}){
   this.archive=new ExpertV11V3Archive(config.keys);
  }
  private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
  async runOnce(){
+  const trial=process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
+   &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only';
+  const slots=v3CapacityTrialSlots();
+  if(trial&&v3CapacityTrialResources(slots).admitted){
+   const result=await this.db.foundation.withBoundedWorkerSlot(async()=>{
+    // Recheck after acquiring the slot; reserve extra headroom for every active engine.
+    if(!v3CapacityTrialResources(slots).admitted)return 'idle' as const;
+    const job=await this.db.claim(true);
+    return job?this.runClaimed(job):'idle' as const;
+   });
+   if(result!=='idle')return result;
+  }
   return this.db.foundation.withWorkerSlot(async()=>{
    const job=await this.db.claim();
    if(!job)return 'idle' as const;
@@ -83,6 +101,7 @@ export class ExpertV11V3Worker{
  }
  private async runClaimed(job:V3Job){
   const t=performance.now();delete this.lastMetrics;
+  const phase:Record<string,number>={};
   const checkpoint=async(b:Boundary)=>this.config.checkpoint?.(b,job);
   let root:string|undefined;
   try{
@@ -100,38 +119,101 @@ export class ExpertV11V3Worker{
    const heartbeat=()=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope)});
    const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
    let header=state.header;
+   let preparedProof:PreparedWritingProof|undefined;
    if(state.dispatch||state.artifact){
     requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
     const binding=checkV3Issue(this.config.issuer,scope,header,state.artifact.issuance);
-    await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:state.artifact.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+    const restored=await openExpertV11Narrative({artifactHash:binding.artifactHash,encrypted:state.artifact.encrypted,identity:identity(scope,binding),keys:this.config.keys});
+    requireExpertV11(restored.editorial?.productId===job.spec.editorialProductId,'EXPERT_V11_EDITORIAL_ARTIFACT_MISMATCH');
     await transaction(async c=>{await c.query("update "+schema+".dispatch set state='settled' where job_id=$1 and state in ('observed','settled')",[job.id]);await this.db.foundation.finish(c,job,'ready')});
     return 'ready';
    }
    if(!header){
     // A previously reserved but incomplete attempt is never regenerated automatically.
     requireExpertV11(!state.reserved,'EXPERT_V11_V3_ATTEMPT_ALREADY_RESERVED');
-    root=v3TemporaryRoot(job.id);
-    await this.db.transaction(c=>this.db.reserve(c,job,scope));
-    const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
-    const directory=join(root,'delivery');
-    const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root,jobId:job.id}});
+    const generate=async()=>{
+     const workRoot=v3TemporaryRoot(job.id,scope.request);
+     root=workRoot;
+     await this.db.transaction(c=>this.db.reserve(c,job,scope));
+     const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
+     const engineStartedAtMs=performance.now();
+     const directory=join(workRoot,'delivery');
+     const editorialProduct=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&this.config.editorialProvider&&job.spec.editorialProductId&&job.spec.editorialProductId!=='health.seasonal'&&!scope.request.target&&scope.request.period.monthCount===12?{id:job.spec.editorialProductId,engineProduct:scope.product}:undefined;
+     const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization,...(editorialProduct?{editorialProduct}:{})},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root:workRoot,jobId:job.id}});
+     const engineFinishedAtMs=performance.now();
+     phase.engineMs=engineFinishedAtMs-engineStartedAtMs;
+     return {authorization,directory,editorialProduct,metrics,engineStartedAtMs,engineFinishedAtMs};
+    };
+    // Only the disposable comparison permits a fourth admitted job. It must
+    // obtain one of the three computation locks before reserving an attempt.
+    // A refused job has no attempt, spool or dispatch and returns to the queue.
+    const generated=v3CapacityPipelineTrial()
+     ?await this.db.foundation.withBoundedComputeSlot(async()=>v3CapacityTrialResources(v3CapacityTrialSlots()).admitted?generate():'idle' as const)
+     :await generate();
+    if(generated==='idle'){
+     requireExpertV11(await this.db.transaction(c=>this.db.deferUnstarted(c,job)),'EXPERT_V11_PIPELINE_DEFER_FENCE');
+     return 'deferred' as const;
+    }
+    const {authorization,directory,editorialProduct,metrics,engineStartedAtMs,engineFinishedAtMs}=generated;
+    // Computation lock is released now; the existing job/lease gate still
+    // protects archive publication and recovery for this purchase.
     await checkpoint('engine-verified');
+    const archiveStarted=performance.now();
     const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
     header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
-    const {projection,...measurement}=saved.metrics;
-    this.lastMetrics={...measurement};
+    const {projection,preparedWriting,...measurement}=saved.metrics;
+    requireExpertV11(Boolean(editorialProduct)===Boolean(preparedWriting),'PREPARED_WRITING_TRANSFER_INVALID');
+    preparedProof=preparedWriting;
+    if(preparedWriting){phase.preparedInEngineMs=preparedWriting.prepareMs;phase.preparedTransferBytes=preparedWriting.bytes;}
+    phase.archiveMs=performance.now()-archiveStarted;
+    this.lastMetrics={...measurement,engineStartedAtMs,engineFinishedAtMs,archiveReadyAtMs:performance.now()};
    }
    requireExpertV11(header,'EXPERT_V11_V3_ARCHIVE_MISSING');
    root??=v3TemporaryRoot(job.id);
+   const projectionStarted=performance.now();
    const cache=join(root,'selection');await mkdir(cache,{mode:0o700});
    const selected=await consumeExpertV11V3(input,header,cache,h=>transaction(c=>this.archive.readPacket(c,input,header!,h)));
-   // The renderer is a local deterministic provider only; never an external model.
+   // Only the explicitly opted-in local fixture may use the customer manuscript
+   // writer. The historical deterministic artifact and its verification stay intact.
+   let editorialPreview:ReturnType<typeof prepareCustomerCharacterFirstPreviewV1>|undefined;
+   let prepared:Awaited<ReturnType<typeof readVerifiedSpecialistWritingV1>>|undefined;
+   if(job.spec.editorialProductId!==undefined){
+    requireExpertV11(this.config.editorialProvider&&process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&!scope.request.target&&scope.request.period.monthCount===12,'EXPERT_V11_EDITORIAL_SCOPE_HELD');
+    const productId=job.spec.editorialProductId;
+    if(productId==='health.seasonal'){
+     const q=scope.request;
+     const source=projectCustomerReadingSourceV1({productId,seasonal:{personRef:q.subject.personRef,birth:q.subject.birth,referenceDateTime:q.referenceDateTime,period:q.period}});
+     const data=source.sourceData as {snapshotId:string;calculationHash:string};
+     const signedChart=selected.value.charts[0];
+     requireExpertV11(source.engineCommit===header.receipt.payload.engineCommit&&signedChart&&data.snapshotId===signedChart.snapshotId&&data.calculationHash===signedChart.calculationHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+     editorialPreview=buildCustomerCharacterFirstPreviewV1(source);
+    }else if(preparedProof){
+     const start=performance.now();
+     prepared=await readVerifiedSpecialistWritingV1({request:scope.request,authorization:header.authorization,receipt:header.receipt,productId,engineProduct:scope.product},join(root,'editorial-prepared.json'),preparedProof);
+     phase.preparedReadMs=performance.now()-start;
+    }else{
+     const directory=join(root,state.header?'editorial-source':'delivery');
+     if(state.header)await transaction(c=>this.archive.restore(c,input,header!,directory));
+     editorialPreview=prepareCustomerCharacterFirstPreviewV1({productId,specialist:{engine:input.engine,trust:input.trust,authorization:header.authorization,request:scope.request,engineProduct:scope.product,directory}});
+     requireExpertV11(editorialPreview.source.sourceHash===header.receipt.payload.nativeGraphHash,'EXPERT_V11_EDITORIAL_SOURCE_MISMATCH');
+    }
+   }
+   phase.projectionMs=performance.now()-projectionStarted;
+   const editorialIdentity=prepared?.identity??editorialPreview;
    await checkpoint('before-dispatch');
-   await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id})])});
+   await transaction(async c=>{await c.query("insert into "+schema+".dispatch(job_id,attempt_hash,state) values($1,$2,'unknown')",[job.id,expertV11Digest({v3SyntheticAttempt:job.id,...(editorialIdentity?{editorialProductId:editorialIdentity.productId,sourceHash:editorialIdentity.source.sourceHash}:{})})])});
    await checkpoint('during-dispatch');
    const plan=planExpertV11Narrative(selected.value);
-   const body=writeExpertV11SyntheticNarrative(selected.value,plan);
-   const binding=expertV11NarrativeBindings(selected.value,plan,body);
+   const writerStarted=performance.now();
+   const observe:NonNullable<Parameters<typeof generateCustomerEditorialManuscript>[3]>=timing=>{phase.promptMs=timing.promptMs;phase.providerMs=timing.providerMs;phase.validationMs=timing.validationMs;phase.promptBytes=timing.promptBytes;if(timing.expandedEvidenceBytes!==undefined)phase.expandedEvidenceBytes=timing.expandedEvidenceBytes;if(timing.sharedEvidenceCount!==undefined)phase.sharedEvidenceCount=timing.sharedEvidenceCount;console.log('EDITORIAL_WRITER_INPUT_PROFILE '+JSON.stringify({productId:editorialIdentity?.productId,...timing,preparedInEngine:!!prepared,withinExistingInputLimit:timing.promptBytes+4096<=500000}));};
+   const manuscript=this.config.editorialProvider?(prepared?await generatePreparedCustomerEditorialManuscript(prepared.identity,prepared.prompt,this.config.editorialProvider,prepared.prepareMs,observe):editorialPreview?await generateCustomerEditorialManuscript(editorialPreview,this.config.editorialProvider,undefined,observe):undefined):undefined;
+   phase.writerMs=performance.now()-writerStarted;
+   const finalizeStarted=performance.now();
+   const body:import('./saju-expert-v11-narrative.js').ExpertV11Narrative=manuscript?{version:EXPERT_V11_NARRATIVE_VERSION,authority:'preview_only' as const,product:selected.value.product,scope:selected.value.scope,period:selected.value.requestedPeriod,sections:[],editorial:manuscript}:writeExpertV11SyntheticNarrative(selected.value,plan);
+   const binding=manuscript?{
+    groundingHash:expertV11Digest(selected.value),planHash:expertV11Digest({plan,productId:manuscript.productId,sourceHash:manuscript.sourceHash,promptHash:manuscript.promptHash}),
+    renderHash:expertV11Digest({version:manuscript.version,body}),artifactHash:expertV11Digest(body)
+   }:expertV11NarrativeBindings(selected.value,plan,body);
    requireExpertV11(binding.groundingHash===expertV11Digest(selected.value)&&binding.artifactHash===expertV11Digest(body)&&body.authority==='preview_only','EXPERT_V11_V3_RENDER_INVALID');
    const payload:Issuance['payload']={version:'myeongha-expert-v11-service-issuance-v3',authority:'isolated_test_only',issuer:this.config.issuer.id,jobId:job.id,manifestHash:expertV11Digest(header.manifest),receiptHash:expertV11Digest(header.receipt),scopeHash:scopeHash(scope),artifact:binding,officialIssueAuthorized:false,maySell:false};
    const issuance:Issuance={payload,signature:sign(null,Buffer.from(issueDomain+expertV11Digest(payload)),this.config.issuer.signingKey).toString('base64url')};
@@ -146,10 +228,16 @@ export class ExpertV11V3Worker{
     await this.db.foundation.finish(c,job,'ready');
    });
    await checkpoint('ready');
-   this.lastMetrics={...this.lastMetrics,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
+   phase.finalizeMs=performance.now()-finalizeStarted;
+   this.lastMetrics={...this.lastMetrics,phaseMs:phase,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,packetCacheHits:selected.packetCacheHits,packetDiskReads:selected.packetDiskReads,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
    return 'ready';
   }catch(e){
    if(e instanceof Error&&['EXPERT_V11_V3_SPOOL_OWNER_ACTIVE','EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE'].includes(e.message))return 'deferred' as const;
+   // Temporary resource shortage before any durable attempt must not consume a purchase.
+   // After reservation/dispatch, keep the existing conservative hold/recovery rules.
+   if(e instanceof Error&&e.message==='EXPERT_V11_V3_RESOURCE_PREFLIGHT'
+     &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only'
+     &&await this.db.transaction(c=>this.db.deferUnstarted(c,job)))return 'deferred' as const;
    const state=denied(e)?'denied':'held';
    // Fence before cleanup: a stale worker cannot delete another worker's data.
    await this.db.transaction(async c=>{await this.db.foundation.fence(c,job);await this.archive.discardPending(c,job.id);await this.db.foundation.finish(c,job,state)});

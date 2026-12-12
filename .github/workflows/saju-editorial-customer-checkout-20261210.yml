@@ -1,0 +1,75 @@
+name: Saju editorial real screen checkout
+on:
+  push:
+    branches: [feat/saju-editorial/customer-product-integration-20261210]
+    paths:
+      - '.github/workflows/saju-editorial-customer-checkout-20261210.yml'
+permissions:
+  contents: read
+concurrency:
+  group: saju-editorial-customer-checkout
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm run typecheck -w @myeongha/web
+      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-v3-adapter.test.ts apps/api/src/saju-customer-seasonal-source-v1.test.ts apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx --maxWorkers=1
+  actual-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build immutable existing engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_engine() {
+            local name="$1" pin="$2"
+            local engine="$(dirname "$GITHUB_WORKSPACE")/$name"
+            git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+            git -C "$engine" checkout --detach "$pin"
+            (cd "$engine"; npm ci --ignore-scripts --no-audit --no-fund; npm run build)
+          }
+          build_engine Saju-Expert-V11-Service-Pinned-20261203 f60bc9b43cef4bae609bce3f5f0d4dc25c06d800
+          build_engine Saju-Expert-V11-V3-Service-Pinned-20261204 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare disposable browser, database and Korean PDF font
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgres:17.11
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk python3-fonttools
+          browser="$(command -v google-chrome || command -v chromium)"
+          echo "MYEONGHA_EDITORIAL_BROWSER_PATH=$browser" >> "$GITHUB_ENV"
+          font="$(fc-match -f '%{file}' 'Noto Sans CJK KR')"
+          index="$(fc-match -f '%{index}' 'Noto Sans CJK KR')"
+          /usr/bin/python3 -c 'from fontTools.ttLib import TTFont;import sys;TTFont(sys.argv[1],fontNumber=int(sys.argv[2])).save(sys.argv[3])' "$font" "$index" "$RUNNER_TEMP/editorial-korean.otf"
+          echo "MYEONGHA_READING_PDF_FONT=$RUNNER_TEMP/editorial-korean.otf" >> "$GITHUB_ENV"
+      - name: Actual Saju screen purchase, generation, encrypted Reader and PDF
+        run: node scripts/local/run-narrative-postgres-integration-v1.mjs --expert-v11-v3-ui --retention-ui --editorial-ui --editorial-transport-fixture
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: editorial-actual-screen-synthetic-transport
+          path: docs/operations/evidence/saju-expert-v11-v3-residual-final-20261204/retention-ui-*/
+          if-no-files-found: warn
+          retention-days: 7

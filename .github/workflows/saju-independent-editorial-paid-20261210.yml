@@ -1,0 +1,59 @@
+name: Saju independent editorial paid issuance
+on:
+  push:
+    branches: [feat/saju-editorial/customer-product-integration-20261210]
+    paths:
+      - '.github/workflows/saju-independent-editorial-paid-20261210.yml'
+      - '.github/workflows/saju-independent-editorial-screen-20261210.yml'
+      - 'apps/api/src/saju-customer-independent-reading-source-v1.ts'
+      - 'apps/api/src/saju-customer-reading-source-v1.ts'
+      - 'apps/api/src/saju-expert-v11-v3-worker.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'apps/api/src/saju-independent-editorial-*.ts'
+      - 'apps/api/src/saju-narrative-postgres-integration-v1.test.ts'
+      - 'docs/operations/candidates/2640_saju_independent_editorial_checkout.sql'
+permissions:
+  contents: read
+concurrency:
+  group: saju-independent-editorial-paid
+  cancel-in-progress: true
+jobs:
+  independent-paid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build immutable existing engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_engine() {
+            local name="$1" pin="$2"
+            local engine="$(dirname "$GITHUB_WORKSPACE")/$name"
+            git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+            git -C "$engine" checkout --detach "$pin"
+            (cd "$engine"; npm ci --ignore-scripts --no-audit --no-fund; npm run build)
+          }
+          build_engine Saju-Expert-V11-Service-Pinned-20261203 f60bc9b43cef4bae609bce3f5f0d4dc25c06d800
+          build_engine Saju-Expert-V11-V3-Service-Pinned-20261204 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare disposable database and Korean PDF font
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgres:17.11
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk python3-fonttools
+          font="$(fc-match -f '%{file}' 'Noto Sans CJK KR')"
+          index="$(fc-match -f '%{index}' 'Noto Sans CJK KR')"
+          /usr/bin/python3 -c 'from fontTools.ttLib import TTFont;import sys;TTFont(sys.argv[1],fontNumber=int(sys.argv[2])).save(sys.argv[3])' "$font" "$index" "$RUNNER_TEMP/editorial-korean.otf"
+          echo "MYEONGHA_READING_PDF_FONT=$RUNNER_TEMP/editorial-korean.otf" >> "$GITHUB_ENV"
+      - name: Four independent purchases, encrypted manuscripts, PDF, consent and retention
+        run: node scripts/local/run-narrative-postgres-integration-v1.mjs --independent-editorial

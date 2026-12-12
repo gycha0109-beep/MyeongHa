@@ -1,0 +1,115 @@
+name: Saju capacity trial
+on:
+  push:
+    branches: [feat/saju-editorial/customer-product-integration-20261210]
+    paths:
+      - '.github/workflows/saju-editorial-capacity-trial-20261211.yml'
+      - 'apps/api/src/saju-expert-v11-resource-profile.test.ts'
+      - 'apps/api/src/saju-expert-v11-v3-part-codec.ts'
+      - 'apps/api/src/saju-expert-v11-v3-part-codec.test.ts'
+      - 'apps/api/src/saju-expert-v11-capacity-policy.ts'
+      - 'apps/api/src/saju-expert-v11-v3-consumption.ts'
+      - 'apps/api/src/saju-expert-v11-v3-adapter.ts'
+      - 'apps/api/src/saju-expert-v11-v3-worker.ts'
+      - 'apps/api/src/saju-expert-v11-v3-archive.ts'
+      - 'apps/api/src/saju-customer-specialist-writing-candidate-v1.ts'
+      - 'apps/api/src/saju-customer-prepared-writing-v1.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'scripts/local/run-saju-expert-v11-v3-engine.mjs'
+      - 'apps/api/src/saju-customer-reading-source-v1.ts'
+      - 'apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts'
+      - 'apps/api/src/saju-expert-v11-v3-postgres.ts'
+      - 'apps/api/src/saju-expert-v11-foundation-postgres.ts'
+      - 'apps/api/src/saju-narrative-postgres-integration-v1.test.ts'
+      - 'scripts/local/run-narrative-postgres-integration-v1.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: saju-editorial-capacity-trial
+  cancel-in-progress: true
+jobs:
+  paid-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lanes: 2
+            pipeline: ''
+          - lanes: 3
+            pipeline: ''
+          - lanes: 3
+            pipeline: explicit-local-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204"
+          git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+          git -C "$engine" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$engine" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+          cd "$engine"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-resource-profile.test.ts apps/api/src/saju-expert-v11-v3-part-codec.test.ts --maxWorkers=1
+      - run: docker pull postgres:17.11
+      - run: node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
+        env:
+          MYEONGHA_V3_PREPARED_WRITING_TRIAL: explicit-local-only
+          MYEONGHA_V3_CAPACITY_LANES: ${{ matrix.lanes }}
+          MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL: ${{ matrix.pipeline }}
+  bounded-domain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        domain: [wealth, business, career, academic, romance, marriage, interpersonal, family, health]
+    env:
+      MYEONGHA_EXPERT_V11_V3_VALIDATION: explicit-local-only
+      MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL: explicit-local-only
+      MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_REAL: explicit-local-only
+      MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_DOMAIN: ${{ matrix.domain }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204"
+          git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+          git -C "$engine" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$engine" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+          cd "$engine"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate twelve-month source projections
+        env:
+          MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_OUTPUT: ${{ runner.temp }}/specialist-12m.json
+        run: npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: bounded-specialist-12m-${{ matrix.domain }}
+          path: ${{ runner.temp }}/specialist-12m.json
+          if-no-files-found: warn
+          retention-days: 7

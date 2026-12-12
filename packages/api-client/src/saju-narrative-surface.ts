@@ -1,5 +1,6 @@
 import { MyeongHaApiClientErrorV1, type MyeongHaApiClientV1 } from './http.js';
 import type { SajuNarrativeCatalogV1, SajuNarrativeReaderResponseV1, SajuNarrativeJobStatusV1 } from './saju-narrative.js';
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../domain/src/saju-editorial-products-v2.js';
 import type { SajuNarrativeSpecialtyIdV1 } from '../../domain/src/saju-narrative-product-policy-v1.js';
 export type NarrativeSpecialty = SajuNarrativeSpecialtyIdV1;
 export const NARRATIVE_SPECIALTIES = [
@@ -38,7 +39,7 @@ export const NARRATIVE_SPECIALTIES = [
   ],
   [
     "academic",
-    "yunho",
+    "mira",
     "학업·시험운",
     "Study & exams",
     "学業・試験運",
@@ -93,7 +94,7 @@ export const NARRATIVE_SPECIALTIES = [
   ],
   [
     "health",
-    "mira",
+    "yunho",
     "건강운",
     "Wellbeing",
     "健康運",
@@ -107,7 +108,7 @@ const ids = new Set<string>(NARRATIVE_SPECIALTIES.map(x=>x[0]));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const NARRATIVE_JOB_STATES = ['waiting_source','queued','leased','generating','validating','ready','retryable_failed','held','terminal_failed','revoked','deleted'] as const;
 export const EXPERT_V11_PREVIEW = 'expert_v11_preview' as const;
-export type NarrativeReaderSection = {id:string;paragraphs:string[];title?:string;state?:string;perspective?:string;evidenceCount?:number};
+export type NarrativeReaderSection = {id:string;paragraphs:string[];title?:string;state?:string;perspective?:string;evidenceCount?:number;summary?:string;keyPoint?:string;reflectionQuestion?:string};
 export type NarrativeRetention = Readonly<{issuedAt:string;expiresAt:string;expired:boolean;pdfAvailable:boolean;notices:readonly {daysBefore:number;deliveredAt:string}[]}>;
 export const READING_RETENTION_DISCLOSURE='신규 해설서는 발급 완료일부터 1년간 온라인 보관되며, 만료 후 서버의 완성본이 파기되어 열람·다운로드가 종료됩니다. 보관기간 중 PDF는 무료로 횟수 제한 없이 다운로드할 수 있고, 다운로드한 PDF는 기간 제한 없이 개인 소장할 수 있습니다. 만료 30일·7일·1일 전에 이메일과 서비스 내 알림으로 안내합니다. 기존 구매 조건과 법정 환불 권리는 변경되지 않습니다.';
 export const READING_RETENTION_REMINDER='소중한 사주 해설서의 온라인 보관기간이 곧 종료됩니다. PDF로 저장하시면 언제든 다시 읽어보실 수 있습니다.';
@@ -118,7 +119,7 @@ export async function downloadNarrativePdf(client:MyeongHaApiClientV1,bearer:str
  if(item.chapterId!==null)query.set('chapterId',item.chapterId);
  return client.requestReadingPdf('/api/me?'+query.toString(),bearer);
 }
-export type NarrativeOwnedItem = Readonly<{retention?:NarrativeRetention;engineVersion?:typeof EXPERT_V11_PREVIEW;readingId:string;specialtyId:NarrativeSpecialty;chapterId:string|null;jobId:string|null;status:SajuNarrativeJobStatusV1['status']|'purchased';purchasedAt:string}>;
+export type NarrativeOwnedItem = Readonly<{retention?:NarrativeRetention;engineVersion?:typeof EXPERT_V11_PREVIEW;editorialProductId?:string;readingId:string;specialtyId:NarrativeSpecialty;chapterId:string|null;jobId:string|null;status:SajuNarrativeJobStatusV1['status']|'purchased';purchasedAt:string}>;
 export function narrativeSpecialty(value:unknown): NarrativeSpecialty|null {
  return typeof value==='string'&&ids.has(value)?value as NarrativeSpecialty:null;
 }
@@ -138,13 +139,15 @@ export async function readNarrativeLibrary(client:MyeongHaApiClientV1,bearer:str
      (r.status!=='purchased'&&!NARRATIVE_JOB_STATES.includes(r.status as SajuNarrativeJobStatusV1['status']))||
      (r.engineVersion!==undefined&&r.engineVersion!==EXPERT_V11_PREVIEW)||
      typeof r.purchasedAt!=='string'||!Number.isFinite(Date.parse(r.purchasedAt)))return invalid();
+  const editorial=r.editorialProductId===undefined?undefined:SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===r.editorialProductId&&(p.route==='specialist'||p.route==='seasonal')&&p.domain===specialtyId&&(p.kind==='base'?r.chapterId===null:r.chapterId===p.id));
+  if(r.editorialProductId!==undefined&&(!editorial||r.engineVersion!==EXPERT_V11_PREVIEW))return invalid();
   let retention:NarrativeRetention|undefined;
    if(r.retention!==undefined){
     const x=r.retention as Record<string,unknown>;
     if(!x||typeof x!=='object'||typeof x.issuedAt!=='string'||typeof x.expiresAt!=='string'||!Number.isFinite(Date.parse(x.issuedAt))||!Number.isFinite(Date.parse(x.expiresAt))||Date.parse(x.expiresAt)<=Date.parse(x.issuedAt)||typeof x.expired!=='boolean'||typeof x.pdfAvailable!=='boolean'||(x.expired&&x.pdfAvailable)||!Array.isArray(x.notices)||x.notices.some(n=>!n||![30,7,1].includes(n.daysBefore)||typeof n.deliveredAt!=='string'||!Number.isFinite(Date.parse(n.deliveredAt))))return invalid();
     retention={issuedAt:x.issuedAt,expiresAt:x.expiresAt,expired:x.expired,pdfAvailable:x.pdfAvailable,notices:x.notices};
    }
-   return Object.freeze({readingId:r.readingId,specialtyId,chapterId:r.chapterId,jobId:r.jobId,status:r.status,purchasedAt:r.purchasedAt,...(retention?{retention}:{}),...(r.engineVersion===EXPERT_V11_PREVIEW?{engineVersion:EXPERT_V11_PREVIEW}:{})} as NarrativeOwnedItem);
+   return Object.freeze({readingId:r.readingId,specialtyId,chapterId:r.chapterId,jobId:r.jobId,status:r.status,purchasedAt:r.purchasedAt,...(retention?{retention}:{}),...(editorial?{editorialProductId:editorial.id}:{}),...(r.engineVersion===EXPERT_V11_PREVIEW?{engineVersion:EXPERT_V11_PREVIEW}:{})} as NarrativeOwnedItem);
  });
 }
 export function narrativeCatalogProduct(catalog:SajuNarrativeCatalogV1|null,id:NarrativeSpecialty) {
@@ -258,9 +261,28 @@ export function projectExpertV11Preview(data:SajuNarrativeReaderResponseV1,item:
  if(item.engineVersion!==EXPERT_V11_PREVIEW||item.status!=='ready'||!item.jobId||
     a.engineVersion!==EXPERT_V11_PREVIEW||a.authority!=='preview_only'||a.readingId!==item.readingId||
     a.jobId!==item.jobId||a.version!=='myeongha-expert-v11-narrative-v1'||
-    !product||product.domain!==item.specialtyId||product.chapterId!==item.chapterId||
-    !period||period.monthCount!==1||!['single','pair'].includes(String(a.scope))||
-    !data.sections.length||data.sections.length>256)return invalid();
+    !product||product.domain!==item.specialtyId||product.chapterId!==(item.editorialProductId==='health.seasonal'&&item.chapterId==='health.seasonal'?null:item.chapterId)||
+    !period||!['single','pair'].includes(String(a.scope)))return invalid();
+ if(a.editorial!==undefined){
+  const e=a.editorial as Record<string,unknown>|null;
+  const p=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===e?.productId);
+  if(!e||!p||item.editorialProductId!==p.id||e.version!=='customer-editorial-writer-v1'||e.previewOnly!==true||e.maySell!==false||
+     (p.route!=='specialist'&&p.route!=='seasonal')||p.domain!==item.specialtyId||(p.kind==='base'?item.chapterId!==null:item.chapterId!==p.id)||
+     p.character!==e.character||period.monthCount!==12||a.scope!=='single'||data.sections.length!==0||
+     typeof e.sourceHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.sourceHash))||typeof e.promptHash!=='string'||!(/^[a-f0-9]{64}$/u.test(e.promptHash))||
+     !Array.isArray(e.sections)||e.sections.length!==p.sections.length)return invalid();
+  const rows=e.sections as unknown[];
+  const nonempty=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0;
+  return p.sections.map((expected,i)=>{
+   const value=rows[i];if(!value||typeof value!=='object'||Array.isArray(value))return invalid();
+   const s=value as Record<string,unknown>;
+   if(s.id!==expected.id||s.title!==expected.title||!nonempty(s.summary)||!nonempty(s.keyPoint)||!nonempty(s.reflectionQuestion)||
+      !Array.isArray(s.paragraphs)||!s.paragraphs.length||!s.paragraphs.every(nonempty)||
+      !Array.isArray(s.evidenceIds)||!s.evidenceIds.every(nonempty))return invalid();
+   return {id:expected.id,title:expected.title,paragraphs:s.paragraphs as string[],summary:s.summary,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion};
+  });
+ }
+ if(item.editorialProductId!==undefined||period.monthCount!==1||!data.sections.length||data.sections.length>256)return invalid();
  const states=['established','limited','conditional','conflicted','conditional_or_conflicted','mixed','not_established','withheld','missing'];
  const perspectives=['subject','pair','subject_to_target','target_to_subject'];
  const ids=new Set<string>();

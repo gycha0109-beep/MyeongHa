@@ -8,9 +8,14 @@ import type { ChapterId } from './saju-expert-v11-service-adapter.js';
 import type { ExpertV11Product } from './saju-expert-v11-consumption.js';
 import {
   loadPinnedExpertV11V3, v3Trust, executeV3Child, v3TemporaryRoot, v3Cleanup,
-  EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, type V3Request
+  EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, v3ResourceProfile, type V3Request
 } from './saju-expert-v11-v3-adapter.js';
 import { assembleEditorialPlanV2 } from './saju-expert-v11-editorial-plan-v2.js';
+import {buildSpecialistWritingCandidateV1} from './saju-customer-specialist-writing-candidate-v1.js';
+import {prepareCustomerEditorialPrompt,loadCustomerEditorialQuestions} from './saju-customer-editorial-writer-v1.js';
+import {prepareVerifiedSpecialistWritingV1,readVerifiedSpecialistWritingV1} from './saju-customer-prepared-writing-v1.js';
+import {projectCustomerSpecialistPlanV1} from './saju-customer-reading-source-v1.js';
+import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 
 type Domain = typeof SAJU_EXPERT_V11_PRODUCTS[number]['domain'];
 type CoverageTotals = {
@@ -70,7 +75,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
     };
     console.log('EDITORIAL_BATCH_BEGIN '+JSON.stringify({domains,periodMonths,products:products.length,chapters:chapters.length}));
     const authorization = engine.authorizeServiceRequest(request, trust, requestKeys.privateKey);
-    const root = v3TemporaryRoot();
+    const root = v3TemporaryRoot(undefined,request);
     const directory = join(root, 'delivery');
     const started = Date.now();
     let heartbeatCount = 0;
@@ -116,8 +121,48 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
           expect(plan.sections[sectionIndex]!.topicCoverage.map(t => t.engineChapter))
             .toEqual(product.sections[sectionIndex]!.engineIds as ChapterId[]);
         }
+        if(!request.target&&selectedDomain==='wealth'&&product.id==='wealth.base'&&periodMonths===12){
+          // Compare the complete writing input, not merely selected field counts.
+          // The receipt is bound to the exact original request.
+          expect(new Set(request.chapters)).toEqual(new Set(product.engineIds));
+          const binding={request,authorization,receipt:delivery.receipt,productId:product.id,engineProduct};
+          const expected=(()=>{
+            const p=prepareCustomerEditorialPrompt(buildCustomerCharacterFirstPreviewV1(projectCustomerSpecialistPlanV1(plan,'single')),loadCustomerEditorialQuestions().get(product.id)!);
+            return {promptHash:p.promptHash,allowed:p.allowed,references:p.references};
+          })();
+          const path=join(root,'prepared-parity.json');
+          const proof=(()=>{
+            const prepared=prepareVerifiedSpecialistWritingV1(binding,reader);
+            writeFileSync(path,prepared.bytes,{flag:'wx',mode:0o600});
+            return prepared.proof;
+          })();
+          const restored=await readVerifiedSpecialistWritingV1(binding,path,proof);
+          expect(restored.prompt.promptHash).toBe(expected.promptHash);
+          expect(restored.prompt.allowed).toEqual(expected.allowed);
+          expect(restored.prompt.references).toEqual(expected.references);
+          await expect(readVerifiedSpecialistWritingV1({...binding,request:{...request,requestId:randomUUID()}},path,proof)).rejects.toThrow('PREPARED_WRITING_BINDING');
+          await expect(readVerifiedSpecialistWritingV1(binding,path,{...proof,sha256:'0'.repeat(64)})).rejects.toThrow('PREPARED_WRITING_TRANSFER_INVALID');
+          console.log('PREPARED_WRITING_PARITY_PASS '+JSON.stringify({productId:product.id,bytes:proof.bytes,prepareMs:proof.prepareMs}));
+        }
+        // Only the already verified real single-person plan is used. No model
+        // calls or new paid issuance. Measure before promoting the candidate.
+        let writingCandidate:Record<string,unknown>|undefined;
+        // Held by user decision: no routine evidence reduction experiments.
+        if(process.env.MYEONGHA_WRITING_REDUCTION_RESEARCH==='explicit-local-only'&&!request.target&&selectedDomain==='wealth'){
+          const started=performance.now();
+          const candidate=buildSpecialistWritingCandidateV1(plan);
+          const prompt=prepareCustomerEditorialPrompt(candidate.preview,loadCustomerEditorialQuestions().get(product.id)!);
+          const bytes=Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user);
+          const {sourceBinding:_,...candidateMetrics}=candidate.metrics;
+          writingCandidate={...candidateMetrics,promptBytes:bytes,withinExistingInputLimit:bytes+4096<=500000,prepareMs:performance.now()-started};
+          const {unmappedKeys,...safe}=writingCandidate;
+          console.log('SPECIALIST_WRITING_CANDIDATE_PROFILE '+JSON.stringify({productId:product.id,...safe,unmappedKeys:(unmappedKeys as {key:string;count:number}[]).slice(0,30)}));
+          expect(candidate.preview.source.sections.map(s=>s.id)).toEqual(plan.sections.map(s=>s.id));
+          expect(candidate.preview.source.sourceHash).toBe(sourceHash);
+        }
         const result = {
           productId: product.id,
+          ...(writingCandidate?{writingCandidate}:{}),
           kind: product.kind,
           domain: product.domain,
           engineChapters: product.engineIds,
@@ -184,10 +229,12 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         fields: results.reduce((n, r) => n + Number(r.fields), 0),
         nativeTexts: results.reduce((n, r) => n + Number(r.nativeTexts), 0),
         coverage,
+        resourceProfile:v3ResourceProfile(request),
         engineMetrics: {
           generatedMs: metrics.generatedMs,
           verifiedMs: metrics.verifiedMs,
           peakRssKiB: metrics.peakRssKiB,
+          rawBytes:metrics.rawBytes, diskBytes:metrics.diskBytes, heapUsed:metrics.heapUsed,
           maxPacketBytes: metrics.maxPacketBytes,
           packets: metrics.packets,
           heartbeatCount
@@ -202,6 +249,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         engineChapterCount: summary.engineChapterCount,
         sectionCount: summary.sectionCount,
         coverage: summary.coverage,
+        resourceProfile:summary.resourceProfile,
         engineMetrics: summary.engineMetrics,
         elapsedMs: summary.elapsedMs,
         outputPath

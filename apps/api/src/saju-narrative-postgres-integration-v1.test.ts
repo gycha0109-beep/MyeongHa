@@ -1,4 +1,7 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { admitIndependentEditorialPurchaseV1,independentEditorialEditionRef,isIndependentEditorialProductId,type IndependentEditorialProductId } from './saju-independent-editorial-purchase-v1.js';
+import { IndependentEditorialRepository,IndependentEditorialWorker,IndependentEditorialReader } from './saju-independent-editorial-service-v1.js';
+import { getEditorialProductV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import { admitSajuNarrativePurchaseV1 } from './commerce-verified-narrative-fulfillment-v1.js';
 import { executeSubjectOwnedCommercePaymentCompletionV1 } from './commerce-subject-payment-completion-orchestration.js';
 import { executeAuthenticatedCommerceProviderPaymentCompletionV1 } from './commerce-provider-payment-completion-orchestration.js';
@@ -9,6 +12,8 @@ import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityTrialJobSlots,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
 import { Pool } from 'pg';
 import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 import { PostgresSajuNarrativeArtifactRepositoryV1, type SajuNarrativeSqlClientV1 } from './saju-narrative-persistence-v1.js';
@@ -53,7 +58,12 @@ const newKeys=createSajuNarrativeEnvironmentKeyProviderV1({
  MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:rotatedKeyring,
 });
 let dispatches=0;
-function pool(user:string,password:string){return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:6,connectionTimeoutMillis:5000});}
+function pool(user:string,password:string){
+ const capacity=process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only';
+ // Keep established connections for the duration of the disposable capacity trial.
+ // The default 10s idle eviction otherwise forces new handshakes between long CPU phases.
+ return new Pool({host:'127.0.0.1',port,database:dbname,user,password,max:capacity&&user==='expert_v11_fixture_worker'&&v3CapacityPipelineTrial()?12:6,connectionTimeoutMillis:5000,...(capacity?{idleTimeoutMillis:0}: {})});
+}
 function adapt(p:Pool,role?:string):PostgresSubjectPoolV1{
  return {async connect(){const c=await p.connect();if(role)await c.query('SET ROLE '+role);
   return {query:async<R=Record<string,unknown>>(sql:string,values?:readonly unknown[])=>await c.query(sql,values?[...values]:[]) as unknown as {rows:readonly R[];rowCount:number|null},
@@ -471,8 +481,8 @@ const x=JSON.parse(process.argv[1]);
    let recordId=record.rows[0].id as string;
    const identity={kind:'member' as const,verifiedAuthUserId:authId};
    const mode='isolated_rehearsal' as const;
-   const seed=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,released=true)=>{
-    const product=randomUUID(),cap=randomUUID(),offer=randomUUID(),edition=getSajuNarrativeEditionRefV1(specialty,target),external='narrative-test-'+offer;
+   const seed=async(specialty:SajuNarrativeSpecialtyIdV1|IndependentEditorialProductId,target:SajuNarrativeTargetDraft,released=true)=>{
+    const product=randomUUID(),cap=randomUUID(),offer=randomUUID(),edition=isIndependentEditorialProductId(specialty)?independentEditorialEditionRef(specialty):getSajuNarrativeEditionRefV1(specialty,target),external='narrative-test-'+offer;
     await admin.query("insert into public.products(id,product_key,product_type,enabled,created_at) values($1,$2,'reading',true,now())",[product,edition]);
     await admin.query("insert into public.product_capability_sets(id,product_id,definition_version,definition_hash,created_at) values($1,$2,'fixture-v1','fixture-hash',now())",[cap,product]);
     await admin.query("insert into public.product_capability_items(capability_set_id,item_key,entitlement_key,scope_mode,validity_mode) values($1,'narrative',$2,'saju_narrative','unbounded')",[cap,target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter']);
@@ -481,17 +491,19 @@ const x=JSON.parse(process.argv[1]);
     if(released)await admin.query("insert into commerce_saju_private.narrative_offer_release_v1(offer_id,capability_set_id,specialty,chapter_id) values($1,$2,$3,$4)",[offer,cap,specialty,target.kind==='chapter'?target.chapterId:null]);
     return offer;
    };
-   const buy=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,baseReadingId?:string,defer=false,buyer={subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true})=>{
+   const buy=async(specialty:SajuNarrativeSpecialtyIdV1,target:SajuNarrativeTargetDraft,baseReadingId?:string,defer=false,buyer={subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},independent?:{productId:IndependentEditorialProductId;consentId?:string},offerOverride?:string)=>{
     const {subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty}=buyer;
     const identity={kind:'member' as const,verifiedAuthUserId:authId};
-    const offerId=await seed(specialty,target);
+    const offerId=offerOverride??await seed(independent?.productId??specialty,target);
     const args={pool:adapt(member),verifiedEvidence:identity,mode,offerId,recordId,idempotencyKey:randomUUID(),...(baseReadingId?{baseReadingId}:{})};
     await expect(admitSajuNarrativePurchaseV1({...args,mode:'approved_release'})).rejects.toThrow('NARRATIVE_SALE_HELD');
     await expect(admitSajuNarrativePurchaseV1({...args,verifiedEvidence:{kind:'member',verifiedAuthUserId:otherAuthId}})).rejects.toThrow('NARRATIVE_RECORD_UNAVAILABLE');
-    const admitted=await admitSajuNarrativePurchaseV1(args);
-    expect(await admitSajuNarrativePurchaseV1(args)).toEqual({...admitted,replayed:true});
-    await expect(admitSajuNarrativePurchaseV1({...args,idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_PURCHASE_ALREADY_EXISTS');
-    if(process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'&&specialty==='wealth'){
+    const admit=(key:string)=>independent?admitIndependentEditorialPurchaseV1({pool:args.pool,verifiedEvidence:identity,productId:independent.productId,offerId,recordId,idempotencyKey:key,...(independent.consentId?{consentId:independent.consentId}:{})}):admitSajuNarrativePurchaseV1({...args,idempotencyKey:key});
+    if(independent)await expect(admitSajuNarrativePurchaseV1(args)).rejects.toThrow('INDEPENDENT_PURCHASE_SCOPE_REQUIRED');
+    const admitted=await admit(args.idempotencyKey);
+    expect(await admit(args.idempotencyKey)).toEqual({...admitted,replayed:true});
+    await expect(admit(randomUUID())).rejects.toThrow('NARRATIVE_PURCHASE_ALREADY_EXISTS');
+    if(independent||process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'&&specialty==='wealth'){
      const {createIsolatedV11CheckoutConsent}=await import('./saju-v11-checkout-consent.js');
      const consent=createIsolatedV11CheckoutConsent(admin,async req=>req.headers.get('authorization')==='Bearer owner'?{userId:authId,subjectId}:req.headers.get('authorization')==='Bearer other'?{userId:otherAuthId,subjectId:otherSubjectId}:null);
      const call=(step:string,b:unknown,who='owner')=>consent(new Request('http://127.0.0.1/isolated/v11/notice/'+step,{method:'POST',headers:{authorization:'Bearer '+who},body:JSON.stringify(b)}));
@@ -505,7 +517,7 @@ const x=JSON.parse(process.argv[1]);
      expect((await call('confirm',accepted)).status).toBe(200);
      expect((await call('confirm',accepted)).status).toBe(200);
      console.log('V11_EXPERT_CUSTOMER_CONSENT_PASS',target.kind);
-    }else if((retentionPolicy&&specialty==='wealth'&&target.kind==='base')||process.env.MYEONGHA_V3_RETENTION_UI==='1'){
+    }else if((retentionPolicy&&specialty==='wealth'&&target.kind==='base')||process.env.MYEONGHA_V3_RETENTION_UI==='1'||process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only'){
      await expect(admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,otherSubjectId,'saju-v11-retention-20261206'])).rejects.toThrow('V3_CHECKOUT_RETENTION_DENIED');
      for(let i=0;i<2;i++)await admin.query('select expert_v11_foundation_private.record_v3_checkout_retention($1,$2,$3)',[admitted.intentId,subjectId,'saju-v11-retention-20261206']);
     }
@@ -527,12 +539,12 @@ const x=JSON.parse(process.argv[1]);
     const rows=await admin.query("select id::text,entitlement_key,scope_key from public.entitlement_grants where source_receipt_id=$1",[paid.receiptId]);
     expect(rows.rows).toHaveLength(1);
     const grant=rows.rows[0];
-    expect(grant.scope_key).toBe('narrative:'+admitted.readingId+(target.kind==='base'?':base:'+specialty:':chapter:'+target.chapterId));
+    expect(grant.scope_key).toBe('narrative:'+admitted.readingId+(target.kind==='base'?':base:'+(independent?.productId??specialty):':chapter:'+target.chapterId));
     expect(grant.entitlement_key).toBe(target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter');
     const f:Fixture={subjectId,authId,readingId:admitted.readingId,grantId:grant.id,specialty,legacy:false,target};
     const library=()=>scoped(authId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[subjectId]);
     const same=(r:Record<string,unknown>)=>r.reading_id===f.readingId&&r.chapter_id===(target.kind==='chapter'?target.chapterId:null);
-    expect((await library()).rows.find(same)).toMatchObject({specialty,job_status:'purchased',job_id:null});
+    expect((await library()).rows.find(same)).toMatchObject({specialty:independent?.productId??specialty,job_status:'purchased',job_id:null});
     const otherRows=(await scoped(otherAuthId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[otherSubjectId])).rows;
     if(otherLibraryEmpty)expect(otherRows).toEqual([]);else expect(otherRows.find(same)).toBeUndefined();
     await expect(scoped(otherAuthId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[subjectId])).rejects.toThrow();
@@ -552,7 +564,7 @@ const x=JSON.parse(process.argv[1]);
      const cancelled=await applyVerifiedPortOneV2ReaderFullCancellationV1(args);
      expect(cancelled).toMatchObject({kind:'revoked',receiptId:paid.receiptId,grantCount:1});
      expect(await applyVerifiedPortOneV2ReaderFullCancellationV1(args)).toEqual(cancelled);
-     expect((await read(f)).state).toBe('not_found');
+     if(!independent)expect((await read(f)).state).toBe('not_found');
      expect((await library()).rows.find(same)).toBeUndefined();
      expect((await admin.query('select status from public.entitlement_grants where id=$1',[f.grantId])).rows[0].status).toBe('revoked');
     };
@@ -576,6 +588,245 @@ const x=JSON.parse(process.argv[1]);
     expect(response.status).toBe(200);
     const body=await response.json();const profile=body.data.birthProfile;
     expect(profile?.currentRevision?.revisionId).toBeTruthy();
+    if(process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only'){
+     // Real isolated paid scopes for distinct synthetic users. No external AI or real payment.
+     const {ExpertV11V3Postgres}=await import('./saju-expert-v11-v3-postgres.js');
+     const {ExpertV11V3Worker,ExpertV11V3Reader}=await import('./saju-expert-v11-v3-worker.js');
+     const {EXPERT_V11_V3_VERSION,loadPinnedExpertV11V3,v3Trust}=await import('./saju-expert-v11-v3-adapter.js');
+     const {SAJU_NARRATIVE_ARTIFACT_KEY_ENV_V1:k}=await import('./saju-narrative-keyring-v1.js');
+     const offer=await seed('wealth',base);
+     const purchases=[];
+     for(let n=0;n<20;n++){
+      const authId=randomUUID(),subjectId=randomUUID(),recordId=randomUUID(),profileId=randomUUID(),birthRevisionId=randomUUID();
+      await admin.query("insert into auth.users(id) values($1)",[authId]);
+      await admin.query("insert into public.subjects(id,kind,auth_user_id,status,created_at,updated_at) values($1,'member',$2,'active',now(),now())",[subjectId,authId]);
+      await admin.query("insert into public.birth_profiles(id,subject_id,profile_kind,created_at,updated_at) values($1,$2,'self',now(),now())",[profileId,subjectId]);
+      await admin.query("insert into public.birth_profile_revisions(id,birth_profile_id,subject_id,revision_no,calendar_type,birth_date,birth_time,time_known,is_leap_month,sex,input_hash,created_at) values($1,$2,$3,1,'solar',$4::date,'04:30',true,false,$5,$6,now())",[birthRevisionId,profileId,subjectId,'1974-02-'+String(n+1).padStart(2,'0'),n%2?'female':'male','capacity-'+birthRevisionId]);
+      await admin.query("update public.birth_profiles set current_revision_id=$1 where id=$2",[birthRevisionId,profileId]);
+      await admin.query("insert into public.commerce_saju_records_v1(id,subject_id,birth_revision_id) values($1,$2,$3)",[recordId,subjectId,birthRevisionId]);
+      const p=await buy('wealth',base,undefined,true,{subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},undefined,offer);
+      purchases.push({actor:{userId:authId,subjectId},spec:{deliveryVersion:EXPERT_V11_V3_VERSION,readingId:p.f.readingId,grantId:p.f.grantId,specialtyId:'wealth' as const,target:base,birthRevisionId,referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:2026,month:12},monthCount:12},editorialProductId:'wealth.base'}});
+     }
+     const apiPassword=randomBytes(24).toString('hex'),workerPassword=randomBytes(24).toString('hex');
+     await admin.query("alter role expert_v11_fixture_api password '"+apiPassword+"'; alter role expert_v11_fixture_worker password '"+workerPassword+"'");
+     const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
+     try{
+      const api=new ExpertV11V3Postgres(ap,'api'),db=new ExpertV11V3Postgres(wp,'worker');
+      const lanes=v3CapacityTrialSlots(),jobSlots=v3CapacityTrialJobSlots(),pipelineTrial=v3CapacityPipelineTrial();
+      const resources=v3CapacityTrialResources(lanes);
+      console.log('CAPACITY_RESOURCE_ADMISSION '+JSON.stringify(resources));
+      expect(resources.admitted,'CAPACITY_TRIAL_RESOURCE_UNAVAILABLE').toBe(true);
+      const preparedTrial=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only';
+      // Job slot holders, active transaction/heartbeat clients, and (only
+      // in the pipeline comparison) separate computation lock holders.
+      // Establish the bounded pool before starting the timed issuance rather than
+      // creating new TCP connections while the engine and archive are under load.
+      const poolState=(p:Pool)=>({total:p.totalCount,idle:p.idleCount,waiting:p.waitingCount});
+      const poolEvents={connect:0,remove:0,error:0};
+      wp.on('connect',()=>{poolEvents.connect++});
+      wp.on('remove',()=>{poolEvents.remove++});
+      const idleError=(error:Error)=>{poolEvents.error++;console.error('CAPACITY_POOL_IDLE_ERROR '+JSON.stringify({name:error.name,code:(error as NodeJS.ErrnoException).code??null,pool:poolState(wp)}));};
+      wp.on('error',idleError);
+      const warm=await Promise.allSettled(Array.from({length:jobSlots*2+(pipelineTrial?lanes:0)},()=>wp.connect()));
+      for(const c of warm)if(c.status==='fulfilled')c.value.release();
+      expect(warm.every(c=>c.status==='fulfilled')).toBe(true);
+      const t=performance.now();
+      const jobs=await Promise.all(purchases.map(p=>api.enqueue(p.actor,p.spec)));
+      expect(new Set(jobs.map(j=>j.jobId)).size).toBe(20);
+      expect(jobs.every(j=>j.state==='queued')).toBe(true);
+      expect(await api.enqueue(purchases[0]!.actor,purchases[0]!.spec)).toEqual(jobs[0]);
+      const enqueueMs=performance.now()-t;
+      const source=generateKeyPairSync('ed25519'),request=generateKeyPairSync('ed25519'),issuer=generateKeyPairSync('ed25519');
+      const engine=loadPinnedExpertV11V3(),trust=v3Trust(source.publicKey,request.publicKey);
+      const keys=createSajuNarrativeEnvironmentKeyProviderV1({[k.activeKeyRef]:'capacity-fixture',[k.keyringJson]:JSON.stringify({'capacity-fixture':randomBytes(32).toString('base64')})});
+      let dispatchCount=0;
+      const config={engine,trust,keys,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer.privateKey,verificationKey:issuer.publicKey},
+       editorialProvider:async(input:{user:string})=>{
+        dispatchCount++;
+        return {sections:(JSON.parse(input.user).sections as {id:string;evidenceIds:string[]}[]).map(s=>({id:s.id,summary:'합성 검증용 해설입니다.',keyPoint:'실제 운세 판단이 아닙니다.',reflectionQuestion:'검증 내용을 확인하셨나요?',paragraphs:['구매 및 발급 경로를 확인하는 시험용 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
+       }};
+      let arrived=0,release!:()=>void,both!:()=>void;
+      const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
+      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===jobSlots)both();await gate}};
+      const initialWorkers=Array.from({length:jobSlots},()=>new ExpertV11V3Worker(db,{...config,checkpoint}));
+      const extraWorker=new ExpertV11V3Worker(db,config);
+      const start=performance.now();
+      const samples:Record<string,unknown>[]=[];
+      const lag=monitorEventLoopDelay({resolution:20});lag.enable();
+      const diagnostics=()=>({elapsedMs:Math.round(performance.now()-start),workerPool:poolState(wp),adminPool:poolState(admin),poolEvents:{...poolEvents},eventLoopMaxMs:Math.round(lag.max/1e6),rssMiB:Math.round(process.memoryUsage().rss/1024**2)});
+      const measured=async(worker:InstanceType<typeof ExpertV11V3Worker>)=>{
+       const before=performance.now();
+       try{
+        const state=await worker.runOnce();
+        if(state==='ready'){
+         const sample={...worker.lastMetrics,completedAtMs:performance.now()-start,runMs:performance.now()-before};
+         samples.push(sample);
+         console.log('CAPACITY_JOB_READY '+JSON.stringify({completed:samples.length,sample,...diagnostics()}));
+        }
+        return state;
+       }catch(error){
+        const e=error as Error & {code?:string;cause?:Error};
+        console.error('CAPACITY_JOB_FAILURE '+JSON.stringify({name:e.name,message:e.message,code:e.code??null,cause:e.cause?.message??null,stack:e.stack,...diagnostics()}));
+        throw error;
+       }
+      };
+      const runs=Promise.allSettled(initialWorkers.map(measured));
+      let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
+      try{
+       await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('CAPACITY_WORKERS_DID_NOT_CLAIM')),20000)})]);
+       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(jobSlots);
+       expect(await extraWorker.runOnce()).toBe('idle');
+       expect(await db.foundation.withWorkerSlot(async()=> 'legacy-entered')).toBe('idle');
+      }catch(e){gateError=e}finally{if(timer)clearTimeout(timer);release();}
+      const outcomes=await runs;
+      if(gateError)throw gateError;
+      if(pipelineTrial)expect(outcomes.every(o=>o.status==='fulfilled'&&(o.value==='ready'||o.value==='deferred'))).toBe(true);
+      else expect(outcomes).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:'ready'})));
+      const initialReady=outcomes.filter(o=>o.status==='fulfilled'&&o.value==='ready').length;
+      expect(initialReady).toBeGreaterThan(0);
+      expect(dispatchCount).toBe(initialReady);
+      const rows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
+      const ready=rows.filter(x=>x.state==='ready');
+      expect(ready).toHaveLength(initialReady);expect(rows.filter(x=>x.state==='queued')).toHaveLength(20-initialReady);
+      const reader=new ExpertV11V3Reader(api,config);
+      for(const row of ready){
+       const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
+       const artifact=await reader.read(p.actor,row.id);
+       expect(artifact.editorial?.productId).toBe('wealth.base');
+       expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
+       await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
+      }
+      console.log('CAPACITY_TRIAL_INITIAL_REAL_ISSUED '+JSON.stringify({lanes,jobSlots,pipelineTrial,queued:20,ready:ready.length,remaining:20-initialReady,enqueueMs,elapsedMs:performance.now()-start,workers:initialWorkers.map(w=>w.lastMetrics).map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+      // Simulate a worker disappearing immediately after claiming an admitted job.
+      // No engine attempt, dispatch or artifact has been written. Expire only this
+      // disposable lease; the real serial recovery path must reclaim it exactly once.
+      const abandoned=await db.claim(true);
+      expect(abandoned).toBeTruthy();
+      const abandonedId=abandoned!.id;
+      const expired=await admin.query("update expert_v11_foundation_private.job set lease_until=clock_timestamp()-interval '1 second' where id=$1 and state='running' and lease=$2",[abandonedId,abandoned!.lease]);
+      expect(expired.rowCount).toBe(1);
+      const beforeRecovery=(await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt where job_id=$1) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where job_id=$1) dispatches,(select count(*)::int from expert_v11_foundation_private.artifact where job_id=$1) artifacts",[abandonedId])).rows[0];
+      expect(beforeRecovery).toEqual({attempts:0,dispatches:0,artifacts:0});
+      console.log('CAPACITY_EXPIRED_CLAIM_INJECTED');
+      // Drain the same twenty admitted purchases, not twenty repeated copies of a report.
+      // Two independently polling lanes keep the next calculation moving without a batch barrier.
+      const drainDeadline=start+22*60*1000;
+      const lane=async()=>{
+       const worker=new ExpertV11V3Worker(db,{...config,checkpoint:async boundary=>{console.log('CAPACITY_JOB_PHASE '+JSON.stringify({boundary,...diagnostics()}));}});
+       while(performance.now()<drainDeadline){
+        const state=await measured(worker);
+        if(state==='ready')continue;
+        if(state!=='idle'&&state!=='deferred')throw Error('CAPACITY_UNEXPECTED_STATE_'+state);
+        const {rows:[remaining]}=await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state in ('queued','running')");
+        if(remaining.n===0)return;
+        await new Promise(r=>setTimeout(r,1000));
+       }
+       throw Error('CAPACITY_DRAIN_DEADLINE');
+      };
+      const drained=await Promise.allSettled(Array.from({length:jobSlots},()=>lane()));
+      lag.disable();
+      console.log('CAPACITY_DRAIN_END '+JSON.stringify(diagnostics()));
+      expect(drained).toEqual(Array.from({length:jobSlots},()=>({status:'fulfilled',value:undefined})));
+      const totalElapsedMs=performance.now()-start;
+      const finalRows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
+      expect(finalRows).toHaveLength(20);
+      expect(finalRows.every(x=>x.state==='ready')).toBe(true);
+      expect(dispatchCount).toBe(20);
+      expect(samples).toHaveLength(20);
+      const preparedCount=samples.filter(s=>Number((s.phaseMs as Record<string,number>|undefined)?.preparedInEngineMs??0)>0).length;
+      expect(preparedCount,'CAPACITY_PREPARED_PATH_NOT_EXECUTED').toBe(preparedTrial?20:0);
+      const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled");
+      expect(counts).toEqual({attempts:20,artifacts:20,settled:20});
+      const recovered=(await admin.query("select state,lease,(select count(*)::int from expert_v11_foundation_private.v3_attempt where job_id=j.id) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where job_id=j.id and state='settled') settled,(select count(*)::int from expert_v11_foundation_private.artifact where job_id=j.id) artifacts from expert_v11_foundation_private.job j where id=$1",[abandonedId])).rows[0];
+      expect(recovered).toEqual({state:'ready',lease:null,attempts:1,settled:1,artifacts:1});
+      console.log('CAPACITY_EXPIRED_CLAIM_RECOVERY_PASS');
+      for(const row of finalRows){
+       const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
+       const artifact=await reader.read(p.actor,row.id);
+       expect(artifact.editorial?.productId).toBe('wealth.base');
+       expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
+       await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
+      }
+      const completion=samples.map(s=>Number(s.completedAtMs)).sort((a,b)=>a-b);
+      const times=samples.map(s=>({begin:Number(s.engineStartedAtMs),end:Number(s.engineFinishedAtMs),archive:Number(s.archiveReadyAtMs)}));
+      expect(times.every(t=>Number.isFinite(t.begin)&&t.begin>=start&&t.end>=t.begin&&t.archive>=t.end)).toBe(true);
+      const maxActiveComputations=Math.max(...times.map(t=>times.filter(x=>x.begin<=t.begin&&x.end>t.begin).length));
+      const maxComputeAndArchive=Math.max(...times.map(t=>times.filter(x=>x.begin<=t.begin&&x.archive>t.begin).length));
+      expect(maxActiveComputations).toBeLessThanOrEqual(lanes);
+      expect(maxComputeAndArchive).toBeLessThanOrEqual(jobSlots);
+      const archiveCompletion=times.map(t=>t.archive-start).sort((a,b)=>a-b);
+      const computeArchiveOverlap=times.filter(t=>times.some(x=>x!==t&&x.end<=t.begin&&x.archive>t.begin)).length;
+      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({lanes,jobSlots,pipelineTrial,preparedCount,maxActiveComputations,maxComputeAndArchive,computeArchiveOverlap,archiveP50Ms:archiveCompletion[9],archiveP95Ms:archiveCompletion[18],archiveMaxMs:archiveCompletion[19],archiveFiveMinuteTargetMet:archiveCompletion[19]!<=300000,queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
+     }finally{await ap.end();await wp.end()}
+     return;
+    }
+    if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_PG==='explicit-local-only'){
+     const contexts=['colleague','romantic_partner'] as const;
+     const consents=new Map<string,string>();
+     const targetRevision=randomUUID(),otherRevision=randomUUID();
+     for(const [actor,kind,revision] of [[subjectId,'target',targetRevision],[otherSubjectId,'self',otherRevision]] as const){
+      const p=randomUUID();
+      await admin.query('insert into public.birth_profiles(id,subject_id,profile_kind,created_at,updated_at) values($1,$2,$3,now(),now())',[p,actor,kind]);
+      await admin.query("insert into public.birth_profile_revisions(id,birth_profile_id,subject_id,revision_no,calendar_type,birth_date,birth_time,time_known,is_leap_month,sex,input_hash,created_at) values($1,$2,$3,1,'solar','1987-05-29','22:30',true,false,'female',$4,now())",[revision,p,actor,'independent-'+revision]);
+      await admin.query('update public.birth_profiles set current_revision_id=$1 where id=$2',[revision,p]);
+     }
+     for(const context of contexts){
+      const id=randomUUID();consents.set(context,id);
+      await admin.query('insert into expert_v11_foundation_private.pair_consent(id,subject_id,counterpart_subject_id,birth_revision_id,counterpart_revision_id,counterpart_owner_revision_id,relationship_context) values($1,$2,$3,$4,$5,$6,$7)',[id,subjectId,otherSubjectId,nextRevision,targetRevision,otherRevision,context]);
+     }
+     const apiPassword=randomBytes(24).toString('hex'),workerPassword=randomBytes(24).toString('hex');
+     await admin.query("alter role expert_v11_fixture_api password '"+apiPassword+"'; alter role expert_v11_fixture_worker password '"+workerPassword+"'");
+     const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
+     try{
+      const actor={userId:authId,subjectId},other={userId:otherAuthId,subjectId:otherSubjectId};
+      const k=generateKeyPairSync('ed25519'),issuer={id:'isolated-independent-editorial-ci',verificationKey:k.publicKey,signingKey:k.privateKey};
+      const api=new IndependentEditorialRepository(ap,'api'),wdb=new IndependentEditorialRepository(wp,'worker');
+      const reader=new IndependentEditorialReader(api,{issuer,keys:keyProvider});
+      let calls=0;
+      const generator=new IndependentEditorialWorker(wdb,{issuer,keys:keyProvider,provider:async({user})=>{
+       calls++;
+       return {sections:(JSON.parse(user).sections as {id:string;evidenceIds:string[]}[]).map(s=>({id:s.id,summary:'합성 검증용 해설입니다.',keyPoint:'실제 운세 판단이 아닙니다.',reflectionQuestion:'테스트를 확인하셨나요?',paragraphs:['구매와 생성 경로를 검증하는 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
+      }});
+      const issued: {productId:IndependentEditorialProductId;jobId:string;cancel:()=>Promise<void>}[]=[];
+      for(const productId of ['relationship','compatibility','year','month'] as const){
+       const consentId=productId==='relationship'?consents.get('colleague'):productId==='compatibility'?consents.get('romantic_partner'):undefined;
+       const p=await buy('wealth',base,undefined,true,{subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},{productId,...(consentId?{consentId}:{})});
+       const selector={readingId:p.f.readingId,grantId:p.f.grantId,productId};
+       await expect(api.enqueue(other,selector)).rejects.toThrow();
+       await expect(api.enqueue(actor,{...selector,productId:productId==='year'?'month':'year'})).rejects.toThrow();
+       const job=await api.enqueue(actor,selector);
+       expect(await api.enqueue(actor,selector)).toEqual(job);
+       const before=calls;expect(await generator.runOnce()).toBe('ready');expect(calls).toBe(before+1);
+       const body=await reader.read(actor,job.jobId);
+       expect(body.productId).toBe(productId);
+       expect(body.editorial.sections.map(s=>s.id)).toEqual(getEditorialProductV2(productId).sections.map(s=>s.id));
+       expect(body.period.monthCount).toBe(productId==='month'?1:12);
+       expect((await reader.pdf(actor,job.jobId)).subarray(0,5).toString()).toBe('%PDF-');
+       expect((await reader.metadata(actor,job.jobId))?.pdfAvailable).toBe(true);
+       await expect(reader.read(other,job.jobId)).rejects.toThrow();
+       const retention=(await admin.query("select checkout_purchase_intent_id::text,issued_at,evidence_expires_at,report_expires_at from expert_v11_foundation_private.v3_retention where job_id=$1",[job.jobId])).rows[0];
+       expect(retention.checkout_purchase_intent_id).toBe(p.intentId);expect(retention.issued_at).toBeTruthy();
+       issued.push({productId,jobId:job.jobId,cancel:p.cancel});
+       console.log('INDEPENDENT_PAID_ISSUE_PDF_PASS',productId,body.editorial.sections.length);
+      }
+      expect(calls).toBe(4);expect(await generator.runOnce()).toBe('idle');
+      const annual=issued.find(x=>x.productId==='year')!;
+      const before=await reader.read(actor,annual.jobId);
+      const evidenceCutoff=(await admin.query("select max(evidence_expires_at)+interval '1 second' as cutoff_at from expert_v11_foundation_private.v3_retention")).rows[0].cutoff_at;
+      expect((await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention($1,32)",[evidenceCutoff])).rows[0].evidence_count).toBe(4);
+      expect(await reader.read(actor,annual.jobId)).toEqual(before);
+      expect((await reader.pdf(actor,annual.jobId)).subarray(0,5).toString()).toBe('%PDF-');
+      await admin.query("update expert_v11_foundation_private.pair_consent set revoked_at=clock_timestamp() where id=$1",[consents.get('colleague')]);
+      await expect(reader.read(actor,issued.find(x=>x.productId==='relationship')!.jobId)).rejects.toThrow();
+      expect((await reader.read(actor,issued.find(x=>x.productId==='compatibility')!.jobId)).productId).toBe('compatibility');
+      const monthly=issued.find(x=>x.productId==='month')!;await monthly.cancel();await expect(reader.read(actor,monthly.jobId)).rejects.toThrow();
+      const reportCutoff=(await admin.query("select max(report_expires_at)+interval '1 second' as cutoff_at from expert_v11_foundation_private.v3_retention")).rows[0].cutoff_at;
+      await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention($1,32)",[reportCutoff]);
+      await expect(reader.read(actor,annual.jobId)).rejects.toThrow();await expect(reader.pdf(actor,annual.jobId)).rejects.toThrow();
+      console.log('INDEPENDENT_REVOKE_RETENTION_PASS');
+     }finally{await ap.end();await wp.end()}
+     return;
+    }
     if(retentionPolicy){
      const fresh=await buy('wealth',base,undefined,true);
      const finalCheckout=process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1';
@@ -639,6 +890,7 @@ const x=JSON.parse(process.argv[1]);
      await runExpertV11UserRehearsal({admin,pool:adapt(member),owner:{userId:authId,subjectId},
       other:{userId:otherAuthId,subjectId:otherSubjectId},birthRevisionId:nextRevision,
       purchase:(specialty,target,readingId)=>buy(specialty,target,readingId,true),
+      independentPurchase:(productId,consentId)=>buy('wealth',base,undefined,true,{subjectId,authId,recordId,otherAuthId,otherSubjectId,otherLibraryEmpty:true},{productId,...(consentId?{consentId}:{})}),
       readLibrary:async(userId,sub)=>(await scoped(userId).query('select * from public.qry_saju_narrative_owned_library_v1($1::uuid)',[sub])).rows,
       async erase(){
        const deletionJobId=randomUUID(),outboxEventId=randomUUID();
@@ -878,6 +1130,8 @@ const x=JSON.parse(process.argv[1]);
    await expect(admitSajuNarrativePurchaseV1({pool:adapt(member),verifiedEvidence:identity,mode,offerId:heldOffer,recordId,baseReadingId:randomUUID(),idempotencyKey:randomUUID()})).rejects.toThrow('NARRATIVE_OFFER_HELD');
   }finally{await commerce.end();}
  }
+ if(process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only')it('V3 capacity trial twenty queued two issued',()=>verifiedCommerceFixture(false,true,true),1800000);
+ if(process.env.MYEONGHA_INDEPENDENT_EDITORIAL_PG==='explicit-local-only')it('V11 independent editorial paid issuance',()=>verifiedCommerceFixture(false,true,true),1800000);
  if(process.env.MYEONGHA_V3_RETENTION_POLICY==='1')it('V11 checkout retention policy linkage',()=>verifiedCommerceFixture(false,true,true,true),process.env.MYEONGHA_V3_CHECKOUT_FINAL==='1'?600000:90000);
  it('issues nine new base purchases and an independent chapter through verified Commerce, replays and revokes exact grants',()=>verifiedCommerceFixture(),60000);
  if(process.env.MYEONGHA_EXPERT_V11_DB==='explicit-local-only')it('V11 actual engine purchase archive',()=>verifiedCommerceFixture(false,true),240000);
