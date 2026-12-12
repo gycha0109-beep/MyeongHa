@@ -1,0 +1,62 @@
+name: Saju calculation handoff and storage admission
+on:
+  push:
+    branches: [feat/saju-compute-handoff-reuse-20261212]
+    paths:
+      - '.github/workflows/saju-compute-handoff-reuse-20261212.yml'
+      - 'apps/api/src/saju-expert-v11-*.ts'
+      - 'apps/api/src/saju-narrative-postgres-integration-v1.test.ts'
+      - 'scripts/local/run-narrative-postgres-integration-v1.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: saju-compute-handoff-reuse
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: durable-handoff
+            handoff: explicit-local-only
+            prepared: ''
+          - case: twenty-purchases
+            handoff: ''
+            prepared: explicit-local-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204"
+          git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+          git -C "$engine" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$engine" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+          cd "$engine"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: docker pull postgres:17.11
+      - name: Test verified calculation and separate storage
+        shell: bash
+        env:
+          MYEONGHA_V3_CAPACITY_LANES: '3'
+          MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL: explicit-local-only
+          TRIAL_HANDOFF: ${{ matrix.handoff }}
+          TRIAL_PREPARED: ${{ matrix.prepared }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TRIAL_HANDOFF" ]; then export MYEONGHA_V3_DURABLE_HANDOFF_TRIAL="$TRIAL_HANDOFF"; fi
+          if [ -n "$TRIAL_PREPARED" ]; then export MYEONGHA_V3_PREPARED_WRITING_TRIAL="$TRIAL_PREPARED"; fi
+          node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
