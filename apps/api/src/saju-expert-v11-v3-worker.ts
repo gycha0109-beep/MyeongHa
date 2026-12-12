@@ -129,6 +129,7 @@ export class ExpertV11V3Worker{
     }
     phase.archiveMs=performance.now()-started;
     this.lastMetrics={...saved.metrics,phaseMs:phase,archiveReadyAtMs:performance.now(),endToEndMs:performance.now()-t};
+    requireExpertV11(root,'EXPERT_V11_HANDOFF_SPOOL_MISSING');
     v3Cleanup(root);root=undefined;
     await transaction(c=>this.db.releaseCalculated(c,job,scope,expertV11Digest(saved.manifest)));
     return 'calculated' as const;
