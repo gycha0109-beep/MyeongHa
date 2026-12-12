@@ -120,6 +120,36 @@ describe('customer manuscript writer',()=>{
   });
   expect(measured).toBe(true);
  });
+ it('keeps distinct states, dates, conditions, nested shared values and original evidence permissions',()=>{
+  const source=fixture('wealth.base');
+  const preview=buildCustomerCharacterFirstPreviewV1(source);
+  const common={state:'conditional',conditions:['조건 A','조건 B'],exception:'반대 근거',period:{start:'2026-12',end:'2027-11'},observations:Array.from({length:80},(_,i)=>({text:'반복되는 근거 값 '+i,state:'withheld'}))};
+  const first=preview.source.evidence[0]!,second=preview.source.evidence[1]!;
+  first.rows[0]!.value={state:'limited',shared:common,extra:[common,structuredClone(common)]};
+  second.rows[0]!.value={state:'not_established',shared:structuredClone(common),empty:[],explicit:null};
+  const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
+  const parsed=JSON.parse(prompt.user);
+  expect(Object.keys(parsed.sharedEvidence).length).toBeGreaterThan(0);
+  const expand=(x:unknown):unknown=>{
+   if(Array.isArray(x))return x.map(expand);
+   if(x&&typeof x==='object'){
+    const r=x as Record<string,unknown>;
+    if(typeof r.$sharedEvidence==='string')return expand(parsed.sharedEvidence[r.$sharedEvidence]);
+    return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,expand(v)]));
+   }
+   return x;
+  };
+  for(const original of [first,second]){
+   const section=preview.source.sections.find(s=>s.evidenceIds.includes(original.id))!;
+   const eid=[...prompt.references.get(section.id)!].find(([,ids])=>ids.includes(original.id))![0];
+   const restored=expand(parsed.evidence.find((e:{id:string})=>e.id===eid).data);
+   expect(restored).toEqual(original.rows[0]);
+  }
+  expect(prompt.evidenceMetrics?.sharedEvidenceCount).toBeGreaterThan(0);
+  expect(Buffer.byteLength(prompt.user)).toBeLessThan(Buffer.byteLength(JSON.stringify(preview.source.evidence))+12000);
+  const result=modelOutput(prompt.user);
+  expect(()=>admitCustomerEditorialOutput(preview,prompt,{sections:[{...result.sections[0]!,evidenceIds:[Object.keys(parsed.sharedEvidence)[0]]},...result.sections.slice(1)]})).toThrow('EDITORIAL_OUTPUT_EVIDENCE');
+ });
  it('rejects evidence outside the current section and internal terminology',()=>{
   const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
   const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
