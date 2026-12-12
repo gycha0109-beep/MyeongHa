@@ -11,3 +11,12 @@ export function v3CapacityTrialResources(slots:2|3,resources={parallelism:availa
  const minimumFreeBytes=(slots===3?8:6)*GiB;
  return {...resources,slots,minimumFreeBytes,admitted:resources.freeBytes>=minimumFreeBytes&&(slots===2||resources.parallelism>=4&&resources.totalBytes>=12*GiB)};
 }
+
+/** One additional in-flight archive is permitted only in the three-engine
+ * disposable comparison. The engine and legacy-exclusion guards are separate. */
+export function v3CapacityPipelineTrial(env:NodeJS.ProcessEnv=process.env){
+ return v3CapacityTrialSlots(env)===3&&env.MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL==='explicit-local-only';
+}
+export function v3CapacityTrialJobSlots(env:NodeJS.ProcessEnv=process.env){
+ return v3CapacityTrialSlots(env)+(v3CapacityPipelineTrial(env)?1:0);
+}
