@@ -47,6 +47,9 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  ensure(preview.source.sections.length===p.sections.length&&design.sections.length===p.sections.length,'EDITORIAL_WRITER_OUTLINE');
  const evidence=new Map(preview.source.evidence.map(e=>[e.id,e.rows]));
  const unique=new Map<string,{id:string;data:unknown}>();
+ // The preview is immutable during this synchronous preparation. Reuse the exact
+ // same compacted evidence and hash across chapters, never across paid reports.
+ const preparedRows=new WeakMap<Row,{hash:string;data:unknown}>();
  const references=new Map<string,Map<string,string[]>>();
  const allowed=new Map<string,string[]>();
  const sections=preview.source.sections.map((s,i)=>{
@@ -59,8 +62,9 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
    for(const row of rows){
     // The identity of a selected field and its actual condition/state are preserved.
     // Native text, pair findings and temporal records are not reduced to generic scores.
-    const data=compact(row);
-    const hash=expertV11Digest(data);
+    let prepared=preparedRows.get(row);
+    if(!prepared){const data=compact(row);prepared={data,hash:expertV11Digest(data)};preparedRows.set(row,prepared);}
+    const {data,hash}=prepared;
     let e=unique.get(hash);
     if(!e){e={id:'E'+(unique.size+1),data};unique.set(hash,e);}
     if(!ids.includes(e.id))ids.push(e.id);
@@ -102,11 +106,16 @@ export function admitCustomerEditorialOutput(preview:Preview,prompt:ReturnType<t
 export type CustomerEditorialProvider=(input:{system:string;user:string;promptHash:string})=>Promise<unknown>;
 /** Called only with the already admitted, server-derived source. Neither the
  * provider nor this writer grants purchase rights or changes engine meaning. */
-export async function generateCustomerEditorialManuscript(preview:Preview,provider:CustomerEditorialProvider,designs=loadCustomerEditorialQuestions()){
+export async function generateCustomerEditorialManuscript(preview:Preview,provider:CustomerEditorialProvider,designs=loadCustomerEditorialQuestions(),observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number})=>void){
  ensure(process.env.NODE_ENV!=='production','EDITORIAL_WRITER_ISOLATED_ONLY');
  const design=designs.get(preview.productId);
  ensure(design,'EDITORIAL_QUESTION_PRODUCT_INVALID');
+ const start=performance.now();
  const prompt=prepareCustomerEditorialPrompt(preview,design);
+ const prepared=performance.now();
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
- return admitCustomerEditorialOutput(preview,prompt,output);
+ const returned=performance.now();
+ const manuscript=admitCustomerEditorialOutput(preview,prompt,output);
+ observe?.({promptMs:prepared-start,providerMs:returned-prepared,validationMs:performance.now()-returned,promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user)});
+ return manuscript;
 }
