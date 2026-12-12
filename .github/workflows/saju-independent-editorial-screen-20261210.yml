@@ -4,6 +4,9 @@ on:
     branches: [feat/saju-editorial/customer-product-integration-20261210]
     paths:
       - '.github/workflows/saju-independent-editorial-screen-20261210.yml'
+      - 'apps/api/src/saju-independent-editorial-*.ts'
+      - 'apps/api/src/saju-customer-independent-reading-source-v1.ts'
+      - 'apps/api/src/saju-customer-reading-source-v1.ts'
 permissions:
   contents: read
 concurrency:
