@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import {v3CapacityTrialSlots} from './saju-expert-v11-capacity-policy.js';
 import type { Pool, PoolClient } from 'pg';
 import { EXPERT_V11_DELIVERY_VERSION, expertV11Digest, expertV11RequestFor,
   type ExpertV11Binding, type VerifiedPerson } from './saju-expert-v11-service-adapter.js';
@@ -206,7 +207,7 @@ export class ExpertV11FoundationPostgres {
     });
   }
 
-  /** Two bounded workers may run in the same disposable database; legacy workers
+  /** Bounded workers may run in the same disposable database; legacy workers
    * take the original exclusive lock and cannot overlap either slot. */
   async withBoundedWorkerSlot<T>(operation: () => Promise<T>) {
     requireExpertV11(this.role==='worker'&&process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
@@ -214,7 +215,7 @@ export class ExpertV11FoundationPostgres {
     return this.transaction(async c=>{
       const {rows:[gate]}=await c.query("select pg_try_advisory_xact_lock_shared(hashtext('myeongha-expert-v11-engine-slot-v1')) acquired");
       if(!gate?.acquired)return 'idle' as const;
-      for(const slot of [1,2]){
+      for(let slot=1;slot<=v3CapacityTrialSlots();slot++){
         const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-bounded-slot-v1'),$1::integer) acquired",[slot]);
         if(lock?.acquired)return operation();
       }
