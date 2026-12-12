@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
+import {v3CapacityTrialSlots,v3CapacityTrialResources} from './saju-expert-v11-capacity-policy.js';
 import { Pool } from 'pg';
 import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 import { PostgresSajuNarrativeArtifactRepositoryV1, type SajuNarrativeSqlClientV1 } from './saju-narrative-persistence-v1.js';
@@ -611,7 +612,12 @@ const x=JSON.parse(process.argv[1]);
      const ap=pool('expert_v11_fixture_api',apiPassword),wp=pool('expert_v11_fixture_worker',workerPassword);
      try{
       const api=new ExpertV11V3Postgres(ap,'api'),db=new ExpertV11V3Postgres(wp,'worker');
-      // Two long-lived slot holders plus two active transaction/heartbeat clients.
+      const lanes=v3CapacityTrialSlots();
+      const resources=v3CapacityTrialResources(lanes);
+      console.log('CAPACITY_RESOURCE_ADMISSION '+JSON.stringify(resources));
+      expect(resources.admitted,'CAPACITY_TRIAL_RESOURCE_UNAVAILABLE').toBe(true);
+      const preparedTrial=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only';
+      // One slot holder and one active transaction/heartbeat client per lane.
       // Establish the bounded pool before starting the timed issuance rather than
       // creating new TCP connections while the engine and archive are under load.
       const poolState=(p:Pool)=>({total:p.totalCount,idle:p.idleCount,waiting:p.waitingCount});
@@ -620,7 +626,7 @@ const x=JSON.parse(process.argv[1]);
       wp.on('remove',()=>{poolEvents.remove++});
       const idleError=(error:Error)=>{poolEvents.error++;console.error('CAPACITY_POOL_IDLE_ERROR '+JSON.stringify({name:error.name,code:(error as NodeJS.ErrnoException).code??null,pool:poolState(wp)}));};
       wp.on('error',idleError);
-      const warm=await Promise.allSettled(Array.from({length:4},()=>wp.connect()));
+      const warm=await Promise.allSettled(Array.from({length:lanes*2},()=>wp.connect()));
       for(const c of warm)if(c.status==='fulfilled')c.value.release();
       expect(warm.every(c=>c.status==='fulfilled')).toBe(true);
       const t=performance.now();
@@ -640,8 +646,9 @@ const x=JSON.parse(process.argv[1]);
        }};
       let arrived=0,release!:()=>void,both!:()=>void;
       const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
-      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===2)both();await gate}};
-      const w1=new ExpertV11V3Worker(db,{...config,checkpoint}),w2=new ExpertV11V3Worker(db,{...config,checkpoint}),w3=new ExpertV11V3Worker(db,config);
+      const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===lanes)both();await gate}};
+      const initialWorkers=Array.from({length:lanes},()=>new ExpertV11V3Worker(db,{...config,checkpoint}));
+      const extraWorker=new ExpertV11V3Worker(db,config);
       const start=performance.now();
       const samples:Record<string,unknown>[]=[];
       const lag=monitorEventLoopDelay({resolution:20});lag.enable();
@@ -662,21 +669,21 @@ const x=JSON.parse(process.argv[1]);
         throw error;
        }
       };
-      const runs=Promise.allSettled([measured(w1),measured(w2)]);
+      const runs=Promise.allSettled(initialWorkers.map(measured));
       let timer:ReturnType<typeof setTimeout>|undefined,gateError:unknown;
       try{
-       await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('TWO_WORKERS_DID_NOT_CLAIM')),20000)})]);
-       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(2);
-       expect(await w3.runOnce()).toBe('idle');
+       await Promise.race([joined,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('CAPACITY_WORKERS_DID_NOT_CLAIM')),20000)})]);
+       expect((await admin.query("select count(*)::int n from expert_v11_foundation_private.job where state='running'")).rows[0].n).toBe(lanes);
+       expect(await extraWorker.runOnce()).toBe('idle');
        expect(await db.foundation.withWorkerSlot(async()=> 'legacy-entered')).toBe('idle');
       }catch(e){gateError=e}finally{if(timer)clearTimeout(timer);release();}
       const outcomes=await runs;
       if(gateError)throw gateError;
-      expect(outcomes).toEqual([{status:'fulfilled',value:'ready'},{status:'fulfilled',value:'ready'}]);
-      expect(dispatchCount).toBe(2);
+      expect(outcomes).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:'ready'})));
+      expect(dispatchCount).toBe(lanes);
       const rows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
       const ready=rows.filter(x=>x.state==='ready');
-      expect(ready).toHaveLength(2);expect(rows.filter(x=>x.state==='queued')).toHaveLength(18);
+      expect(ready).toHaveLength(lanes);expect(rows.filter(x=>x.state==='queued')).toHaveLength(20-lanes);
       const reader=new ExpertV11V3Reader(api,config);
       for(const row of ready){
        const p=purchases[jobs.findIndex(j=>j.jobId===row.id)]!;
@@ -685,7 +692,7 @@ const x=JSON.parse(process.argv[1]);
        expect((await reader.metadata(p.actor,row.id))?.pdfAvailable).toBe(true);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
-      console.log('CAPACITY_TRIAL_TWO_REAL_ISSUED '+JSON.stringify({queued:20,ready:ready.length,remaining:18,enqueueMs,elapsedMs:performance.now()-start,workers:[w1.lastMetrics,w2.lastMetrics].map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
+      console.log('CAPACITY_TRIAL_INITIAL_REAL_ISSUED '+JSON.stringify({lanes,queued:20,ready:ready.length,remaining:20-lanes,enqueueMs,elapsedMs:performance.now()-start,workers:initialWorkers.map(w=>w.lastMetrics).map(m=>m?{peakRssKiB:m.peakRssKiB,endToEndMs:m.endToEndMs}:null),syntheticWriter:true}));
       // Simulate a worker disappearing immediately after claiming an admitted job.
       // No engine attempt, dispatch or artifact has been written. Expire only this
       // disposable lease; the real serial recovery path must reclaim it exactly once.
@@ -712,16 +719,18 @@ const x=JSON.parse(process.argv[1]);
        }
        throw Error('CAPACITY_DRAIN_DEADLINE');
       };
-      const drained=await Promise.allSettled([lane(),lane()]);
+      const drained=await Promise.allSettled(Array.from({length:lanes},()=>lane()));
       lag.disable();
       console.log('CAPACITY_DRAIN_END '+JSON.stringify(diagnostics()));
-      expect(drained).toEqual([{status:'fulfilled',value:undefined},{status:'fulfilled',value:undefined}]);
+      expect(drained).toEqual(Array.from({length:lanes},()=>({status:'fulfilled',value:undefined})));
       const totalElapsedMs=performance.now()-start;
       const finalRows=(await admin.query("select id::text,state from expert_v11_foundation_private.job order by created_at,id")).rows;
       expect(finalRows).toHaveLength(20);
       expect(finalRows.every(x=>x.state==='ready')).toBe(true);
       expect(dispatchCount).toBe(20);
       expect(samples).toHaveLength(20);
+      const preparedCount=samples.filter(s=>Number((s.phaseMs as Record<string,number>|undefined)?.preparedInEngineMs??0)>0).length;
+      expect(preparedCount,'CAPACITY_PREPARED_PATH_NOT_EXECUTED').toBe(preparedTrial?20:0);
       const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled");
       expect(counts).toEqual({attempts:20,artifacts:20,settled:20});
       const recovered=(await admin.query("select state,lease,(select count(*)::int from expert_v11_foundation_private.v3_attempt where job_id=j.id) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where job_id=j.id and state='settled') settled,(select count(*)::int from expert_v11_foundation_private.artifact where job_id=j.id) artifacts from expert_v11_foundation_private.job j where id=$1",[abandonedId])).rows[0];
@@ -735,7 +744,7 @@ const x=JSON.parse(process.argv[1]);
        await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,row.id)).rejects.toThrow();
       }
       const completion=samples.map(s=>Number(s.completedAtMs)).sort((a,b)=>a-b);
-      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
+      console.log('CAPACITY_TRIAL_TWENTY_REAL_ISSUED '+JSON.stringify({lanes,preparedCount,queued:20,ready:20,remaining:0,enqueueMs,totalElapsedMs,p50Ms:completion[9],p95Ms:completion[18],maxMs:completion[19],fiveMinuteTargetMet:completion[19]!<=300000,peakChildRssKiB:Math.max(...samples.map(s=>Number(s.peakRssKiB??0))),samples,syntheticWriter:true}));
      }finally{await ap.end();await wp.end()}
      return;
     }
