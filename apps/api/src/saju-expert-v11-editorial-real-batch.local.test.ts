@@ -13,6 +13,9 @@ import {
 import { assembleEditorialPlanV2 } from './saju-expert-v11-editorial-plan-v2.js';
 import {buildSpecialistWritingCandidateV1} from './saju-customer-specialist-writing-candidate-v1.js';
 import {prepareCustomerEditorialPrompt,loadCustomerEditorialQuestions} from './saju-customer-editorial-writer-v1.js';
+import {prepareVerifiedSpecialistWritingV1,readVerifiedSpecialistWritingV1} from './saju-customer-prepared-writing-v1.js';
+import {projectCustomerSpecialistPlanV1} from './saju-customer-reading-source-v1.js';
+import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 
 type Domain = typeof SAJU_EXPERT_V11_PRODUCTS[number]['domain'];
 type CoverageTotals = {
@@ -117,6 +120,29 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
         for (let sectionIndex = 0; sectionIndex < plan.sections.length; sectionIndex++) {
           expect(plan.sections[sectionIndex]!.topicCoverage.map(t => t.engineChapter))
             .toEqual(product.sections[sectionIndex]!.engineIds as ChapterId[]);
+        }
+        if(!request.target&&selectedDomain==='wealth'&&product.id==='wealth.base'&&periodMonths===12){
+          // Compare the complete writing input, not merely selected field counts.
+          // The receipt is bound to the exact original request.
+          expect(new Set(request.chapters)).toEqual(new Set(product.engineIds));
+          const binding={request,authorization,receipt:delivery.receipt,productId:product.id,engineProduct};
+          const expected=(()=>{
+            const p=prepareCustomerEditorialPrompt(buildCustomerCharacterFirstPreviewV1(projectCustomerSpecialistPlanV1(plan,'single')),loadCustomerEditorialQuestions().get(product.id)!);
+            return {promptHash:p.promptHash,allowed:p.allowed,references:p.references};
+          })();
+          const path=join(root,'prepared-parity.json');
+          const proof=(()=>{
+            const prepared=prepareVerifiedSpecialistWritingV1(binding,reader);
+            writeFileSync(path,prepared.bytes,{flag:'wx',mode:0o600});
+            return prepared.proof;
+          })();
+          const restored=await readVerifiedSpecialistWritingV1(binding,path,proof);
+          expect(restored.prompt.promptHash).toBe(expected.promptHash);
+          expect(restored.prompt.allowed).toEqual(expected.allowed);
+          expect(restored.prompt.references).toEqual(expected.references);
+          await expect(readVerifiedSpecialistWritingV1({...binding,request:{...request,requestId:randomUUID()}},path,proof)).rejects.toThrow('PREPARED_WRITING_BINDING');
+          await expect(readVerifiedSpecialistWritingV1(binding,path,{...proof,sha256:'0'.repeat(64)})).rejects.toThrow('PREPARED_WRITING_TRANSFER_INVALID');
+          console.log('PREPARED_WRITING_PARITY_PASS '+JSON.stringify({productId:product.id,bytes:proof.bytes,prepareMs:proof.prepareMs}));
         }
         // Only the already verified real single-person plan is used. No model
         // calls or new paid issuance. Measure before promoting the candidate.
