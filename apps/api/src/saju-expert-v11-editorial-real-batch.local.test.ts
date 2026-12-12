@@ -11,6 +11,8 @@ import {
   EXPERT_V11_V3_REQUEST, EXPERT_V11_V3_PIN, v3ResourceProfile, type V3Request
 } from './saju-expert-v11-v3-adapter.js';
 import { assembleEditorialPlanV2 } from './saju-expert-v11-editorial-plan-v2.js';
+import {buildSpecialistWritingCandidateV1} from './saju-customer-specialist-writing-candidate-v1.js';
+import {prepareCustomerEditorialPrompt,loadCustomerEditorialQuestions} from './saju-customer-editorial-writer-v1.js';
 
 type Domain = typeof SAJU_EXPERT_V11_PRODUCTS[number]['domain'];
 type CoverageTotals = {
@@ -116,8 +118,24 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
           expect(plan.sections[sectionIndex]!.topicCoverage.map(t => t.engineChapter))
             .toEqual(product.sections[sectionIndex]!.engineIds as ChapterId[]);
         }
+        // Only the already verified real single-person plan is used. No model
+        // calls or new paid issuance. Measure before promoting the candidate.
+        let writingCandidate:Record<string,unknown>|undefined;
+        if(!request.target&&selectedDomain==='wealth'){
+          const started=performance.now();
+          const candidate=buildSpecialistWritingCandidateV1(plan);
+          const prompt=prepareCustomerEditorialPrompt(candidate.preview,loadCustomerEditorialQuestions().get(product.id)!);
+          const bytes=Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user);
+          const {sourceBinding:_,...candidateMetrics}=candidate.metrics;
+          writingCandidate={...candidateMetrics,promptBytes:bytes,withinExistingInputLimit:bytes+4096<=500000,prepareMs:performance.now()-started};
+          const {unmappedKeys,...safe}=writingCandidate;
+          console.log('SPECIALIST_WRITING_CANDIDATE_PROFILE '+JSON.stringify({productId:product.id,...safe,unmappedKeys:(unmappedKeys as {key:string;count:number}[]).slice(0,30)}));
+          expect(candidate.preview.source.sections.map(s=>s.id)).toEqual(plan.sections.map(s=>s.id));
+          expect(candidate.preview.source.sourceHash).toBe(sourceHash);
+        }
         const result = {
           productId: product.id,
+          ...(writingCandidate?{writingCandidate}:{}),
           kind: product.kind,
           domain: product.domain,
           engineChapters: product.engineIds,
