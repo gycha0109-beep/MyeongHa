@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/saju-editorial-customer-integration-20261210.yml'
       - 'apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'apps/api/src/saju-customer-character-writing-v1.test.ts'
 permissions:
   contents: read
 concurrency:
