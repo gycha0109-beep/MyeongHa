@@ -6,7 +6,7 @@ import { requireExpertV11 } from './saju-expert-v11-consumption.js';
 const prefix='myeongha-v3-job-';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const namePattern=/^myeongha-v3-job-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})-([A-Za-z0-9]{6})$/u;
-type Owner={version:1;jobId:string;pid:number};
+type Owner={version:1;jobId:string;pid:number;handoff?:{manifestHash:string;state:'released'|'adopted'}};
 function guard(){
  requireExpertV11(process.env.NODE_ENV!=='production'&&(process.env.MYEONGHA_EXPERT_V11_V3_VALIDATION==='explicit-local-only'||process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EXPERT_V11_DB==='explicit-local-only'),'EXPERT_V11_V3_SPOOL_ISOLATED_ONLY');
 }
@@ -56,6 +56,11 @@ export function recoverV3JobSpool(jobId:string){
  return removable.length;
 }
 
+function replaceOwner(root:string,owner:Owner){
+ const temp=join(root,'owner-next-'+process.pid+'.json');
+ writeFileSync(temp,JSON.stringify(owner),{flag:'wx',mode:0o600});
+ renameSync(temp,join(root,'owner.json'));
+}
 function handoffGuard(){
  guard();requireExpertV11(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only','EXPERT_V11_HANDOFF_TRIAL_ONLY');
 }
@@ -67,7 +72,8 @@ export function releaseV3ComputedSpool(root:string,jobId:string,manifestHash:str
  requireExpertV11(owner.version===1&&owner.jobId===jobId&&owner.pid===process.pid&&/^[a-f0-9]{64}$/u.test(manifestHash),'EXPERT_V11_V3_SPOOL_OWNER');
  const child=regularJson(root,'engine.json');
  requireExpertV11(pid(child.pid)&&!alive(child.pid),'EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE');
- writeFileSync(join(root,'released.json'),JSON.stringify({jobId,manifestHash,pid:owner.pid}),{flag:'wx',mode:0o600});
+ requireExpertV11(!owner.handoff,'EXPERT_V11_HANDOFF_SPOOL_INVALID');
+ replaceOwner(root,{...owner,handoff:{manifestHash,state:'released'}});
 }
 /** Current DB lease and worker gate required. Same-host process failure only;
  * the signed DB manifest remains authoritative, never this local marker. */
@@ -77,15 +83,10 @@ export function adoptV3ComputedSpool(jobId:string,manifestHash:string){
  requireExpertV11(found.length===1,'EXPERT_V11_HANDOFF_SPOOL_MISSING');
  const root=join(tmpdir(),found[0]!.name);safeDir(root,jobId);
  const owner=regularJson(root,'owner.json') as Owner;
- const released=regularJson(root,'released.json');
  const child=regularJson(root,'engine.json');
- requireExpertV11(owner.version===1&&owner.jobId===jobId&&pid(owner.pid)&&released.jobId===jobId&&released.manifestHash===manifestHash&&pid(released.pid)&&pid(child.pid)&&!alive(child.pid),'EXPERT_V11_HANDOFF_SPOOL_INVALID');
- // After adoption the release is no longer valid for a live storage owner.
- const adopted=existsSync(join(root,'storage-adopted.json'));
- requireExpertV11(adopted?!alive(owner.pid):owner.pid===released.pid,'EXPERT_V11_V3_SPOOL_OWNER_ACTIVE');
- if(!adopted)writeFileSync(join(root,'storage-adopted.json'),JSON.stringify({jobId}),{flag:'wx',mode:0o600});
- const temp=join(root,'owner-next-'+process.pid+'.json');
- writeFileSync(temp,JSON.stringify({version:1,jobId,pid:process.pid} satisfies Owner),{flag:'wx',mode:0o600});
- renameSync(temp,join(root,'owner.json'));
+ requireExpertV11(owner.version===1&&owner.jobId===jobId&&pid(owner.pid)&&owner.handoff?.manifestHash===manifestHash&&['released','adopted'].includes(owner.handoff.state)&&pid(child.pid)&&!alive(child.pid),'EXPERT_V11_HANDOFF_SPOOL_INVALID');
+ requireExpertV11(owner.handoff.state==='released'||!alive(owner.pid),'EXPERT_V11_V3_SPOOL_OWNER_ACTIVE');
+ // Ownership and release state change together in one atomic rename.
+ replaceOwner(root,{version:1,jobId,pid:process.pid,handoff:{manifestHash,state:'adopted'}});
  return root;
 }
