@@ -128,14 +128,49 @@ export class ExpertV11V3Archive {
     return {header,files};
   }
   async stage(input:Stage){
-    const {scope,directory,metrics,transaction}=input;
-    const {header,files}=await this.prepare(input);
+    const prepared=await this.prepare(input);
+    const saved=await this.writePrepared(input,prepared);
+    return {...saved,metrics:{...input.metrics,...saved.metrics}};
+  }
+  /** Publish only the signed, encrypted manifest. The original files remain
+   * in the existing private same-host spool until a storage worker takes over. */
+  async publishPrepared(c:PoolClient,input:V3ArchiveOpen,header:V3Header){
+    checkV3Header(input,header);
+    const h=expertV11Digest(header.manifest),p=header.manifest.payload;
+    const encrypted=await this.encrypt(input.scope,h,'manifest',JSON.stringify(header));
+    const r=await c.query('insert into '+schema+".v3_archive(job_id,manifest_hash,encrypted,file_count,packet_count,state) values($1,$2,$3,$4,$5,'pending')",
+      [input.scope.binding.attemptId,h,JSON.stringify(encrypted),p.fileCount,p.packetCount]);
+    requireExpertV11(r.rowCount===1,'EXPERT_V11_V3_PUBLISH_FENCE');
+  }
+  async openPending(c:PoolClient,input:V3ArchiveOpen){
+    const {rows:[row]}=await c.query('select manifest_hash,encrypted,file_count,packet_count from '+schema+".v3_archive where job_id=$1 and state='pending'",[input.scope.binding.attemptId]);
+    if(!row)return undefined;
+    const header=JSON.parse(await this.decrypt(input.scope,row.manifest_hash,'manifest',row.encrypted)) as V3Header;
+    checkV3Header(input,header);
+    requireExpertV11(expertV11Digest(header.manifest)===row.manifest_hash&&header.manifest.payload.fileCount===row.file_count&&header.manifest.payload.packetCount===row.packet_count,'EXPERT_V11_V3_MANIFEST_INVALID');
+    return header;
+  }
+  async storePending(input:V3ArchiveOpen&Pick<Stage,'directory'|'transaction'|'checkpoint'>,header:V3Header){
+    checkV3Header(input,header);
+    const files=await scan(input.directory);
+    const p=header.manifest.payload;
+    requireExpertV11(fileEntriesHash(files)===p.fileSetHash&&files.length===p.fileCount&&files.filter(f=>packetName.test(f.path)).length===p.packetCount&&files.reduce((n,f)=>n+f.bytes,0)===p.totalDiskBytes,'EXPERT_V11_V3_FILE_SET');
+    return this.writePrepared(input,{header,files},true);
+  }
+  private async writePrepared(input:Pick<Stage,'scope'|'directory'|'transaction'|'checkpoint'>,{header,files}:{header:V3Header;files:FileEntry[]},resume=false){
+    const {scope,directory,transaction}=input;
     const {manifest,receipt,authorization}=header,payload=manifest.payload;
     const packetFiles=files.filter(f=>packetName.test(f.path));
     const h=expertV11Digest(manifest),id=scope.binding.attemptId;
     const encrypted=await this.encrypt(scope,h,'manifest',JSON.stringify(header));
-    await transaction(async c=>{await c.query('insert into '+schema+".v3_archive(job_id,manifest_hash,encrypted,file_count,packet_count,state) values($1,$2,$3,$4,$5,'pending')",
-      [id,h,JSON.stringify(encrypted),files.length,packetFiles.length]);});
+    await transaction(async c=>{
+      if(resume){
+        const deleted=await c.query('delete from '+schema+".v3_archive where job_id=$1 and manifest_hash=$2 and state='pending'",[id,h]);
+        requireExpertV11(deleted.rowCount===1,'EXPERT_V11_V3_PUBLISH_FENCE');
+      }
+      await c.query('insert into '+schema+".v3_archive(job_id,manifest_hash,encrypted,file_count,packet_count,state) values($1,$2,$3,$4,$5,'pending')",
+        [id,h,JSON.stringify(encrypted),files.length,packetFiles.length]);
+    });
     let encryptedBytes=Buffer.byteLength(JSON.stringify(encrypted)),legacyCiphertextDelta=0,partCount=0,written=0,archiveWriteStatements=1;
     let archiveEncodeMs=0,archiveBatchTransactionMs=0;
     type PreparedPart={path:string;n:number;json:string};
@@ -207,7 +242,7 @@ export class ExpertV11V3Archive {
       requireExpertV11(result.rowCount===1,'EXPERT_V11_V3_PUBLISH_FENCE');
     });
     await input.checkpoint?.('archive-committed');
-    return {manifest,receipt,authorization,metrics:{...metrics,encryptedBytes,legacyEncryptedBytes:encryptedBytes+legacyCiphertextDelta,partCount,files:files.length,archiveWriteStatements:archiveWriteStatements+1,archiveEncodeMs,archiveBatchTransactionMs}};
+    return {manifest,receipt,authorization,metrics:{encryptedBytes,legacyEncryptedBytes:encryptedBytes+legacyCiphertextDelta,partCount,files:files.length,archiveWriteStatements:archiveWriteStatements+1,archiveEncodeMs,archiveBatchTransactionMs}};
   }
   async discardPending(c:PoolClient,id:string){
     await c.query('delete from '+schema+".v3_archive where job_id=$1 and state='pending'",[id]);
