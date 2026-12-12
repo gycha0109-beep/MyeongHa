@@ -140,7 +140,7 @@ export class ExpertV11V3Worker{
      const authorization=this.config.engine.authorizeServiceRequest(scope.request,this.config.trust,this.config.requestSigningKey);
      const engineStartedAtMs=performance.now();
      const directory=join(workRoot,'delivery');
-     const editorialProduct=process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&this.config.editorialProvider&&job.spec.editorialProductId&&job.spec.editorialProductId!=='health.seasonal'&&!scope.request.target&&scope.request.period.monthCount===12?{id:job.spec.editorialProductId,engineProduct:scope.product}:undefined;
+     const editorialProduct=workPhase==='all'&&process.env.MYEONGHA_V3_PREPARED_WRITING_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&this.config.editorialProvider&&job.spec.editorialProductId&&job.spec.editorialProductId!=='health.seasonal'&&!scope.request.target&&scope.request.period.monthCount===12?{id:job.spec.editorialProductId,engineProduct:scope.product}:undefined;
      const metrics=await executeV3Child({operation:'generate',directory,request:scope.request,authorization,...(editorialProduct?{editorialProduct}:{})},{trust:this.config.trust,engineSigningKey:this.config.engineSigningKey,heartbeat,spool:{root:workRoot,jobId:job.id}});
      const engineFinishedAtMs=performance.now();
      phase.engineMs=engineFinishedAtMs-engineStartedAtMs;
