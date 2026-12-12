@@ -6,7 +6,7 @@ import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
 import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
 import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
-import { ExpertV11V3Postgres,type V3Job,type V3Identity } from './saju-expert-v11-v3-postgres.js';
+import { ExpertV11V3Postgres,type V3Job,type V3Identity,type V3WorkPhase } from './saju-expert-v11-v3-postgres.js';
 import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
 import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings,EXPERT_V11_NARRATIVE_VERSION } from './saju-expert-v11-narrative.js';
 import { sign,verify } from 'node:crypto';
@@ -80,7 +80,8 @@ export class ExpertV11V3Worker{
   this.archive=new ExpertV11V3Archive(config.keys);
  }
  private input(scope:V3Scope):V3ArchiveOpen{return {scope,engine:this.config.engine,trust:this.config.trust,issuer:this.config.issuer}}
- async runOnce(){
+ async runOnce(workPhase:V3WorkPhase='all'){
+  if(workPhase!=='all')requireExpertV11(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only','EXPERT_V11_HANDOFF_TRIAL_ONLY');
   const trial=process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
    &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only';
   const slots=v3CapacityTrialSlots();
@@ -88,18 +89,18 @@ export class ExpertV11V3Worker{
    const result=await this.db.foundation.withBoundedWorkerSlot(async()=>{
     // Recheck after acquiring the slot; reserve extra headroom for every active engine.
     if(!v3CapacityTrialResources(slots).admitted)return 'idle' as const;
-    const job=await this.db.claim(true);
-    return job?this.runClaimed(job):'idle' as const;
+    const job=await this.db.claim(true,workPhase);
+    return job?this.runClaimed(job,workPhase):'idle' as const;
    });
    if(result!=='idle')return result;
   }
   return this.db.foundation.withWorkerSlot(async()=>{
-   const job=await this.db.claim();
+   const job=await this.db.claim(false,workPhase);
    if(!job)return 'idle' as const;
-   return this.runClaimed(job);
+   return this.runClaimed(job,workPhase);
   });
  }
- private async runClaimed(job:V3Job){
+ private async runClaimed(job:V3Job,workPhase:V3WorkPhase){
   const t=performance.now();delete this.lastMetrics;
   const phase:Record<string,number>={};
   const checkpoint=async(b:Boundary)=>this.config.checkpoint?.(b,job);
@@ -119,6 +120,7 @@ export class ExpertV11V3Worker{
    const heartbeat=()=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope)});
    const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
    let header=state.header;
+   requireExpertV11(workPhase==='all'||(workPhase==='calculate'?!header&&!state.reserved&&!state.dispatch&&!state.artifact:!!header),'EXPERT_V11_HANDOFF_PHASE_MISMATCH');
    let preparedProof:PreparedWritingProof|undefined;
    if(state.dispatch||state.artifact){
     requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
@@ -167,6 +169,15 @@ export class ExpertV11V3Worker{
     if(preparedWriting){phase.preparedInEngineMs=preparedWriting.prepareMs;phase.preparedTransferBytes=preparedWriting.bytes;}
     phase.archiveMs=performance.now()-archiveStarted;
     this.lastMetrics={...measurement,engineStartedAtMs,engineFinishedAtMs,archiveReadyAtMs:performance.now()};
+    if(workPhase==='calculate'){
+     // The complete original is durably committed. Clean the private spool
+     // before making this job claimable by a different process. Reopening
+     // the signed encrypted archive is the only finishing-worker input.
+     if(root){v3Cleanup(root);root=undefined;}
+     await transaction(c=>this.db.releaseCalculated(c,job,scope,expertV11Digest(header!.manifest)));
+     this.lastMetrics={...this.lastMetrics,phaseMs:phase,endToEndMs:performance.now()-t};
+     return 'calculated' as const;
+    }
    }
    requireExpertV11(header,'EXPERT_V11_V3_ARCHIVE_MISSING');
    root??=v3TemporaryRoot(job.id);
