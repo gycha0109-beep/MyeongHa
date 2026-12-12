@@ -237,6 +237,19 @@ export class ExpertV11FoundationPostgres {
     });
   }
 
+  /** Independent bounded storage admission. The job/lease and legacy gate
+   * remain held by the caller; no computation lock is held during storage. */
+  async withBoundedArchiveSlot<T>(operation:()=>Promise<T>){
+    requireExpertV11(this.role==='worker'&&v3CapacityPipelineTrial(),'EXPERT_V11_PIPELINE_TRIAL_ONLY');
+    return this.transaction(async c=>{
+      for(const slot of [1,2]){
+        const {rows:[lock]}=await c.query("select pg_try_advisory_xact_lock(hashtext('myeongha-expert-v11-archive-slot-v1'),$1::integer) acquired",[slot]);
+        if(lock?.acquired)return operation();
+      }
+      return 'idle' as const;
+    });
+  }
+
   async fence(c: PoolClient, job: Pick<ExpertV11Job,'id'|'lease'>) {
     const result = await c.query(`select id from ${schema}.job
       where id=$1 and lease=$2 and state='running' and lease_until>clock_timestamp() for update`, [job.id, job.lease]);
