@@ -211,7 +211,7 @@ export class ExpertV11V3Worker{
    });
    await checkpoint('ready');
    phase.finalizeMs=performance.now()-finalizeStarted;
-   this.lastMetrics={...this.lastMetrics,phaseMs:phase,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
+   this.lastMetrics={...this.lastMetrics,phaseMs:phase,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,packetCacheHits:selected.packetCacheHits,packetDiskReads:selected.packetDiskReads,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};
    return 'ready';
   }catch(e){
    if(e instanceof Error&&['EXPERT_V11_V3_SPOOL_OWNER_ACTIVE','EXPERT_V11_V3_SPOOL_ENGINE_ACTIVE'].includes(e.message))return 'deferred' as const;
