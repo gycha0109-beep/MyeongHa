@@ -7,7 +7,7 @@ import { executeSubjectOwnedCommercePaymentCompletionV1 } from './commerce-subje
 import { executeAuthenticatedCommerceProviderPaymentCompletionV1 } from './commerce-provider-payment-completion-orchestration.js';
 import { applyVerifiedPortOneV2ReaderFullCancellationV1 } from './commerce-portone-verified-reader-full-cancellation.js';
 import type { CommercePaymentVerificationAdapterV1 } from './commerce-payment-verification-execution.js';
-import { randomUUID, randomBytes, generateKeyPairSync } from 'node:crypto';
+import { randomUUID, randomBytes, generateKeyPairSync,createPrivateKey,createPublicKey } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
@@ -36,6 +36,7 @@ import { SAJU_NARRATIVE_BASE_SECTIONS_V1, SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1, 
 
 const enabled=process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only';
 const crashChild=process.env.MYEONGHA_NARRATIVE_CRASH_CHILD;
+const handoffCrashChild=process.env.MYEONGHA_V3_HANDOFF_CRASH_CHILD;
 const base={kind:'base'} as const;
 const chapter={kind:'chapter',chapterId:'wealth.acquire'} as const;
 const sha='sha256:v1:'+'b'.repeat(64);
@@ -149,7 +150,7 @@ async function read(f:Fixture,mode:'synthetic_fixture'|undefined='synthetic_fixt
  return readSajuNarrativeArtifactV1({subjectId:f.subjectId,readingId:f.readingId,specialtyId:f.specialty,target:f.target,mode,grants:grants(f,sql),repository:repository(sql).actual,keyProvider:keys});
 }
 function docker(args:string[]){return execFileSync('docker',args,{encoding:'utf8',windowsHide:true,timeout:10000}).trim();}
-describe.skipIf(!enabled||!!crashChild)('isolated real PG17 narrative persistence',()=>{
+describe.skipIf(!enabled||!!crashChild||!!handoffCrashChild)('isolated real PG17 narrative persistence',()=>{
  beforeAll(async()=>{
   const cfg=JSON.parse(readFileSync(process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE??join(process.env.TEMP??'', 'myeongha-narrative-docker-fixture-20261202.json'),'utf8'));
   if(!/^myeongha-narrative-fixture-[a-f0-9]{12}$/.test(cfg.name)||cfg.database!=='myeongha_saju_sandbox_v1'||!Number.isInteger(cfg.port)||cfg.port<1024||cfg.port>65535)throw Error('FIXTURE_POINTER_INVALID');
@@ -638,7 +639,8 @@ const x=JSON.parse(process.argv[1]);
       const enqueueMs=performance.now()-t;
       const source=generateKeyPairSync('ed25519'),request=generateKeyPairSync('ed25519'),issuer=generateKeyPairSync('ed25519');
       const engine=loadPinnedExpertV11V3(),trust=v3Trust(source.publicKey,request.publicKey);
-      const keys=createSajuNarrativeEnvironmentKeyProviderV1({[k.activeKeyRef]:'capacity-fixture',[k.keyringJson]:JSON.stringify({'capacity-fixture':randomBytes(32).toString('base64')})});
+      const capacityKeyring=JSON.stringify({'capacity-fixture':randomBytes(32).toString('base64')});
+      const keys=createSajuNarrativeEnvironmentKeyProviderV1({[k.activeKeyRef]:'capacity-fixture',[k.keyringJson]:capacityKeyring});
       let dispatchCount=0;
       const config={engine,trust,keys,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer.privateKey,verificationKey:issuer.publicKey},
        editorialProvider:async(input:{user:string})=>{
@@ -668,6 +670,44 @@ const x=JSON.parse(process.argv[1]);
         }finally{if(timeout)clearTimeout(timeout);releaseStorage();await locks;}
        }
        const started=performance.now();
+       const forcedCrash=process.env.MYEONGHA_V3_HANDOFF_FORCE_CRASH==='explicit-local-only';
+       if(forcedCrash){
+        const marker=join(dirname(process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!),'crash-'+randomUUID()+'.json');
+        const pem=(k:import('node:crypto').KeyObject)=>k.export({type:'pkcs8',format:'pem'}).toString();
+        const child=spawn(process.execPath,['node_modules/vitest/vitest.mjs','run','apps/api/src/saju-narrative-postgres-integration-v1.test.ts','--pool=threads','--maxWorkers=1','-t','isolated v3 handoff crash child checkpoint'],{
+         cwd:process.cwd(),env:{...process.env,MYEONGHA_V3_HANDOFF_CRASH_CHILD:JSON.stringify({marker,port,db:dbname,workerPassword,keyring:capacityKeyring,sourceKey:pem(source.privateKey),requestKey:pem(request.privateKey),issuerKey:pem(issuer.privateKey)})},stdio:['ignore','ignore','pipe'],
+        });
+        const exited=once(child,'exit') as Promise<[number|null,NodeJS.Signals|null]>;
+        let diagnostics='';child.stderr.on('data',c=>{diagnostics=(diagnostics+String(c)).slice(-2000);});
+        try{
+         const deadline=performance.now()+180000;
+         while(performance.now()<deadline&&!existsSync(marker)&&child.exitCode===null&&child.signalCode===null)await new Promise(r=>setTimeout(r,100));
+         if(!existsSync(marker))throw Error('HANDOFF_CRASH_CHECKPOINT_NOT_REACHED '+diagnostics);
+         const reached=JSON.parse(readFileSync(marker,'utf8'));
+         expect(reached).toMatchObject({pid:child.pid,phase:'archive-committed'});
+         expect(child.kill('SIGKILL')).toBe(true);
+         await exited;
+         expect(child.signalCode).toBeTruthy();
+         const {rows:[dead]}=await admin.query("select j.state,j.lease,a.state archive_state from expert_v11_foundation_private.job j join expert_v11_foundation_private.v3_archive a on a.job_id=j.id where j.id=$1",[reached.jobId]);
+         expect(dead).toMatchObject({state:'running',lease:reached.lease,archive_state:'ready'});
+         expect((await admin.query("update expert_v11_foundation_private.job set lease_until=clock_timestamp()-interval '1 second' where id=$1 and lease=$2",[reached.jobId,reached.lease])).rowCount).toBe(1);
+         expect(await finisher.runOnce('finish')).toBe('ready');
+         const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.v3_archive where state='ready') archives");
+         expect(counts).toEqual({attempts:1,settled:1,artifacts:1,archives:1});
+         expect(dispatchCount).toBe(1);
+         const p=purchases[jobs.findIndex(j=>j.jobId===reached.jobId)]!;
+         const reader=new ExpertV11V3Reader(api,config);
+         expect((await reader.read(p.actor,reached.jobId)).editorial?.productId).toBe('wealth.base');
+         expect((await reader.metadata(p.actor,reached.jobId))?.pdfAvailable).toBe(true);
+         await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,reached.jobId)).rejects.toThrow();
+         expect(await finisher.runOnce('finish')).toBe('idle');
+         console.log('DURABLE_CALCULATION_FORCED_CRASH_RECOVERY_PASS '+JSON.stringify({totalMs:performance.now()-started,...counts,otherQueued:19}));
+        }finally{
+         if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited.catch(()=>{});}
+         if(existsSync(marker))unlinkSync(marker);
+        }
+        return;
+       }
        expect(await calculator.runOnce('calculate')).toBe('calculated');
        const calculatedMs=performance.now()-started;
        expect(dispatchCount).toBe(0);
@@ -1268,3 +1308,33 @@ it.skipIf(!enabled||!crashChild)('isolated generation crash child checkpoint',as
   throw Error('EXPECTED_CRASH_CHECKPOINT_NOT_REACHED');
  }finally{await member.end();await worker.end();}
 },60000);
+
+
+it.skipIf(!enabled||!handoffCrashChild)('isolated v3 handoff crash child checkpoint',async()=>{
+ const x=JSON.parse(handoffCrashChild!);
+ const pointer=process.env.MYEONGHA_NARRATIVE_FIXTURE_FILE!;
+ const cfg=JSON.parse(readFileSync(pointer,'utf8'));
+ if(!/^myeongha-narrative-fixture-[a-f0-9]{12}$/.test(cfg.name)||cfg.database!=='myeongha_saju_sandbox_v1'||x.db!==cfg.database||!/^crash-[a-f0-9-]{36}\.json$/.test(x.marker.split(/[\\/]/).pop())||dirname(x.marker)!==dirname(pointer)||process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL!=='explicit-local-only')throw Error('HANDOFF_CRASH_FIXTURE_INVALID');
+ if(!['default','desktop-linux'].includes(docker(['context','show'])))throw Error('HANDOFF_CRASH_NONLOCAL_DOCKER');
+ const info=JSON.parse(docker(['inspect',cfg.name]))[0];
+ if(info.Config.Labels['myeongha.narrative']!=='disposable-local-only'||info.NetworkSettings.Ports['5432/tcp'][0].HostIp!=='127.0.0.1'||Number(info.NetworkSettings.Ports['5432/tcp'][0].HostPort)!==x.port)throw Error('HANDOFF_CRASH_UNSAFE_TARGET');
+ port=x.port;dbname=x.db;
+ const wp=pool('expert_v11_fixture_worker',x.workerPassword);
+ try{
+  const {ExpertV11V3Postgres}=await import('./saju-expert-v11-v3-postgres.js');
+  const {ExpertV11V3Worker}=await import('./saju-expert-v11-v3-worker.js');
+  const {loadPinnedExpertV11V3,v3Trust}=await import('./saju-expert-v11-v3-adapter.js');
+  const source=createPrivateKey(x.sourceKey),request=createPrivateKey(x.requestKey),issuer=createPrivateKey(x.issuerKey);
+  const keys=createSajuNarrativeEnvironmentKeyProviderV1({MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:'capacity-fixture',MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:x.keyring});
+  const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{
+   engine:loadPinnedExpertV11V3(),trust:v3Trust(createPublicKey(source),createPublicKey(request)),keys,engineSigningKey:source,requestSigningKey:request,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer,verificationKey:createPublicKey(issuer)},
+   checkpoint:async(boundary,job)=>{
+    if(boundary!=='archive-committed')return;
+    writeFileSync(x.marker,JSON.stringify({pid:process.pid,phase:boundary,jobId:job.id,lease:job.lease}),{flag:'wx',mode:0o600});
+    await new Promise<void>(()=>{});
+   },
+  });
+  await worker.runOnce('calculate');
+  throw Error('HANDOFF_CRASH_CHECKPOINT_NOT_REACHED');
+ }finally{await wp.end();}
+},240000);
