@@ -11,6 +11,7 @@ import type { ExpertV11Purchase } from './saju-expert-v11-issuance.js';
 export type V3Spec=ExpertV11Spec & {deliveryVersion:typeof EXPERT_V11_V3_VERSION};
 export type V3Job=Omit<ExpertV11Job,'spec'> & {spec:V3Spec};
 export type V3Identity={userId:string;subjectId:string};
+export type V3WorkPhase='all'|'calculate'|'finish';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const version=EXPERT_V11_V3_VERSION;
 const leaseMs=180000;
@@ -86,7 +87,8 @@ export class ExpertV11V3Postgres {
   requireExpertV11(job,'EXPERT_V11_JOB_UNAVAILABLE');
   return {job,scope:await this.scope(c,job)};
  }
- claim(bounded=false){
+ claim(bounded=false,phase:V3WorkPhase='all'){
+  if(phase!=='all')requireExpertV11(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only','EXPERT_V11_HANDOFF_TRIAL_ONLY');
   requireExpertV11(this.role==='worker','EXPERT_V11_RUNTIME_ROLE_MISMATCH');
   if(bounded)requireExpertV11(process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only','EXPERT_V11_PARALLEL_TRIAL_ONLY');
   return this.transaction(async c=>{
@@ -95,12 +97,23 @@ export class ExpertV11V3Postgres {
    // single-person editorial jobs; recovery and independent/pair/long jobs remain serial.
    const eligibility=(alias:string)=>alias+".spec->>'deliveryVersion'=$3 and "+alias+".spec ? 'editorialProductId' and "+alias+".spec#>>'{period,monthCount}'='12' and not ("+alias+".spec ?| array['counterpartRevisionId','consentId','relationshipContext'])";
    const maxRunning=v3CapacityTrialJobSlots();
+   // Calculation-only work cannot consume a reserved or completed purchase. A
+   // finishing worker can only claim a durably published, verified archive.
+   const phaseFilter=phase==='calculate'?" and not exists(select 1 from "+schema+".v3_attempt p where p.job_id=j.id) and not exists(select 1 from "+schema+".v3_archive p where p.job_id=j.id) and not exists(select 1 from "+schema+".dispatch p where p.job_id=j.id) and not exists(select 1 from "+schema+".artifact p where p.job_id=j.id)":phase==='finish'?" and exists(select 1 from "+schema+".v3_archive p where p.job_id=j.id and p.state='ready')":"";
    const selector=bounded
     ? "j.state='queued' and "+eligibility('j')+" and (select count(*) from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())<"+maxRunning+" and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp() and (a.subject_id=j.subject_id or not coalesce(("+eligibility('a')+"),false)))"
     : "j.spec->>'deliveryVersion'=$3 and (j.state='queued' or (j.state='running' and j.lease_until<=clock_timestamp())) and not exists(select 1 from "+schema+".job a where a.state='running' and a.lease_until>clock_timestamp())";
-   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select j.id from "+schema+".job j where "+selector+" order by j.created_at,j.id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
+   const {rows:[job]}=await c.query<V3Job>("update "+schema+".job set state='running',lease=$1,lease_until=clock_timestamp()+($2::integer*interval '1 millisecond') where id=(select j.id from "+schema+".job j where "+selector+phaseFilter+" order by j.created_at,j.id limit 1 for update skip locked) returning id,user_id,subject_id,spec,lease,state",[randomUUID(),leaseMs,version]);
    return job;
   });
+ }
+ /** Archive publication is the durable handoff. No new payload is stored.
+  * The next worker must acquire a fresh lease and reopen the signed archive. */
+ async releaseCalculated(c:PoolClient,job:V3Job,scope:V3Scope,manifestHash:string){
+  requireExpertV11(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'&&process.env.MYEONGHA_V3_CAPACITY_TRIAL==='explicit-local-only','EXPERT_V11_HANDOFF_TRIAL_ONLY');
+  await this.refresh(c,job,scope);
+  const r=await c.query("update "+schema+".job j set state='queued',lease=null,lease_until=null where j.id=$1 and exists(select 1 from "+schema+".v3_attempt a where a.job_id=j.id and a.request_hash=$2) and exists(select 1 from "+schema+".v3_archive a where a.job_id=j.id and a.state='ready' and a.manifest_hash=$3) and not exists(select 1 from "+schema+".dispatch d where d.job_id=j.id) and not exists(select 1 from "+schema+".artifact a where a.job_id=j.id)",[job.id,expertV11Digest(scope.request),manifestHash]);
+  requireExpertV11(r.rowCount===1,'EXPERT_V11_HANDOFF_FENCE');
  }
  async deferUnstarted(c:PoolClient,job:V3Job){
   await this.foundation.fence(c,job);
