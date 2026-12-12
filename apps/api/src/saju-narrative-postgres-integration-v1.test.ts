@@ -645,6 +645,60 @@ const x=JSON.parse(process.argv[1]);
         dispatchCount++;
         return {sections:(JSON.parse(input.user).sections as {id:string;evidenceIds:string[]}[]).map(s=>({id:s.id,summary:'합성 검증용 해설입니다.',keyPoint:'실제 운세 판단이 아닙니다.',reflectionQuestion:'검증 내용을 확인하셨나요?',paragraphs:['구매 및 발급 경로를 확인하는 시험용 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
        }};
+      if(process.env.MYEONGHA_V3_DURABLE_HANDOFF_TRIAL==='explicit-local-only'){
+       const calculator=new ExpertV11V3Worker(db,config);
+       const finisher=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),config);
+       expect(await finisher.runOnce('finish')).toBe('idle');
+       if(pipelineTrial){
+        let releaseStorage!:()=>void;
+        const holdStorage=new Promise<void>(r=>{releaseStorage=r});
+        let entered=0,enteredBoth!:()=>void;
+        const storageEntered=new Promise<void>(r=>{enteredBoth=r});
+        const occupy=()=>db.foundation.withBoundedArchiveSlot(async()=>{
+         if(++entered===2)enteredBoth();
+         await holdStorage;
+         return 'stored' as const;
+        });
+        const locks=Promise.allSettled([occupy(),occupy()]);
+        let timeout:ReturnType<typeof setTimeout>|undefined;
+        try{
+         await Promise.race([storageEntered,new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error('ARCHIVE_SLOTS_NOT_ADMITTED')),10000)})]);
+         expect(await db.foundation.withBoundedArchiveSlot(async()=> 'unexpected')).toBe('idle');
+         expect(await db.foundation.withBoundedComputeSlot(async()=> 'compute')).toBe('compute');
+        }finally{if(timeout)clearTimeout(timeout);releaseStorage();await locks;}
+       }
+       const started=performance.now();
+       expect(await calculator.runOnce('calculate')).toBe('calculated');
+       const calculatedMs=performance.now()-started;
+       expect(dispatchCount).toBe(0);
+       const stored=(await admin.query("select j.id::text,j.state,j.lease,a.manifest_hash from expert_v11_foundation_private.job j join expert_v11_foundation_private.v3_archive a on a.job_id=j.id where a.state='ready'")).rows;
+       expect(stored).toHaveLength(1);
+       expect(stored[0]).toMatchObject({state:'queued',lease:null});
+       const id=stored[0]!.id as string;
+       const {rows:[before]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch) dispatches,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts");
+       expect(before).toEqual({attempts:1,dispatches:0,artifacts:0});
+       // A different worker claims the ready archive, disappears before
+       // dispatch, and the real recovery path reopens it under a new lease.
+       const abandoned=await db.claim(false,'finish');
+       expect(abandoned?.id).toBe(id);
+       expect((await admin.query("update expert_v11_foundation_private.job set lease_until=clock_timestamp()-interval '1 second' where id=$1 and lease=$2",[id,abandoned!.lease])).rowCount).toBe(1);
+       let resumedLease:string|null|undefined;
+       const resumed=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{...config,checkpoint:async(boundary,job)=>{if(boundary==='claimed')resumedLease=job.lease;}});
+       expect(await resumed.runOnce('finish')).toBe('ready');
+       expect(resumedLease).toBeTruthy();
+       expect(resumedLease).not.toBe(abandoned!.lease);
+       expect(dispatchCount).toBe(1);
+       const {rows:[after]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.v3_archive where state='ready') archives");
+       expect(after).toEqual({attempts:1,settled:1,artifacts:1,archives:1});
+       const p=purchases[jobs.findIndex(j=>j.jobId===id)]!;
+       const reader=new ExpertV11V3Reader(api,config);
+       expect((await reader.read(p.actor,id)).editorial?.productId).toBe('wealth.base');
+       expect((await reader.metadata(p.actor,id))?.pdfAvailable).toBe(true);
+       await expect(reader.read(purchases.find(x=>x.actor.subjectId!==p.actor.subjectId)!.actor,id)).rejects.toThrow();
+       expect(await finisher.runOnce('finish')).toBe('idle');
+       console.log('DURABLE_CALCULATION_HANDOFF_PASS '+JSON.stringify({calculatedMs,totalMs:performance.now()-started,attempts:after.attempts,artifacts:after.artifacts,otherQueued:19,archiveSlots:pipelineTrial?2:null,expiredLeaseRecovered:true}));
+       return;
+      }
       let arrived=0,release!:()=>void,both!:()=>void;
       const gate=new Promise<void>(r=>{release=r}),joined=new Promise<void>(r=>{both=r});
       const checkpoint=async(boundary:string)=>{if(boundary==='claimed'){if(++arrived===jobSlots)both();await gate}};
