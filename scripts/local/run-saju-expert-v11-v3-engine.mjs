@@ -40,7 +40,8 @@ process.once('message',async input=>{
   const verifiedMs=performance.now()-start-generatedMs;
   let maxPacketBytes=0,packetBytes=0;
   for(const [h,p] of delivery.packets){const n=Buffer.byteLength(JSON.stringify(p));check(n<=131072&&digest(p)===h);maxPacketBytes=Math.max(maxPacketBytes,n);packetBytes+=n}
-  const metrics={generatedMs,verifiedMs,peakRssKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,rawBytes:archive.raw.byteLength,
+  const generationBreakdown=input.operation==='generate'?Object.fromEntries(['prepareMs','interpretMs','archiveMs','deliveryMs'].map(k=>{const n=stored.metrics?.[k];check(typeof n==='number'&&Number.isFinite(n)&&n>=0);return [k,n]})):undefined;
+  const metrics={generatedMs,verifiedMs,...(generationBreakdown?{generationBreakdown}:{}),peakRssKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,rawBytes:archive.raw.byteLength,
     compressedRawBytes:archive.raw.compressedBytes,packets:delivery.packets.size,maxPacketBytes,packetBytes,projection,...await inventory(input.directory)};
   process.send({metrics},()=>process.disconnect());
  }catch(error){process.exitCode=1;process.send({error:'EXPERT_V11_V3_CHILD_FAILED',detail:error instanceof Error?error.message:'UNKNOWN_CHILD_ERROR'},()=>process.disconnect())}
