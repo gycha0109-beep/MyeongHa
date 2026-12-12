@@ -16,6 +16,10 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [post-storage-crash, pre-storage-handoff]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,10 +42,18 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: docker pull postgres:17.11
-      - name: Force termination after verified archive commit
+      - name: Test separate storage ownership and restart recovery
+        shell: bash
         env:
           MYEONGHA_V3_CAPACITY_LANES: '3'
           MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL: explicit-local-only
           MYEONGHA_V3_DURABLE_HANDOFF_TRIAL: explicit-local-only
-          MYEONGHA_V3_HANDOFF_FORCE_CRASH: explicit-local-only
-        run: node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
+          TRIAL_CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          if [ "$TRIAL_CASE" = post-storage-crash ]; then
+            export MYEONGHA_V3_HANDOFF_FORCE_CRASH=explicit-local-only
+          else
+            export MYEONGHA_V3_PRESTORE_HANDOFF_TRIAL=explicit-local-only
+          fi
+          node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
