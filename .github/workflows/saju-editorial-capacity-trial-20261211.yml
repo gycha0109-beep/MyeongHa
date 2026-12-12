@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/saju-editorial-capacity-trial-20261211.yml'
       - 'apps/api/src/saju-expert-v11-resource-profile.test.ts'
+      - 'apps/api/src/saju-expert-v11-v3-part-codec.ts'
+      - 'apps/api/src/saju-expert-v11-v3-part-codec.test.ts'
       - 'apps/api/src/saju-expert-v11-capacity-policy.ts'
       - 'apps/api/src/saju-expert-v11-v3-consumption.ts'
       - 'apps/api/src/saju-expert-v11-v3-adapter.ts'
@@ -32,7 +34,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lanes: [2, 3]
+        include:
+          - lanes: 2
+            pipeline: ''
+          - lanes: 3
+            pipeline: ''
+          - lanes: 3
+            pipeline: explicit-local-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -54,12 +62,13 @@ jobs:
           npm run build
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
-      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-resource-profile.test.ts --maxWorkers=1
+      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-resource-profile.test.ts apps/api/src/saju-expert-v11-v3-part-codec.test.ts --maxWorkers=1
       - run: docker pull postgres:17.11
       - run: node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
         env:
           MYEONGHA_V3_PREPARED_WRITING_TRIAL: explicit-local-only
           MYEONGHA_V3_CAPACITY_LANES: ${{ matrix.lanes }}
+          MYEONGHA_V3_CAPACITY_PIPELINE_TRIAL: ${{ matrix.pipeline }}
   bounded-domain:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
