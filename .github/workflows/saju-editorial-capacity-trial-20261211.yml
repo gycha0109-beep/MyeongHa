@@ -9,6 +9,9 @@ on:
       - 'apps/api/src/saju-expert-v11-v3-worker.ts'
       - 'apps/api/src/saju-expert-v11-v3-archive.ts'
       - 'apps/api/src/saju-customer-specialist-writing-candidate-v1.ts'
+      - 'apps/api/src/saju-customer-prepared-writing-v1.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'scripts/local/run-saju-expert-v11-v3-engine.mjs'
       - 'apps/api/src/saju-customer-reading-source-v1.ts'
       - 'apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts'
       - 'apps/api/src/saju-expert-v11-v3-postgres.ts'
@@ -48,6 +51,8 @@ jobs:
       - run: npx --no-install vitest run apps/api/src/saju-expert-v11-resource-profile.test.ts --maxWorkers=1
       - run: docker pull postgres:17.11
       - run: node scripts/local/run-narrative-postgres-integration-v1.mjs --capacity-trial
+        env:
+          MYEONGHA_V3_PREPARED_WRITING_TRIAL: explicit-local-only
   bounded-domain:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
