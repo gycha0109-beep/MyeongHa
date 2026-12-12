@@ -130,15 +130,26 @@ export class ExpertV11V3Archive {
     const encrypted=await this.encrypt(scope,h,'manifest',JSON.stringify(header));
     await transaction(async c=>{await c.query('insert into '+schema+".v3_archive(job_id,manifest_hash,encrypted,file_count,packet_count,state) values($1,$2,$3,$4,$5,'pending')",
       [id,h,JSON.stringify(encrypted),files.length,packetFiles.length]);});
-    let encryptedBytes=Buffer.byteLength(JSON.stringify(encrypted)),legacyCiphertextDelta=0,partCount=0,written=0;
+    let encryptedBytes=Buffer.byteLength(JSON.stringify(encrypted)),legacyCiphertextDelta=0,partCount=0,written=0,archiveWriteStatements=1;
     for(let offset=0;offset<files.length;){
       const batch:FileEntry[]=[];let bytes=0;
       while(offset<files.length&&batch.length<32&&(batch.length===0||bytes+files[offset]!.bytes<=4*1024*1024)){
         const f=files[offset++]!;batch.push(f);bytes+=f.bytes;
       }
       await transaction(async c=>{
+        // Same pending state and transaction boundaries, with bounded multi-row writes.
+        const descriptors=await c.query('insert into '+schema+'.v3_file(job_id,path,bytes,sha256,parts) values '+batch.map((_,i)=>'('+Array.from({length:5},(_,j)=>'$'+(i*5+j+1)).join(',')+')').join(','),batch.flatMap(f=>[id,f.path,f.bytes,f.sha256,f.parts]));
+        archiveWriteStatements++;
+        requireExpertV11(descriptors.rowCount===batch.length,'EXPERT_V11_V3_FILE_SET');
+        let pending:{path:string;n:number;json:string}[]=[],pendingBytes=0;
+        const flush=async()=>{
+          if(!pending.length)return;
+          const rows=await c.query('insert into '+schema+'.v3_file_part(job_id,path,part_no,encrypted) values '+pending.map((_,i)=>'('+Array.from({length:4},(_,j)=>'$'+(i*4+j+1)).join(',')+')').join(','),pending.flatMap(p=>[id,p.path,p.n,p.json]));
+          archiveWriteStatements++;
+          requireExpertV11(rows.rowCount===pending.length,'EXPERT_V11_V3_PARTS_INCOMPLETE');
+          pending=[];pendingBytes=0;
+        };
         for(const f of batch){
-          await c.query('insert into '+schema+'.v3_file(job_id,path,bytes,sha256,parts) values($1,$2,$3,$4,$5)',[id,f.path,f.bytes,f.sha256,f.parts]);
           const handle=await open(join(directory,f.path),'r');
           const hash=createHash('sha256');let total=0;
           try{
@@ -149,12 +160,14 @@ export class ExpertV11V3Archive {
               const encoded=encodeV3ArchivePart(buf);
               legacyCiphertextDelta+=4*(Math.ceil((4*Math.ceil(buf.length/3))/3)-Math.ceil(encoded.length/3));partCount++;
               const part=await this.encrypt(scope,h,f.path+':'+n,encoded);
-              const json=JSON.stringify(part);encryptedBytes+=Buffer.byteLength(json);
-              await c.query('insert into '+schema+'.v3_file_part(job_id,path,part_no,encrypted) values($1,$2,$3,$4)',[id,f.path,n,json]);
+              const json=JSON.stringify(part),size=Buffer.byteLength(json);encryptedBytes+=size;
+              if(pending.length>=32||pendingBytes+size>4*1024*1024)await flush();
+              pending.push({path:f.path,n,json});pendingBytes+=size;
             }
           }finally{await handle.close();}
           requireExpertV11(total===f.bytes&&hash.digest('hex')===f.sha256,'EXPERT_V11_V3_FILE_CHANGED');
         }
+        await flush();
       });
       written+=batch.length;
       if(written===batch.length)await input.checkpoint?.('archive-partial');
@@ -169,7 +182,7 @@ export class ExpertV11V3Archive {
       requireExpertV11(result.rowCount===1,'EXPERT_V11_V3_PUBLISH_FENCE');
     });
     await input.checkpoint?.('archive-committed');
-    return {manifest,receipt,authorization,metrics:{...metrics,encryptedBytes,legacyEncryptedBytes:encryptedBytes+legacyCiphertextDelta,partCount,files:files.length}};
+    return {manifest,receipt,authorization,metrics:{...metrics,encryptedBytes,legacyEncryptedBytes:encryptedBytes+legacyCiphertextDelta,partCount,files:files.length,archiveWriteStatements:archiveWriteStatements+1}};
   }
   async discardPending(c:PoolClient,id:string){
     await c.query('delete from '+schema+".v3_archive where job_id=$1 and state='pending'",[id]);
