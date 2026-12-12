@@ -1,6 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
-import { freemem } from 'node:os';
+import {v3CapacityTrialSlots,v3CapacityTrialResources} from './saju-expert-v11-capacity-policy.js';
 import { mkdir } from 'node:fs/promises';
 import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
@@ -83,10 +83,11 @@ export class ExpertV11V3Worker{
  async runOnce(){
   const trial=process.env.MYEONGHA_V3_PARALLEL_TRIAL==='explicit-local-only'
    &&process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only';
-  if(trial&&freemem()>=6*1024**3){
+  const slots=v3CapacityTrialSlots();
+  if(trial&&v3CapacityTrialResources(slots).admitted){
    const result=await this.db.foundation.withBoundedWorkerSlot(async()=>{
-    // Recheck after acquiring the slot. Keep extra headroom for the parent and the other engine.
-    if(freemem()<6*1024**3)return 'idle' as const;
+    // Recheck after acquiring the slot; reserve extra headroom for every active engine.
+    if(!v3CapacityTrialResources(slots).admitted)return 'idle' as const;
     const job=await this.db.claim(true);
     return job?this.runClaimed(job):'idle' as const;
    });
