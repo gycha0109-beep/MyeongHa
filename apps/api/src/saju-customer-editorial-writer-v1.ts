@@ -179,7 +179,8 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
 }
 const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
 function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)}
-export function admitCustomerEditorialOutput(preview:Preview,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,output:unknown):CustomerEditorialManuscript{
+export type CustomerEditorialIdentity=Pick<Preview,'productId'>&{source:Pick<Preview['source'],'sourceHash'>};
+export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,output:unknown):CustomerEditorialManuscript{
  const p=getEditorialProductV2(preview.productId);
  ensure(record(output)&&Array.isArray(output.sections)&&output.sections.length===p.sections.length,'EDITORIAL_OUTPUT_OUTLINE');
  const outputSections=output.sections as unknown[];
@@ -202,9 +203,14 @@ export async function generateCustomerEditorialManuscript(preview:Preview,provid
  const start=performance.now();
  const prompt=prepareCustomerEditorialPrompt(preview,design);
  const prepared=performance.now();
+ return generatePreparedCustomerEditorialManuscript(preview,prompt,provider,prepared-start,observe);
+}
+export async function generatePreparedCustomerEditorialManuscript(preview:CustomerEditorialIdentity,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,provider:CustomerEditorialProvider,promptMs:number,observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number;expandedEvidenceBytes?:number;sharedEvidenceCount?:number})=>void){
+ ensure(process.env.NODE_ENV!=='production','EDITORIAL_WRITER_ISOLATED_ONLY');
+ const prepared=performance.now();
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
  const returned=performance.now();
  const manuscript=admitCustomerEditorialOutput(preview,prompt,output);
- observe?.({promptMs:prepared-start,providerMs:returned-prepared,validationMs:performance.now()-returned,promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user),...prompt.evidenceMetrics});
+ observe?.({promptMs,providerMs:returned-prepared,validationMs:performance.now()-returned,promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user),...prompt.evidenceMetrics});
  return manuscript;
 }
