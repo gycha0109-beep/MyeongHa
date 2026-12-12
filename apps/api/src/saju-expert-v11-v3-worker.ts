@@ -4,7 +4,7 @@ import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityPipelineTrial} f
 import { mkdir } from 'node:fs/promises';
 import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
-import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
+import { recoverV3JobSpool,releaseV3ComputedSpool,adoptV3ComputedSpool } from './saju-expert-v11-v3-spool.js';
 import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
 import { ExpertV11V3Postgres,type V3Job,type V3Identity,type V3WorkPhase } from './saju-expert-v11-v3-postgres.js';
 import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
@@ -104,8 +104,29 @@ export class ExpertV11V3Worker{
   const t=performance.now();delete this.lastMetrics;
   const phase:Record<string,number>={};
   const checkpoint=async(b:Boundary)=>this.config.checkpoint?.(b,job);
-  let root:string|undefined;
+  let root:string|undefined,releasedRoot:string|undefined;
   try{
+   if(workPhase==='store'){
+    const state=await this.db.transaction(async c=>{
+     const scope=await this.db.refresh(c,job);
+     const header=await this.archive.openPending(c,this.input(scope));
+     requireExpertV11(header,'EXPERT_V11_HANDOFF_MANIFEST_MISSING');
+     return {scope,header};
+    });
+    const {scope,header}=state;
+    const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
+    await checkpoint('claimed');
+    root=adoptV3ComputedSpool(job.id,expertV11Digest(header.manifest));
+    const directory=join(root,'delivery'),started=performance.now();
+    const store=()=>this.archive.storePending({...this.input(scope),directory,transaction,checkpoint},header);
+    const saved=v3CapacityPipelineTrial()?await this.db.foundation.withBoundedArchiveSlot(store):await store();
+    requireExpertV11(saved!=='idle','EXPERT_V11_ARCHIVE_SLOT_UNAVAILABLE');
+    phase.archiveMs=performance.now()-started;
+    this.lastMetrics={...saved.metrics,phaseMs:phase,archiveReadyAtMs:performance.now(),endToEndMs:performance.now()-t};
+    v3Cleanup(root);root=undefined;
+    await transaction(c=>this.db.releaseCalculated(c,job,scope,expertV11Digest(saved.manifest)));
+    return 'calculated' as const;
+   }
    await this.db.transaction(async c=>{await this.db.refresh(c,job);recoverV3JobSpool(job.id)});
    await checkpoint('claimed');
    const state=await this.db.transaction(async c=>{
@@ -120,7 +141,7 @@ export class ExpertV11V3Worker{
    const heartbeat=()=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope)});
    const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
    let header=state.header;
-   requireExpertV11(workPhase==='all'||(workPhase==='calculate'?!header&&!state.reserved&&!state.dispatch&&!state.artifact:!!header),'EXPERT_V11_HANDOFF_PHASE_MISMATCH');
+   requireExpertV11(workPhase==='all'||(workPhase==='calculate'||workPhase==='generate'?!header&&!state.reserved&&!state.dispatch&&!state.artifact:!!header),'EXPERT_V11_HANDOFF_PHASE_MISMATCH');
    let preparedProof:PreparedWritingProof|undefined;
    if(state.dispatch||state.artifact){
     requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
@@ -160,6 +181,22 @@ export class ExpertV11V3Worker{
     // Computation lock is released now; the existing job/lease gate still
     // protects archive publication and recovery for this purchase.
     await checkpoint('engine-verified');
+    if(workPhase==='generate'){
+     const prepared=await this.archive.prepare({...input,issuer:this.config.issuer,authorization,directory,metrics});
+     const manifestHash=expertV11Digest(prepared.header.manifest);
+     requireExpertV11(root,'EXPERT_V11_HANDOFF_SPOOL_MISSING');
+     releaseV3ComputedSpool(root,job.id,manifestHash);
+     // Never delete a spool after an ambiguous commit. The new lease holder
+     // may already own it. On a confirmed fenced failure, clean it below.
+     releasedRoot=root;root=undefined;
+     await transaction(async c=>{
+      await this.archive.publishPrepared(c,input,prepared.header);
+      await this.db.releaseGenerated(c,job,scope,manifestHash);
+     });
+     releasedRoot=undefined;
+     this.lastMetrics={generatedMs:metrics.generatedMs,verifiedMs:metrics.verifiedMs,rawBytes:metrics.rawBytes,phaseMs:phase,endToEndMs:performance.now()-t};
+     return 'generated' as const;
+    }
     const archiveStarted=performance.now();
     const store=()=>this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
     // The calculation child has exited. Admit storage separately so disk/DB
@@ -270,6 +307,7 @@ export class ExpertV11V3Worker{
    const state=denied(e)?'denied':'held';
    // Fence before cleanup: a stale worker cannot delete another worker's data.
    await this.db.transaction(async c=>{await this.db.foundation.fence(c,job);await this.archive.discardPending(c,job.id);await this.db.foundation.finish(c,job,state)});
+   if(releasedRoot)v3Cleanup(releasedRoot);
    throw e;
   }finally{if(root)v3Cleanup(root)}
  }
