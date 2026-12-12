@@ -161,7 +161,25 @@ export class ExpertV11V3Worker{
     // protects archive publication and recovery for this purchase.
     await checkpoint('engine-verified');
     const archiveStarted=performance.now();
-    const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
+    const store=()=>this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
+    // The calculation child has exited. Admit storage separately so disk/DB
+    // work cannot multiply with the number of calculation workers.
+    const saveInArchiveSlot=async()=>{
+     const waiting=performance.now();
+     const deadline=waiting+180000;
+     while(performance.now()<deadline){
+      const result=await this.db.foundation.withBoundedArchiveSlot(async()=>{
+       phase.archiveWaitMs=performance.now()-waiting;
+       await heartbeat();
+       return store();
+      });
+      if(result!=='idle')return result;
+      await heartbeat();
+      await new Promise<void>(resolve=>setTimeout(resolve,250));
+     }
+     throw Error('EXPERT_V11_ARCHIVE_SLOT_DEADLINE');
+    };
+    const saved=await (v3CapacityPipelineTrial()?saveInArchiveSlot():store());
     header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
     const {projection,preparedWriting,...measurement}=saved.metrics;
     requireExpertV11(Boolean(editorialProduct)===Boolean(preparedWriting),'PREPARED_WRITING_TRANSFER_INVALID');
