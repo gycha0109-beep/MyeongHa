@@ -782,6 +782,7 @@ const x=JSON.parse(process.argv[1]);
       const k=generateKeyPairSync('ed25519'),issuer={id:'isolated-independent-editorial-ci',verificationKey:k.publicKey,signingKey:k.privateKey};
       const api=new IndependentEditorialRepository(ap,'api'),wdb=new IndependentEditorialRepository(wp,'worker');
       const reader=new IndependentEditorialReader(api,{issuer,keys:keyProvider});
+      const transientEvidence=process.env.MYEONGHA_TRANSIENT_EVIDENCE==='explicit-local-only';
       let calls=0;
       const generator=new IndependentEditorialWorker(wdb,{issuer,keys:keyProvider,provider:async({user})=>{
        calls++;
@@ -806,6 +807,10 @@ const x=JSON.parse(process.argv[1]);
        await expect(reader.read(other,job.jobId)).rejects.toThrow();
        const retention=(await admin.query("select checkout_purchase_intent_id::text,issued_at,evidence_expires_at,report_expires_at from expert_v11_foundation_private.v3_retention where job_id=$1",[job.jobId])).rows[0];
        expect(retention.checkout_purchase_intent_id).toBe(p.intentId);expect(retention.issued_at).toBeTruthy();
+       if(transientEvidence){
+        const check=(await admin.query("select t.transient_evidence, t.evidence_deleted_at is not null as deleted,t.evidence_expires_at=t.issued_at as immediate,t.report_expires_at=((t.issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok,not exists(select 1 from expert_v11_foundation_private.independent_editorial_archive a where a.job_id=t.job_id) as no_archive,exists(select 1 from expert_v11_foundation_private.artifact a where a.job_id=t.job_id and a.issuance=t.issuance_proof) as report_preserved from expert_v11_foundation_private.v3_retention t where t.job_id=$1",[job.jobId])).rows[0];
+        expect(check).toEqual({transient_evidence:true,deleted:true,immediate:true,year_ok:true,no_archive:true,report_preserved:true});
+       }
        issued.push({productId,jobId:job.jobId,cancel:p.cancel});
        console.log('INDEPENDENT_PAID_ISSUE_PDF_PASS',productId,body.editorial.sections.length);
       }
@@ -813,7 +818,7 @@ const x=JSON.parse(process.argv[1]);
       const annual=issued.find(x=>x.productId==='year')!;
       const before=await reader.read(actor,annual.jobId);
       const evidenceCutoff=(await admin.query("select max(evidence_expires_at)+interval '1 second' as cutoff_at from expert_v11_foundation_private.v3_retention")).rows[0].cutoff_at;
-      expect((await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention($1,32)",[evidenceCutoff])).rows[0].evidence_count).toBe(4);
+      expect((await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention($1,32)",[evidenceCutoff])).rows[0].evidence_count).toBe(transientEvidence?0:4);
       expect(await reader.read(actor,annual.jobId)).toEqual(before);
       expect((await reader.pdf(actor,annual.jobId)).subarray(0,5).toString()).toBe('%PDF-');
       await admin.query("update expert_v11_foundation_private.pair_consent set revoked_at=clock_timestamp() where id=$1",[consents.get('colleague')]);
@@ -868,11 +873,25 @@ const x=JSON.parse(process.argv[1]);
         // Keep the historical purchase unprocessed; its enrollment check above is the non-retroactivity proof.
         const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{...config,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey});
         const reader=new ExpertV11V3Reader(api,config);
+        const transientEvidence=process.env.MYEONGHA_TRANSIENT_EVIDENCE==='explicit-local-only';
+        if(transientEvidence)await admin.query('update expert_v11_foundation_private.v3_retention set hold_evidence=true where job_id=$1',[chapterJob.jobId]);
         for(const j of [job,chapterJob]){
          expect(await worker.runOnce()).toBe('ready');
          const m=await reader.metadata(actor,j.jobId);expect(m?.pdfAvailable).toBe(true);
          const pdf=await reader.pdf(actor,j.jobId);expect(pdf.subarray(0,5).toString()).toBe('%PDF-');
-         expect((await admin.query("select evidence_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 month') at time zone 'Asia/Seoul' as month_ok,report_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok from expert_v11_foundation_private.v3_retention where job_id=$1",[j.jobId])).rows[0]).toEqual({month_ok:true,year_ok:true});
+         if(transientEvidence){
+          const held=j===chapterJob;
+          const check=(await admin.query("select t.transient_evidence,t.evidence_deleted_at is not null as deleted,t.evidence_expires_at=t.issued_at as immediate,t.report_expires_at=((t.issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok,not exists(select 1 from expert_v11_foundation_private.v3_archive a where a.job_id=t.job_id) as no_archive,not exists(select 1 from expert_v11_foundation_private.v3_file f where f.job_id=t.job_id) as no_files,not exists(select 1 from expert_v11_foundation_private.v3_file_part f where f.job_id=t.job_id) as no_parts,exists(select 1 from expert_v11_foundation_private.artifact a where a.job_id=t.job_id and a.issuance=t.issuance_proof) as report_preserved from expert_v11_foundation_private.v3_retention t where t.job_id=$1",[j.jobId])).rows[0];
+          expect(check).toEqual({transient_evidence:true,deleted:!held,immediate:true,year_ok:true,no_archive:!held,no_files:!held,no_parts:!held,report_preserved:true});
+          if(held){
+           const before=await reader.read(actor,j.jobId);
+           expect((await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention(clock_timestamp(),32)")).rows[0].evidence_count).toBe(0);
+           await admin.query('update expert_v11_foundation_private.v3_retention set hold_evidence=false where job_id=$1',[j.jobId]);
+           expect((await admin.query("select * from expert_v11_foundation_private.sweep_v3_retention(clock_timestamp(),32)")).rows[0].evidence_count).toBe(1);
+           expect(await reader.read(actor,j.jobId)).toEqual(before);
+           expect((await reader.pdf(actor,j.jobId)).subarray(0,5).toString()).toBe('%PDF-');
+          }
+         }else expect((await admin.query("select evidence_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 month') at time zone 'Asia/Seoul' as month_ok,report_expires_at=((issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok from expert_v11_foundation_private.v3_retention where job_id=$1",[j.jobId])).rows[0]).toEqual({month_ok:true,year_ok:true});
          await expect(reader.pdf({userId:otherAuthId,subjectId:otherSubjectId},j.jobId)).rejects.toThrow();
          console.log('V11_EXPERT_CHECKOUT_ISSUE_PDF_PASS',j===job?'base':'chapter',pdf.length);
         }
