@@ -871,16 +871,23 @@ const x=JSON.parse(process.argv[1]);
        const config={engine,trust,keys,issuer:{id:'isolated-myeongha-v3-service',signingKey:issuer.privateKey,verificationKey:issuer.publicKey}};
        try{
         // Keep the historical purchase unprocessed; its enrollment check above is the non-retroactivity proof.
-        const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{...config,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey});
-        const reader=new ExpertV11V3Reader(api,config);
         const transientEvidence=process.env.MYEONGHA_TRANSIENT_EVIDENCE==='explicit-local-only';
-        if(transientEvidence)await admin.query('update expert_v11_foundation_private.v3_retention set hold_evidence=true where job_id=$1',[chapterJob.jobId]);
+        const worker=new ExpertV11V3Worker(new ExpertV11V3Postgres(wp,'worker'),{...config,engineSigningKey:source.privateKey,requestSigningKey:request.privateKey,...(transientEvidence?{checkpoint:async(boundary,claimed)=>{
+         if(boundary!=='before-dispatch')return;
+         const row=(await admin.query("select not exists(select 1 from expert_v11_foundation_private.v3_archive where job_id=$1) as no_archive,not exists(select 1 from expert_v11_foundation_private.v3_file_part where job_id=$1) as no_parts",[claimed.id])).rows[0];
+         expect(row).toEqual({no_archive:true,no_parts:true});
+         // Simulate a hold arriving during the temporary-only writing path.
+         if(claimed.id===chapterJob.jobId)await admin.query('update expert_v11_foundation_private.v3_retention set hold_evidence=true where job_id=$1',[claimed.id]);
+        }}:{})});
+        const reader=new ExpertV11V3Reader(api,config);
         for(const j of [job,chapterJob]){
          expect(await worker.runOnce()).toBe('ready');
          const m=await reader.metadata(actor,j.jobId);expect(m?.pdfAvailable).toBe(true);
          const pdf=await reader.pdf(actor,j.jobId);expect(pdf.subarray(0,5).toString()).toBe('%PDF-');
          if(transientEvidence){
           const held=j===chapterJob;
+          if(!held)expect(worker.lastMetrics).toMatchObject({encryptedBytes:0,archiveWriteStatements:0,temporaryOnly:true});
+          else expect(worker.lastMetrics?.temporaryOnly).toBe(false);
           const check=(await admin.query("select t.transient_evidence,t.evidence_deleted_at is not null as deleted,t.evidence_expires_at=t.issued_at as immediate,t.report_expires_at=((t.issued_at at time zone 'Asia/Seoul')+interval '1 year') at time zone 'Asia/Seoul' as year_ok,not exists(select 1 from expert_v11_foundation_private.v3_archive a where a.job_id=t.job_id) as no_archive,not exists(select 1 from expert_v11_foundation_private.v3_file f where f.job_id=t.job_id) as no_files,not exists(select 1 from expert_v11_foundation_private.v3_file_part f where f.job_id=t.job_id) as no_parts,exists(select 1 from expert_v11_foundation_private.artifact a where a.job_id=t.job_id and a.issuance=t.issuance_proof) as report_preserved from expert_v11_foundation_private.v3_retention t where t.job_id=$1",[j.jobId])).rows[0];
           expect(check).toEqual({transient_evidence:true,deleted:!held,immediate:true,year_ok:true,no_archive:!held,no_files:!held,no_parts:!held,report_preserved:true});
           if(held){

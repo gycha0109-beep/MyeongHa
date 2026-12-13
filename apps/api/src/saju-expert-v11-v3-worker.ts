@@ -1,13 +1,13 @@
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import {v3CapacityTrialSlots,v3CapacityTrialResources,v3CapacityPipelineTrial} from './saju-expert-v11-capacity-policy.js';
-import { mkdir } from 'node:fs/promises';
-import { expertV11Digest,type ChapterId,type FieldRef } from './saju-expert-v11-service-adapter.js';
+import { mkdir,readFile } from 'node:fs/promises';
+import { expertV11Digest,type ChapterId,type FieldRef,type Json } from './saju-expert-v11-service-adapter.js';
 import { requireExpertV11,consumeExpertV11V3 } from './saju-expert-v11-consumption.js';
 import { recoverV3JobSpool } from './saju-expert-v11-v3-spool.js';
 import { ExpertV11V3Archive,type V3Header,type V3ArchiveOpen } from './saju-expert-v11-v3-archive.js';
 import { ExpertV11V3Postgres,type V3Job,type V3Identity } from './saju-expert-v11-v3-postgres.js';
-import { executeV3Child,v3TemporaryRoot,v3Cleanup,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
+import { executeV3Child,v3TemporaryRoot,v3Cleanup,v3PacketBytes,type V3ChildMetrics,type V3Scope,type V3Engine,type V3Trust } from './saju-expert-v11-v3-adapter.js';
 import { encryptExpertV11Narrative,openExpertV11Narrative,planExpertV11Narrative,writeExpertV11SyntheticNarrative,expertV11NarrativeBindings,EXPERT_V11_NARRATIVE_VERSION } from './saju-expert-v11-narrative.js';
 import { sign,verify } from 'node:crypto';
 import { renderPersonalReadingPdf,readIsolatedPdfFont } from './saju-personal-reading-pdf.js';
@@ -120,6 +120,12 @@ export class ExpertV11V3Worker{
    const transaction=<T>(fn:(c:import('pg').PoolClient)=>Promise<T>)=>this.db.transaction(async c=>{await this.db.refresh(c,job,scope);return fn(c)});
    let header=state.header;
    let preparedProof:PreparedWritingProof|undefined;
+   let transient: {directory:string;authorization:V3Header['authorization'];metrics:V3ChildMetrics}|undefined;
+   const transientAllowed=async(c:import('pg').PoolClient)=>{
+    if(process.env.MYEONGHA_TRANSIENT_EVIDENCE!=='explicit-local-only')return false;
+    const {rows:[row]}=await c.query("select "+schema+".v3_transient_source_allowed($1,$2) as allowed",[job.id,job.lease]);
+    return row?.allowed===true;
+   };
    if(state.dispatch||state.artifact){
     requireExpertV11(header&&state.artifact&&['observed','settled'].includes(state.dispatch?.state),'EXPERT_V11_V3_DISPATCH_UNKNOWN');
     const binding=checkV3Issue(this.config.issuer,scope,header,state.artifact.issuance);
@@ -159,9 +165,20 @@ export class ExpertV11V3Worker{
     // protects archive publication and recovery for this purchase.
     await checkpoint('engine-verified');
     const archiveStarted=performance.now();
-    const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
-    header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
-    const {projection,preparedWriting,...measurement}=saved.metrics;
+    let measurement:Record<string,unknown>;
+    if(await transaction(transientAllowed)){
+     const verified=await this.archive.prepare({...input,issuer:this.config.issuer,authorization,directory,metrics});
+     header=verified.header;
+     transient={directory,authorization,metrics};
+     const {projection,preparedWriting,...rest}=metrics;
+     measurement={...rest,encryptedBytes:0,archiveWriteStatements:0,temporaryOnly:true};
+    }else{
+     const saved=await this.archive.stage({...input,issuer:this.config.issuer,authorization,directory,metrics,transaction,checkpoint});
+     header={manifest:saved.manifest,receipt:saved.receipt,authorization:saved.authorization,projection:metrics.projection};
+     const {projection,preparedWriting,...rest}=saved.metrics;
+     measurement=rest;
+    }
+    const {preparedWriting}=metrics;
     requireExpertV11(Boolean(editorialProduct)===Boolean(preparedWriting),'PREPARED_WRITING_TRANSFER_INVALID');
     preparedProof=preparedWriting;
     if(preparedWriting){phase.preparedInEngineMs=preparedWriting.prepareMs;phase.preparedTransferBytes=preparedWriting.bytes;}
@@ -172,7 +189,12 @@ export class ExpertV11V3Worker{
    root??=v3TemporaryRoot(job.id);
    const projectionStarted=performance.now();
    const cache=join(root,'selection');await mkdir(cache,{mode:0o700});
-   const selected=await consumeExpertV11V3(input,header,cache,h=>transaction(c=>this.archive.readPacket(c,input,header!,h)));
+   const selected=await consumeExpertV11V3(input,header,cache,async h=>{
+    if(!transient)return transaction(c=>this.archive.readPacket(c,input,header!,h));
+    requireExpertV11(/^[a-f0-9]{64}$/u.test(h),'EXPERT_V11_V3_PACKET_INVALID');
+    const packet=JSON.parse(await readFile(join(transient.directory,'packets',h+'.json'),'utf8')) as Json;
+    v3PacketBytes(h,packet);return packet;
+   });
    // Only the explicitly opted-in local fixture may use the customer manuscript
    // writer. The historical deterministic artifact and its verification stay intact.
    let editorialPreview:ReturnType<typeof prepareCustomerCharacterFirstPreviewV1>|undefined;
@@ -218,15 +240,34 @@ export class ExpertV11V3Worker{
    const payload:Issuance['payload']={version:'myeongha-expert-v11-service-issuance-v3',authority:'isolated_test_only',issuer:this.config.issuer.id,jobId:job.id,manifestHash:expertV11Digest(header.manifest),receiptHash:expertV11Digest(header.receipt),scopeHash:scopeHash(scope),artifact:binding,officialIssueAuthorized:false,maySell:false};
    const issuance:Issuance={payload,signature:sign(null,Buffer.from(issueDomain+expertV11Digest(payload)),this.config.issuer.signingKey).toString('base64url')};
    const encrypted=await encryptExpertV11Narrative({body,identity:identity(scope,binding),keys:this.config.keys});
-   await transaction(async c=>{
+   const storeArtifact=async(c:import('pg').PoolClient)=>{
     await c.query("insert into "+schema+".artifact(job_id,encrypted,issuance) values($1,$2,$3)",[job.id,JSON.stringify(encrypted),JSON.stringify(issuance)]);
     const r=await c.query("update "+schema+".dispatch set state='observed' where job_id=$1 and state='unknown'",[job.id]);requireExpertV11(r.rowCount===1,'EXPERT_V11_DISPATCH_FENCE');
-   });
-   await checkpoint('artifact-committed');
-   await transaction(async c=>{
+   };
+   const settle=async(c:import('pg').PoolClient)=>{
     const r=await c.query("update "+schema+".dispatch set state='settled' where job_id=$1 and state='observed'",[job.id]);requireExpertV11(r.rowCount===1,'EXPERT_V11_DISPATCH_FENCE');
     await this.db.foundation.finish(c,job,'ready');
-   });
+   };
+   if(transient){
+    // Recheck under the purchase lock. A hold that arrived during writing
+    // gets the complete verified archive instead of a metadata-only record.
+    const tmp=transient;
+    await transaction(async c=>{
+     if(await transientAllowed(c))await this.archive.stageTransientHeader(c,input,header!);
+     else{
+      const saved=await this.archive.stage({...input,issuer:this.config.issuer,...tmp,transaction:async fn=>fn(c)});
+      requireExpertV11(expertV11Digest(saved.manifest)===expertV11Digest(header!.manifest),'EXPERT_V11_V3_TRANSIENT_MANIFEST_CHANGED');
+      this.lastMetrics={...this.lastMetrics,encryptedBytes:saved.metrics.encryptedBytes,archiveWriteStatements:saved.metrics.archiveWriteStatements,temporaryOnly:false};
+     }
+     await storeArtifact(c);
+     await settle(c);
+    });
+    await checkpoint('artifact-committed');
+   }else{
+    await transaction(storeArtifact);
+    await checkpoint('artifact-committed');
+    await transaction(settle);
+   }
    await checkpoint('ready');
    phase.finalizeMs=performance.now()-finalizeStarted;
    this.lastMetrics={...this.lastMetrics,phaseMs:phase,selectedPackets:selected.selectedPackets,selectedBytes:selected.selectedBytes,packetCacheHits:selected.packetCacheHits,packetDiskReads:selected.packetDiskReads,unitCount:selected.value.units.length,evidenceCount:selected.value.evidence.length,servicePeakRssKiB:process.resourceUsage().maxRSS,endToEndMs:performance.now()-t};

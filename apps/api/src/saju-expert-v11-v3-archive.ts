@@ -127,6 +127,19 @@ export class ExpertV11V3Archive {
     const header={manifest,receipt,authorization,projection:metrics.projection};checkV3Header(input,header);
     return {header,files};
   }
+  /** A verified manifest is enough for atomic issuance when the new policy
+   * authorizes temporary-only evidence. No raw files or packet parts enter DB.
+   * Caller must settle and finish the job in this SAME transaction. */
+  async stageTransientHeader(c:PoolClient,input:V3ArchiveOpen,header:V3Header){
+    checkV3Header(input,header);
+    const h=expertV11Digest(header.manifest),id=input.scope.binding.attemptId;
+    const encrypted=await this.encrypt(input.scope,h,'manifest',JSON.stringify(header));
+    const p=header.manifest.payload;
+    const inserted=await c.query('insert into '+schema+".v3_archive(job_id,manifest_hash,encrypted,file_count,packet_count,state) values($1,$2,$3,$4,$5,'pending')",[id,h,JSON.stringify(encrypted),p.fileCount,p.packetCount]);
+    requireExpertV11(inserted.rowCount===1,'EXPERT_V11_V3_TRANSIENT_MANIFEST_FENCE');
+    const ready=await c.query('update '+schema+".v3_archive set state='ready' where job_id=$1 and manifest_hash=$2 and state='pending'",[id,h]);
+    requireExpertV11(ready.rowCount===1,'EXPERT_V11_V3_PUBLISH_FENCE');
+  }
   async stage(input:Stage){
     const {scope,directory,metrics,transaction}=input;
     const {header,files}=await this.prepare(input);

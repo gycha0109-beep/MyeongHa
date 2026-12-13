@@ -89,4 +89,28 @@ revoke all on function expert_v11_foundation_private.release_transient_evidence_
  from public,anon,authenticated,service_role,myeongha_api_executor,expert_v11_fixture_api,expert_v11_fixture_worker;
 create trigger v3_transient_evidence_release before update of issued_at on expert_v11_foundation_private.v3_retention
  for each row execute function expert_v11_foundation_private.release_transient_evidence_v1();
+-- This decision is only available to the current worker/lease and locks the
+-- purchase until the enclosing transaction completes. A claim/hold forces
+-- the historical encrypted archive path; never discard held evidence.
+create function expert_v11_foundation_private.v3_transient_source_allowed(p_job uuid,p_lease uuid) returns boolean
+language plpgsql security definer set search_path=pg_catalog as $$
+declare r record;
+begin
+ if session_user<>'expert_v11_fixture_worker' or current_database()<>'myeongha_saju_sandbox_v1'
+ then raise exception 'TRANSIENT_EVIDENCE_WORKER_DENIED'; end if;
+ select t.* into r from expert_v11_foundation_private.v3_retention t
+ join expert_v11_foundation_private.job j on j.id=t.job_id
+ where j.id=p_job and j.state='running' and j.lease=p_lease and j.lease_until>clock_timestamp()
+ and t.transient_evidence and t.issued_at is null and t.checkout_purchase_intent_id is not null;
+ if not found then return false; end if;
+ perform 1 from public.purchase_intents where id=r.checkout_purchase_intent_id for update;
+ if not found then return false; end if;
+ -- Re-read after acquiring the same purchase lock used by claim admission.
+ perform 1 from expert_v11_foundation_private.v3_retention t
+ where t.job_id=p_job and t.transient_evidence and t.issued_at is null and not t.hold_evidence for update;
+ return found and not expert_v11_foundation_private.v3_claim_open(p_job);
+end $$;
+revoke all on function expert_v11_foundation_private.v3_transient_source_allowed(uuid,uuid)
+ from public,anon,authenticated,service_role,myeongha_api_executor,expert_v11_fixture_api;
+grant execute on function expert_v11_foundation_private.v3_transient_source_allowed(uuid,uuid) to expert_v11_fixture_worker;
 commit;
