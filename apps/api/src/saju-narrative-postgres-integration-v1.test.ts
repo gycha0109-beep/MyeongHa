@@ -733,6 +733,14 @@ const x=JSON.parse(process.argv[1]);
       expect(finalRows.every(x=>x.state==='ready')).toBe(true);
       expect(dispatchCount).toBe(20);
       expect(samples).toHaveLength(20);
+      const transientEvidence=process.env.MYEONGHA_TRANSIENT_EVIDENCE==='explicit-local-only';
+      if(transientEvidence){
+       const {rows:[storage]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_archive) archives,(select count(*)::int from expert_v11_foundation_private.v3_file_part) parts,(select count(*)::int from expert_v11_foundation_private.v3_retention where transient_evidence and evidence_deleted_at is not null and issued_at is not null) released");
+       expect(storage).toEqual({archives:0,parts:0,released:20});
+       expect(samples.every(s=>s.temporaryOnly===true&&s.encryptedBytes===0&&s.archiveWriteStatements===0)).toBe(true);
+      }
+      const promptSizes=samples.map(s=>Number((s.phaseMs as Record<string,number>)?.promptBytes??0));
+      console.log('CAPACITY_EDITORIAL_INPUT '+JSON.stringify({transientEvidence,avgBytes:promptSizes.reduce((a,b)=>a+b,0)/20,minBytes:Math.min(...promptSizes),maxBytes:Math.max(...promptSizes),withinProviderLimit:promptSizes.filter(n=>n>0&&n+4096<=500000).length,rawDbBytes:samples.reduce((n,s)=>n+Number(s.encryptedBytes??0),0)}));
       const preparedCount=samples.filter(s=>Number((s.phaseMs as Record<string,number>|undefined)?.preparedInEngineMs??0)>0).length;
       expect(preparedCount,'CAPACITY_PREPARED_PATH_NOT_EXECUTED').toBe(preparedTrial?20:0);
       const {rows:[counts]}=await admin.query("select (select count(*)::int from expert_v11_foundation_private.v3_attempt) attempts,(select count(*)::int from expert_v11_foundation_private.artifact) artifacts,(select count(*)::int from expert_v11_foundation_private.dispatch where state='settled') settled");

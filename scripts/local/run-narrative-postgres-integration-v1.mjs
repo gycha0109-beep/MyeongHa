@@ -60,8 +60,9 @@ const combinedFinal=process.argv.includes('--combined-retention-final');
 const finalCheckout=process.argv.includes('--retention-checkout-final');
 if(finalCheckout&&!retentionPolicy)throw Error('CHECKOUT_FINAL_REQUIRES_POLICY');
 const transientEvidence=process.argv.includes('--transient-evidence');
-if(transientEvidence&&(!finalCheckout&&!independentEditorial&&!independentUi||combinedFinal))throw Error('TRANSIENT_EVIDENCE_REQUIRES_ISOLATED_NEW_CHECKOUT');
+if(transientEvidence&&(!finalCheckout&&!independentEditorial&&!independentUi&&!capacityTrial||combinedFinal))throw Error('TRANSIENT_EVIDENCE_REQUIRES_ISOLATED_NEW_CHECKOUT');
 if(transientEvidence)env.MYEONGHA_TRANSIENT_EVIDENCE='explicit-local-only';
+if(transientEvidence&&capacityTrial){env.MYEONGHA_V3_CHECKOUT_FINAL='1';if(process.env.MYEONGHA_READING_PDF_FONT)env.MYEONGHA_READING_PDF_FONT=process.env.MYEONGHA_READING_PDF_FONT;}
 const temporalPolicy=process.argv.includes('--temporal-retention-policy');
 const temporalSigned=process.argv.includes('--temporal-signed');
 if(temporalSigned&&!temporalPolicy)throw Error('TEMPORAL_SIGNED_REQUIRES_POLICY');
@@ -155,7 +156,7 @@ try{
   stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2580_saju_expert_v11_service_foundation.sql\n");
    if(foundationRoles)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2590_saju_expert_v11_isolated_roles.sql\n");
   if(v3Ui||retentionPolicy||independentEditorial||capacityTrial)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2600_saju_expert_v11_v3_disk_archive.sql\n");
-  if(finalCheckout||independentEditorial||independentUi)for(const file of ['2610_saju_temporal_retention_v1.sql','2620_saju_v11_checkout_legal_retention.sql',...(independentEditorial||independentUi?['2640_saju_independent_editorial_checkout.sql']:[])])stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/"+file+"\n");
+  if(finalCheckout||independentEditorial||independentUi||transientEvidence&&capacityTrial)for(const file of ['2610_saju_temporal_retention_v1.sql','2620_saju_v11_checkout_legal_retention.sql',...(independentEditorial||independentUi?['2640_saju_independent_editorial_checkout.sql']:[])])stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/"+file+"\n");
   if(transientEvidence)stdin("set myeongha.expert_v11_fixture='explicit-local-only';\n\\i /app/docs/operations/candidates/2650_saju_transient_evidence_after_issue.sql\n");
   run(process.execPath,['node_modules/typescript/bin/tsc','-p','tsconfig.build.json']);
  }
