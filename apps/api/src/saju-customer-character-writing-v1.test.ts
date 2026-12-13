@@ -150,6 +150,25 @@ describe('customer manuscript writer',()=>{
   const result=modelOutput(prompt.user);
   expect(()=>admitCustomerEditorialOutput(preview,prompt,{sections:[{...result.sections[0]!,evidenceIds:[Object.keys(parsed.sharedEvidence)[0]]},...result.sections.slice(1)]})).toThrow('EDITORIAL_OUTPUT_EVIDENCE');
  });
+ it('uses authored specialist conclusions and exact confirmed periods instead of research proof records',()=>{
+  const source=fixture('career.base');
+  const data=source.sourceData as {fields:Record<string,unknown>[];nativeTexts:Record<string,unknown>[]};
+  const nativeId='authored';
+  data.nativeTexts=[{id:nativeId,engineChapter:'career.aptitude',title:'Engine conclusion',state:'mixed',coverage:'partial',paragraphs:['Preparation is supported; the outcome remains uncertain.'],refs:[{claimId:'private-proof'}]}];
+  for(const c of source.chapters)c.evidenceIds.push(nativeId);
+  data.fields=data.fields.map((row,i)=>({...row,engineChapter:'career.aptitude',ref:{role:'subject',path:[],claimId:'private-proof'},metadata:{claimType:'EXPERT_CHAPTER_MEANING_REVIEW'},valuePath:['axes','0','changes'],value:[
+   {start:'2027-01-01',endExclusive:'2027-02-01',record:{state:'formed',certainty:'confirmed',conditions:['Condition A'],claimIds:['private-proof'],recordRefs:['private-record']}},
+   {start:'2027-02-01',endExclusive:'2027-03-01',record:{state:'formed',certainty:'conditional',conditions:['Condition B'],claimIds:['private-proof']}}
+  ],researchDump:'x'.repeat(100000)}));
+  const preview=buildCustomerCharacterFirstPreviewV1(source);
+  const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get(source.productId)!);
+  expect(prompt.user).toContain('Preparation is supported; the outcome remains uncertain.');
+  expect(prompt.user).toContain('2027-01-01');expect(prompt.user).toContain('Condition A');
+  expect(prompt.user).not.toContain('Condition B');expect(prompt.user).not.toContain('private-proof');expect(prompt.user).not.toContain('private-record');expect(prompt.user).not.toContain('researchDump');
+  expect(Buffer.byteLength(prompt.user)).toBeLessThan(40000);
+  expect(prompt.allowed.size).toBe(source.chapters.length);
+  expect(admitCustomerEditorialOutput(preview,prompt,modelOutput(prompt.user)).sections).toHaveLength(source.chapters.length);
+ });
  it('rejects evidence outside the current section and internal terminology',()=>{
   const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
   const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);

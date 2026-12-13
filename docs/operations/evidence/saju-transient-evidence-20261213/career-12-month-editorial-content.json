@@ -1,0 +1,24 @@
+{
+  "synthetic": true,
+  "previousPromptBytes": 78713844,
+  "newPromptBytes": 316350,
+  "providerInputLimitBytes": 500000,
+  "actualProviderCalled": false,
+  "engineHashes": {
+    "nativeGraphHash": "6447495d51b0bab7c2d8376ba233a5140290e400b1aaf2fe15712400132b8566",
+    "readerSourceHash": "f49013f6b1be415fa1f0bde12c4236ad81c9bad337b6613ca12c4df32156693a",
+    "directoryRoot": "6a85e44663797c6d764e3effa555cf82c0ca3ba5dfba1e8175d09003ad3f87c5",
+    "indexRoot": "e98e1f84fa1674f891e594b475784ec13912bc2b43c442540c4b05c32b0a102c"
+  },
+  "sections": 8,
+  "coverageOfOriginalPlan": {
+    "totalSections": 8,
+    "sourceAvailableSections": 8,
+    "partialSections": 0,
+    "needsSourceSections": 0,
+    "topicGroupPairs": 65,
+    "linkedTopicGroupPairs": 65,
+    "sourceAvailableTopicGroupPairs": 65
+  },
+  "note": "All native authored paragraphs remain; selected confirmed period changes, episodes and independent dayun observations supplement the text. The editorial projection is intentionally not a lossless copy of the research graph. Other real products and paid prose quality remain unverified."
+}

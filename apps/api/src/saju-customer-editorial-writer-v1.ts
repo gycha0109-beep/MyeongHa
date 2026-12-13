@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { getEditorialProductV2, SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import { buildCustomerCharacterFirstPreviewV1 } from './saju-customer-character-writing-v1.js';
 import { expertV11Digest } from './saju-expert-v11-service-adapter.js';
+import {projectEditorialContentV1} from './saju-customer-editorial-content-v1.js';
 
 type Preview=ReturnType<typeof buildCustomerCharacterFirstPreviewV1>;
 type Row=Record<string,unknown>;
@@ -129,6 +130,8 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  const p=getEditorialProductV2(preview.productId);
  ensure(preview.previewOnly&&preview.maySell===false&&preview.officialIssueAuthorized===false&&preview.releaseAuthorized===false&&preview.character===p.character&&design.productId===p.id&&design.character===p.character,'EDITORIAL_WRITER_SCOPE');
  ensure(preview.source.sections.length===p.sections.length&&design.sections.length===p.sections.length,'EDITORIAL_WRITER_OUTLINE');
+ const contentOnly=p.route==='specialist'&&preview.source.scope==='single'&&preview.source.evidence.some(e=>e.rows.some(r=>typeof r.engineChapter==='string'&&record(r.ref)&&record(r.metadata)));
+ if(contentOnly)preview=projectEditorialContentV1(preview);
  const evidence=new Map(preview.source.evidence.map(e=>[e.id,e.rows]));
  const unique=new Map<string,{id:string;data:unknown}>();
  const dictionary=p.route==='specialist'?createSpecialistEvidenceDictionary():undefined;
@@ -167,6 +170,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  const packed=dictionary?.finish(items.map(x=>x.data as EvidenceLink));
  const modelEvidence=packed?items.map((x,i)=>({id:x.id,data:packed.data[i]})):items;
  const system=[preview.system,
+ ...(contentOnly?['집필 자료는 엔진이 작성한 해석 문장과 선택된 확정 관찰이다. 조건부·유보·제약은 원문 그대로 유지하고, 확정 관찰이 없는 날짜나 사건을 만들지 않는다. 제공된 시기 자료는 전체 계산 기록이 아니다.']:[]),
  ...(packed?.sharedCount?['자료의 $sharedEvidence 값은 sharedEvidence 사전의 같은 이름 항목 전체를 뜻한다. 사전의 참조도 같은 방식으로 읽는다. 각 목차가 허용한 E 근거에서 실제로 연결된 내용만 사용하고, D 사전 항목을 독립된 근거로 인용하지 않는다.']:[]),
  '고객이 돈을 내고 다시 읽을 개인 해설서를 집필한다. 가벼운 인사, 반말, 보고서 번역투, 내부 코드나 명리 전문용어 나열은 피한다. 먼저 고객의 질문에 답하고 그 이유를 일상에서 이해할 수 있게 설명한다.',
  '캐릭터의 가치관과 실제 명식의 차이가 글의 관점과 구성에서 드러나야 한다. 어미만 바꾸거나 같은 결론을 다른 목차에 반복하지 않는다.',
