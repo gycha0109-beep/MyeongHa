@@ -1,0 +1,6 @@
+# Temporary analysis lifecycle and raw-free research delivery
+
+- The new checkout lifecycle and transient database payload path passed isolated PostgreSQL CI run 49072057880. Existing purchases remain unchanged. Late evidence holds retain the complete existing archive until the hold is released.
+- The engine research branch at 71b2a52e390e96d3dc8344e5ec2a25c353291c5d avoids materializing a native archive. One real synthetic career.base 12-month comparison matches native graph hash, source hash, delivery directory/index, every packet identity, all eight outline sections, 524 selected fields and exact writer prompt hash. No raw archive file was created by the candidate. It still traverses and hashes the existing computation and keeps request-local computed objects; it is not a new production engine pin.
+- Full writer input is 78,713,844 bytes. The prior semantic reduction research still yields 25,135,773 bytes and omits unmapped fields; it is not approved for issuance. Do not increase API budget or dispatch the current input as a workaround.
+- No paid model calls, production changes, automatic retry or replacement of the owner's existing uncommitted frontend work. The new engine candidate requires wider product/birth/period parity and integration. Local manual UI is not restarted because the writing-size blocker remains.

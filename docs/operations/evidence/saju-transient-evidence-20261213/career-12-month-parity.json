@@ -1,0 +1,337 @@
+{
+  "fixture": "synthetic career.base, 12 months",
+  "baseline": {
+    "candidate": false,
+    "domain": "career",
+    "months": 12,
+    "metrics": {
+      "prepareMs": 11728.0064,
+      "interpretMs": 12246.8934,
+      "archiveMs": 5982.4884999999995,
+      "deliveryMs": 15379.080800000003,
+      "logicalPacketCount": 776,
+      "totalMs": 58050.710699999996,
+      "rawEquivalentBytes": 399869078,
+      "rawStoredBytes": 29347620
+    },
+    "hashes": {
+      "nativeGraphHash": "6447495d51b0bab7c2d8376ba233a5140290e400b1aaf2fe15712400132b8566",
+      "readerSourceHash": "f49013f6b1be415fa1f0bde12c4236ad81c9bad337b6613ca12c4df32156693a",
+      "directoryRoot": "6a85e44663797c6d764e3effa555cf82c0ca3ba5dfba1e8175d09003ad3f87c5",
+      "indexRoot": "e98e1f84fa1674f891e594b475784ec13912bc2b43c442540c4b05c32b0a102c"
+    },
+    "packetCount": 1269,
+    "packetHash": "147cfde0660d2ea37eea679acbfe35c3825752251819e60caba2022c0c0bca75",
+    "coverage": {
+      "totalSections": 8,
+      "sourceAvailableSections": 8,
+      "partialSections": 0,
+      "needsSourceSections": 0,
+      "topicGroupPairs": 65,
+      "linkedTopicGroupPairs": 65,
+      "sourceAvailableTopicGroupPairs": 65
+    },
+    "fields": 524,
+    "sections": 8,
+    "promptHash": "0dd08a6c3b5de8dd261d23da88402c2e8e228550d3217fa229cccb9b564c1e26",
+    "promptBytes": 78713844,
+    "peakRssKiB": 2926856,
+    "temporaryArchiveExists": true,
+    "totalMs": 98172.09820000001
+  },
+  "candidate": {
+    "candidate": true,
+    "domain": "career",
+    "months": 12,
+    "metrics": {
+      "prepareMs": 11959.7736,
+      "interpretMs": 11339.764400000002,
+      "archiveMs": 4675.374099999997,
+      "totalMs": 40899.4864,
+      "logicalPacketCount": 776,
+      "rawEquivalentBytes": 399869078,
+      "rawStoredBytes": 0,
+      "nodeCount": 1330713
+    },
+    "hashes": {
+      "nativeGraphHash": "6447495d51b0bab7c2d8376ba233a5140290e400b1aaf2fe15712400132b8566",
+      "readerSourceHash": "f49013f6b1be415fa1f0bde12c4236ad81c9bad337b6613ca12c4df32156693a",
+      "directoryRoot": "6a85e44663797c6d764e3effa555cf82c0ca3ba5dfba1e8175d09003ad3f87c5",
+      "indexRoot": "e98e1f84fa1674f891e594b475784ec13912bc2b43c442540c4b05c32b0a102c"
+    },
+    "packetCount": 1269,
+    "packetHash": "147cfde0660d2ea37eea679acbfe35c3825752251819e60caba2022c0c0bca75",
+    "coverage": {
+      "totalSections": 8,
+      "sourceAvailableSections": 8,
+      "partialSections": 0,
+      "needsSourceSections": 0,
+      "topicGroupPairs": 65,
+      "linkedTopicGroupPairs": 65,
+      "sourceAvailableTopicGroupPairs": 65
+    },
+    "fields": 524,
+    "sections": 8,
+    "promptHash": "0dd08a6c3b5de8dd261d23da88402c2e8e228550d3217fa229cccb9b564c1e26",
+    "promptBytes": 78713844,
+    "peakRssKiB": 2400620,
+    "temporaryArchiveExists": false,
+    "totalMs": 53953.6676
+  },
+  "writerReductionResearch": {
+    "fields": 524,
+    "selectedFields": 519,
+    "nativeTexts": 7,
+    "originalGroups": 65,
+    "uncoveredGroups": 0,
+    "partialGroups": 17,
+    "unmappedKeys": [
+      {
+        "key": "afterRefs",
+        "count": 114172
+      },
+      {
+        "key": "beforeRefs",
+        "count": 114172
+      },
+      {
+        "key": "recordKey",
+        "count": 34315
+      },
+      {
+        "key": "major",
+        "count": 9865
+      },
+      {
+        "key": "transitionId",
+        "count": 9865
+      },
+      {
+        "key": "durationMs",
+        "count": 7450
+      },
+      {
+        "key": "frameIds",
+        "count": 7450
+      },
+      {
+        "key": "supportKinds",
+        "count": 7450
+      },
+      {
+        "key": "temporary",
+        "count": 7450
+      },
+      {
+        "key": "sourceFrameId",
+        "count": 3345
+      },
+      {
+        "key": "observed",
+        "count": 1753
+      },
+      {
+        "key": "pathKey",
+        "count": 967
+      },
+      {
+        "key": "pathId",
+        "count": 821
+      },
+      {
+        "key": "relationIds",
+        "count": 632
+      },
+      {
+        "key": "visiblePositions",
+        "count": 374
+      },
+      {
+        "key": "blockerPathIds",
+        "count": 361
+      },
+      {
+        "key": "sourceElement",
+        "count": 258
+      },
+      {
+        "key": "sourcePathIds",
+        "count": 258
+      },
+      {
+        "key": "targetElement",
+        "count": 258
+      },
+      {
+        "key": "targetPathIds",
+        "count": 258
+      },
+      {
+        "key": "affectedScope",
+        "count": 248
+      },
+      {
+        "key": "cause",
+        "count": 248
+      },
+      {
+        "key": "priority",
+        "count": 248
+      },
+      {
+        "key": "functional",
+        "count": 247
+      },
+      {
+        "key": "strength",
+        "count": 247
+      },
+      {
+        "key": "effectiveEndExclusive",
+        "count": 240
+      },
+      {
+        "key": "effectiveStart",
+        "count": 240
+      },
+      {
+        "key": "stemSettlements",
+        "count": 205
+      },
+      {
+        "key": "supportingRootKeys",
+        "count": 205
+      },
+      {
+        "key": "rootPathKey",
+        "count": 156
+      },
+      {
+        "key": "sourceIds",
+        "count": 156
+      },
+      {
+        "key": "dependencies",
+        "count": 153
+      },
+      {
+        "key": "incoming",
+        "count": 153
+      },
+      {
+        "key": "retained",
+        "count": 153
+      },
+      {
+        "key": "rootEffect",
+        "count": 153
+      },
+      {
+        "key": "rootProof",
+        "count": 153
+      },
+      {
+        "key": "blockerElement",
+        "count": 120
+      },
+      {
+        "key": "diseaseIds",
+        "count": 113
+      },
+      {
+        "key": "element",
+        "count": 113
+      },
+      {
+        "key": "pathIds",
+        "count": 113
+      },
+      {
+        "key": "sideEffects",
+        "count": 113
+      },
+      {
+        "key": "location",
+        "count": 100
+      },
+      {
+        "key": "active",
+        "count": 21
+      },
+      {
+        "key": "label",
+        "count": 21
+      },
+      {
+        "key": "productionAuthority",
+        "count": 20
+      },
+      {
+        "key": "unresolvedUpstreamIds",
+        "count": 20
+      },
+      {
+        "key": "upstreamIds",
+        "count": 20
+      },
+      {
+        "key": "current",
+        "count": 15
+      },
+      {
+        "key": "interactionPairs",
+        "count": 10
+      },
+      {
+        "key": "localOppositions",
+        "count": 10
+      },
+      {
+        "key": "occurrences",
+        "count": 10
+      },
+      {
+        "key": "regulating",
+        "count": 10
+      },
+      {
+        "key": "title",
+        "count": 10
+      },
+      {
+        "key": "foodKill",
+        "count": 10
+      },
+      {
+        "key": "incomingKeys",
+        "count": 10
+      },
+      {
+        "key": "independentDayunRecords",
+        "count": 10
+      },
+      {
+        "key": "independentDayunRefs",
+        "count": 10
+      },
+      {
+        "key": "officerResource",
+        "count": 10
+      },
+      {
+        "key": "patternState",
+        "count": 10
+      },
+      {
+        "key": "peerWealth",
+        "count": 10
+      }
+    ],
+    "sourceBinding": "90748bcccf738e392e9606ff8e29b4a8159fa1ca19db1fe3a5c2733dc637f7e2",
+    "promptBytes": 25135773
+  },
+  "sameEngineResults": true,
+  "realModelCalls": 0,
+  "databaseRawPayloadRegressionRun": 49072057880,
+  "productionActivated": false
+}
