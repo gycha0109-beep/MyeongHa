@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 3d867c5308bef5a70ffbf404efdee91f54895245
+          ref: d71406b6941c0ed5215d7b622d7a7ae456e50dcd
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
