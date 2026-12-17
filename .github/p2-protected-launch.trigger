@@ -1,1 +1,1 @@
-P2 isolated editorial sample; one real call, no deployment.
+Provider rejected disabled reasoning before inference. Run the authorized one-model request using endpoint defaults.
