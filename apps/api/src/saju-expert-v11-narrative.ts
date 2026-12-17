@@ -33,7 +33,7 @@ export type ExpertV11Narrative = {
 };
 
 const stateText: Record<Source['units'][number]['state'], string> = {
-  established: '선택한 범위에서 전통 명리 구조가 성립한 기록이 있습니다.',
+  established: '연결된 근거를 바탕으로 이 주제의 구조를 읽습니다.',
   limited: '원본에서 확인된 국소 범위까지만 해석할 수 있습니다.',
   conditional: '원본에 연결된 조건 범위에서만 살펴볼 수 있습니다.',
   conflicted: '원본에 상반된 작용이 함께 기록되어 있습니다.',
@@ -61,8 +61,17 @@ const perspectiveText = {
   subject_to_target: '첫째 명식을 기준으로 둘째 명식과의 전통 구조를 살펴봅니다.',
   target_to_subject: '둘째 명식을 기준으로 첫째 명식과의 전통 구조를 살펴봅니다.',
 };
-const classicalStructure = /^(?:원국|일간|천간|지지|십신|재성|인성|비겁|관성|성궁|정재|편재)[가-힣\s·,()]*[.。]?$/u;
-const excludedInference = /(?:반드시|확실히|예측|질병|진단|치료|합격|승진|채용|거래|만남|재회|수익|연락|속마음|감정|행동)/u;
+const realityTags = ['결론', '왜', '시기', '행동', '주의'] as const;
+export function selectExpertRealityParagraphs(sourceText: readonly string[]): string[] {
+  // Only accept one complete block from verified engine source; never promote chat or editorial input.
+  for (let start = 0; start <= sourceText.length - realityTags.length; start++) {
+    const block = sourceText.slice(start, start + realityTags.length);
+    if (block.every((line, i) => line.startsWith('[' + realityTags[i] + '] ')
+      && line.length <= 1200 && !/[\r\n\u0000-\u0008]/u.test(line)
+      && line.length > realityTags[i]!.length + 3)) return block;
+  }
+  return [];
+}
 
 export function planExpertV11Narrative(source: Source): Plan {
   const sourceHash = verifiedExpertV11ConsumptionHash(source);
@@ -85,17 +94,14 @@ function render(source: Source): ExpertV11Narrative {
       })))];
       const empty = refs.some(({ ref }) => ref.observation === 'evaluated_empty');
       const withheld = refs.some(({ ref }) => ref.observation === 'evaluated_withheld' || ref.observation === 'withheld_context');
-      const excerpt = source.scope === 'single' && (unit.state === 'established' || unit.state === 'limited')
-        ? unit.sourceText.flatMap(text => text.split(/[\r\n]+/u)).map(text => text.trim())
-          .find(text => text.length > 8 && text.length <= 140 && classicalStructure.test(text) && !excludedInference.test(text))
-        : undefined;
-      const paragraphs = [
+      const reality = source.scope === 'single' && refs.length && ['clear','bounded','established'].includes(unit.sourceState)
+        ? selectExpertRealityParagraphs(unit.sourceText) : [];
+      const paragraphs = reality.length ? [...reality,...unit.limits] : [
         perspectiveText[unit.perspective],
         `${topic[source.product.domain]} · ${unit.title}. ${stateText[unit.state]}`,
         labels.length ? `연결된 근거에서 ${labels.slice(0, 5).join('·')} 항목을 확인할 수 있습니다.` : '',
         empty ? '빈 평가 기록에서는 확인된 작용을 읽을 수 없습니다.' : '',
         withheld ? '근거에 포함된 별도 유보 기록은 그대로 유지합니다.' : '',
-        excerpt ? `원본의 구조 설명에서 “${excerpt}”라고 기록합니다.` : '',
         ...unit.limits,
       ].filter(Boolean);
       if (source.scope === 'pair') {

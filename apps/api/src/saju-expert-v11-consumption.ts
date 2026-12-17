@@ -90,10 +90,21 @@ function ruleReferences(value: unknown): (string | Json)[] {
     || (x !== null && typeof x === 'object' && !Array.isArray(x))), 'EXPERT_V11_RULE_REFS');
   return value;
 }
+export function editorialPanelSourceState(panel:Pick<Panel,'state'|'coverage'|'meaningState'>){
+  if(panel.state==='withheld'||panel.coverage==='withheld'||panel.meaningState==='withheld')return 'withheld';
+  if(panel.coverage==='bounded'&&(panel.meaningState==null||panel.meaningState==='established'))return 'bounded';
+  if(panel.coverage==='clear'&&(panel.meaningState==null||panel.meaningState==='established'))return 'clear';
+  return panel.meaningState??panel.state;
+}
+export function canReadEditorialPanelProse(state:string){
+  return state==='clear'||state==='bounded';
+}
 function stateOf(native: string): State {
   switch (native) {
     case 'established': return 'established';
-    case 'limited': case 'bounded': case 'bounded_application_only': return 'limited';
+    case 'clear': return 'established';
+    case 'bounded': return 'limited';
+    case 'limited': case 'bounded_application_only': return 'limited';
     case 'mixed': return 'mixed';
     case 'conflicted': return 'conflicted';
     case 'source_linked_conditional': case 'conditional': return 'conditional';
@@ -193,14 +204,14 @@ export async function consumeExpertV11(input: {
         && binding.claimRefs.every(ref => ref.role === chart.role), 'EXPERT_V11_PAIR_EVIDENCE_SCOPE');
       pairRefs.push(...binding.claimRefs);
     }
-    const sourceState = panel.meaningState ?? panel.state;
+    const sourceState = editorialPanelSourceState(panel);
     const state = stateOf(sourceState);
     const refs = perspective === 'subject' ? [...panel.claimRefs, ...extra] : [...panel.claimRefs, ...extra, ...pairRefs];
     const ids = await evidenceIds(refs, perspective === 'subject' ? ['subject'] : ['subject', 'target']);
     requireExpertV11(ids.length > 0 || state === 'withheld' || state === 'not_established', 'EXPERT_V11_PANEL_WITHOUT_EVIDENCE');
     return { id, title: panel.title, perspective, origin: panel.id, state, sourceState,
       reason: null, evidenceIds: ids, unitRefs: [expertV11Digest(panel.nativePanelRef)], limits,
-      sourceText: !request.target && (state === 'limited' || state === 'established') ? panel.paragraphs : [] };
+      sourceText: !request.target && ids.length > 0 && canReadEditorialPanelProse(sourceState) ? panel.paragraphs : [] };
   }
 
   const units: Unit[] = [];
@@ -216,7 +227,7 @@ export async function consumeExpertV11(input: {
         const panel = await resolve(() => reader.panel(hash));
         requireExpertV11(panel.unresolvedClaimRefs.length === 0, 'EXPERT_V11_TOC_SOURCE_MISSING');
         refs.push(...panel.claimRefs);
-        if (section.sectionId === 'domain-judgment' && panel.state === 'bounded') sourceText = panel.paragraphs;
+        if (section.sectionId === 'domain-judgment' && canReadEditorialPanelProse(editorialPanelSourceState(panel))) sourceText = panel.paragraphs;
       }
       const ids = await evidenceIds(refs, ['subject']);
       const state = ids.length === 0 && !section.unitRefs.length ? 'missing' : stateOf(section.state);
