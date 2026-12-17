@@ -32,6 +32,7 @@ export function createProductionSajuNarrativeApiRuntimeV1(input: Readonly<{
   env: ProductionUserDataRuntimeEnvV1;
   pool: PostgresSubjectPoolV1 | (() => PostgresSubjectPoolV1);
   generation?: SajuNarrativeServiceGenerationPortV1;
+  checkout?: import('./saju-narrative-service-http-v1.js').NarrativeCheckoutPortV1;
   keyProvider?: SajuNarrativeArtifactKeyProviderV1;
 }>) {
   const getPool = () => typeof input.pool === 'function' ? input.pool() : input.pool;
@@ -155,6 +156,7 @@ export function createProductionSajuNarrativeApiRuntimeV1(input: Readonly<{
     async handleRequest(request: Request): Promise<Response> {
       return handleSajuNarrativeServiceHttpV1(request, {
         identityVerifier,
+        ...(SAJU_NARRATIVE_RELEASE_GATE_V1.salesEnabled&&input.checkout?{checkout:input.checkout}:{}),
         reader,
         jobs,
         library: { async read(identityEvidence) {

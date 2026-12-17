@@ -3812,3 +3812,13 @@ export function getEditorialProductV2(id:string):EditorialProductV2 {
  if(!product)throw Error('EDITORIAL_PRODUCT_NOT_APPROVED');
  return product;
 }
+
+/** Dec 5 approved single-person price policy; no assumption about new pair/seasonal offers. */
+export function getEditorialApprovedSinglePriceKrwV2(id:string):number|null {
+ const p=SAJU_EDITORIAL_PRODUCTS_V2.find(x=>x.id===id);
+ if(!p)return null;
+ if(id==='year')return 5900;
+ if(id==='month')return 1900;
+ if(p.route==='specialist')return p.kind==='base'?9900:p.kind==='deep'?4900:null;
+ return null;
+}

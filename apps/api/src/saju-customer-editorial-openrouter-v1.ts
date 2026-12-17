@@ -1,0 +1,62 @@
+import type { CustomerEditorialProvider } from './saju-customer-editorial-writer-v1.js';
+
+export const CUSTOMER_EDITORIAL_MODEL='deepseek/deepseek-v4.1-flash-1017';
+const CONTEXT_LIMIT=1048576;
+// A conservative byte-based upper bound, including schema and protocol overhead.
+function promptBound(input:{system:string;user:string}){return Buffer.byteLength(input.system,'utf8')+Buffer.byteLength(input.user,'utf8')+Buffer.byteLength(JSON.stringify(structuredFormat(input.user)),'utf8')+4096;}
+type Config={apiKey:string;budgetMicroUsd:number;transport?:typeof fetch;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
+function ensure(ok:unknown,code:string):asserts ok{if(!ok)throw Error(code)}
+function structuredFormat(user:string){
+ const p=JSON.parse(user);
+ const string={type:'string'};
+ const array=(items:unknown)=>({type:'array',items});
+ const object=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
+ const sections=p.sections??p.report?.sections;
+ ensure(Array.isArray(sections)&&sections.length>0,'EDITORIAL_PROVIDER_SCHEMA_INPUT');
+ const sectionIds=sections.map((s:{id:string})=>s.id);
+ const evidenceIds=[...new Set(sections.flatMap((s:{evidenceIds:string[]})=>s.evidenceIds))];
+ const citations=array(evidenceIds.length?{type:'string',enum:evidenceIds}:string);
+ const isNotes=Array.isArray(p.fragments);
+ const schema=isNotes?object({notes:array(object({evidenceIds:citations,text:string}))}):
+  object({sections:array(object({id:{type:'string',enum:sectionIds},summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),evidenceIds:citations}))});
+ return {type:'json_schema',json_schema:{name:isNotes?'editorial_notes':'customer_editorial_report',strict:true,schema}};
+}
+/** Explicit local synthetic UI only; no real customer data, production composition,
+ * hidden fallback, automatic retry, or credential logging. Budget is per dispatch. */
+export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config):CustomerEditorialProvider{
+ ensure(process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EXPERT_V11_DB==='explicit-local-only','EDITORIAL_PROVIDER_ISOLATED_ONLY');
+ ensure(config.apiKey.trim()&&Number.isSafeInteger(config.budgetMicroUsd)&&config.budgetMicroUsd>0,'EDITORIAL_PROVIDER_CONFIG');
+ const transport=config.transport??fetch;
+ let dispatched=false;
+ let spent=0;
+ async function call(input:{system:string;user:string;promptHash:string},maxTokens:number,prices:{prompt:number;completion:number}){
+  const inputBound=promptBound(input);
+  ensure(maxTokens>=1024&&maxTokens+inputBound<=CONTEXT_LIMIT,'EDITORIAL_PROVIDER_INPUT_LIMIT');
+  ensure(Math.ceil(inputBound*prices.prompt+maxTokens*prices.completion)<=config.budgetMicroUsd-spent,'EDITORIAL_PROVIDER_BUDGET_LIMIT');
+  const body=JSON.stringify({model:CUSTOMER_EDITORIAL_MODEL,messages:[{role:'system',content:input.system},{role:'user',content:input.user}],temperature:0.7,max_tokens:maxTokens,stream:false,response_format:structuredFormat(input.user),reasoning:{enabled:false},provider:{max_price:prices,allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}});
+  const response=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+config.apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(150000)});
+  ensure(response.ok&&response.body&&response.headers.get('content-type')?.toLowerCase().includes('application/json'),'EDITORIAL_PROVIDER_HTTP_FAILURE');
+  const reader=response.body.getReader(),chunks:Uint8Array[]=[];
+  let size=0;
+  try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>2_000_000){await reader.cancel();throw Error('EDITORIAL_PROVIDER_RESPONSE_LIMIT')}chunks.push(next.value)}}finally{reader.releaseLock()}
+  const result=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
+  const cost=result?.usage?.cost;
+  ensure(result?.model===CUSTOMER_EDITORIAL_MODEL&&typeof cost==='number'&&Number.isFinite(cost)&&cost>=0,'EDITORIAL_PROVIDER_USAGE_INVALID');
+  const costMicroUsd=Math.ceil(cost*1_000_000);
+  spent+=costMicroUsd;
+  config.observe({model:CUSTOMER_EDITORIAL_MODEL,costMicroUsd,promptHash:input.promptHash});
+  ensure(spent<=config.budgetMicroUsd,'EDITORIAL_PROVIDER_BUDGET_EXCEEDED');
+  ensure(Array.isArray(result.choices)&&result.choices.length===1&&result.choices[0]?.finish_reason==='stop'&&typeof result.choices[0]?.message?.content==='string','EDITORIAL_PROVIDER_INCOMPLETE');
+  return JSON.parse(result.choices[0].message.content);
+ }
+ return async input=>{
+  ensure(!dispatched,'EDITORIAL_PROVIDER_ALREADY_DISPATCHED');
+  const inputBound=promptBound(input);
+  ensure(inputBound+1024<=CONTEXT_LIMIT,'EDITORIAL_PROVIDER_INPUT_LIMIT');
+  const prices={prompt:0.30,completion:1.20};
+  const maxTokens=Math.min(384000,CONTEXT_LIMIT-inputBound,Math.floor((config.budgetMicroUsd-Math.ceil(inputBound*prices.prompt))/prices.completion));
+  ensure(maxTokens>=1024,'EDITORIAL_PROVIDER_BUDGET_LIMIT');
+  dispatched=true;
+  return call(input,maxTokens,prices);
+ };
+}

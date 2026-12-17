@@ -69,3 +69,11 @@ describe('specialist narrative /api/me dispatch', () => {
     ))).toBeNull();
   });
 });
+
+it('routes the customer checkout POST and preserves the exact product selection',async()=>{
+ const req=new Request('https://myeongha.example/api/me?__myeongha_narrative_route=checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({productId:'wealth.base'})});
+ const target=resolveMeDispatchTargetForTestV1(req);
+ expect(target).toEqual({kind:'narrative',route:'/api/saju/narrative/checkout'});
+ expect(await (await toCanonicalMeRequestForTestV1(req,target??undefined)).json()).toEqual({productId:'wealth.base'});
+ expect(resolveMeDispatchTargetForTestV1(new Request(req.url))).toBeNull();
+});

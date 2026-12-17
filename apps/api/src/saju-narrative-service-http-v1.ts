@@ -11,6 +11,8 @@ import {
 
 import {SAJU_EXPERT_V11_PRODUCTS} from '../../../packages/domain/src/saju-expert-v11-product-registry.generated.js';
 
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const MAX_BODY_BYTES = 16_384;
 
@@ -48,7 +50,22 @@ export interface SajuNarrativeServiceJobReadPortV1 {
   >;
 }
 
+export type NarrativeCheckoutSelectionV1 = Readonly<{productId:string;readingId?:string;consentId?:string}>;
+export interface NarrativeCheckoutPortV1 {
+  // Server-owned order, verified payment and grant; never accept a client price or payment assertion.
+  purchase(identityEvidence:unknown, selection:NarrativeCheckoutSelectionV1):Promise<Response>;
+}
+export function parseNarrativeCheckoutSelectionV1(value:unknown):NarrativeCheckoutSelectionV1|null {
+  if(!isRecord(value)||Object.keys(value).some(k=>!['productId','readingId','consentId'].includes(k)))return null;
+  const product=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===value.productId);
+  if(!product)return null;
+  const reading=value.readingId,consent=value.consentId;
+  if(product.kind==='deep' ? typeof reading!=='string'||!UUID.test(reading) : reading!==undefined)return null;
+  if(product.route==='pair' ? typeof consent!=='string'||!UUID.test(consent) : consent!==undefined)return null;
+  return Object.freeze({productId:product.id,...(typeof reading==='string'?{readingId:reading}:{}),...(typeof consent==='string'?{consentId:consent}:{})});
+}
 export interface SajuNarrativeServiceHttpDependenciesV1 {
+  readonly checkout?: NarrativeCheckoutPortV1;
   readonly identityVerifier: SajuNarrativeServiceIdentityVerifierV1;
   readonly generation?: SajuNarrativeServiceGenerationPortV1;
   readonly jobs?: SajuNarrativeServiceJobReadPortV1;
@@ -162,6 +179,26 @@ export async function handleSajuNarrativeServiceHttpV1(
   const url = new URL(request.url);
   if (url.pathname === '/api/saju/narrative/catalog') {
     return handleSajuNarrativeCatalogHttpV1(request);
+  }
+
+  if(url.pathname==='/api/saju/narrative/checkout'){
+    if(request.method!=='POST')return json(405,{error:'METHOD_NOT_ALLOWED'});
+    if(url.search!==''||request.headers.get('content-type')?.split(';')[0]?.trim()!=='application/json')return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
+    try{
+      const identity=await dependencies.identityVerifier.verifyRequestIdentity(request);
+      if(identity===null)return json(401,{error:'AUTHENTICATION_REQUIRED'});
+      if(!dependencies.checkout)return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});
+      const declared=request.headers.get('content-length');
+      if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>4096))return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
+      const stream=request.body?.getReader();if(!stream)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
+      const chunks:Uint8Array[]=[];let n=0;
+      try{for(;;){const next=await stream.read();if(next.done)break;n+=next.value.byteLength;if(n>4096){await stream.cancel();return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}chunks.push(next.value);}}finally{stream.releaseLock();}
+      const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
+      let selection:NarrativeCheckoutSelectionV1|null;
+      try{selection=parseNarrativeCheckoutSelectionV1(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch{return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}
+      if(!selection)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
+      return await dependencies.checkout.purchase(identity,selection);
+    }catch{return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});}
   }
 
   if (url.pathname === '/api/saju/narrative/library') {

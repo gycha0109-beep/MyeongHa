@@ -489,6 +489,8 @@ function resolveDispatchTarget(request: Request): DispatchTarget | null {
       route = '/api/saju/narrative/catalog';
     } else if (narrativeRoute === 'library' && narrativeJobId === undefined && request.method === 'GET') {
       route = '/api/saju/narrative/library';
+    } else if (narrativeRoute === 'checkout' && narrativeJobId === undefined && request.method === 'POST') {
+      route = '/api/saju/narrative/checkout';
     } else if (narrativeRoute === 'generate' && narrativeJobId === undefined && request.method === 'POST') {
       route = '/api/saju/narrative/generate';
     } else if (narrativeRoute === 'reader' && narrativeJobId === undefined && request.method === 'GET') {

@@ -7,4 +7,4 @@ if (!(chatHubRoot instanceof HTMLElement)) {
   throw new Error('Missing Conversation hub element: chat-hub-react-root');
 }
 
-window.location.replace("narrative.html");
+window.location.replace("reading.html");

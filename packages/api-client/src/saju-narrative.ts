@@ -28,6 +28,10 @@ export interface SajuNarrativeCatalogV1 {
   readonly legacyOverallSajuOffers: Readonly<Record<string, unknown>>;
 }
 
+/** Customer product selection, not a client-side payment confirmation. */
+export async function purchaseNarrativeProductV1(client:MyeongHaApiClientV1,bearer:string,selection:Readonly<{productId:string;readingId?:string;consentId?:string}>):Promise<void>{
+  await client.requestData({method:'POST',path:ROUTE+'checkout',bearer,body:selection});
+}
 export interface SajuNarrativeGenerationRequestV1 {
   readonly readingId: string;
   readonly specialtyId: SajuNarrativeSpecialtyIdV1;

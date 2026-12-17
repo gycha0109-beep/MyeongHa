@@ -47,7 +47,7 @@ it('keeps production disabled for all 43 single products and allowed pair contex
  for(const product of rows)for(const months of durations){
   const policy=v3PeriodPolicy(product,undefined,months);
   expect(policy.productionAllowed).toBe(false);expect(policy.maySell).toBe(false);
-  expect(policy.isolatedCandidate).toBe(months===1||product.chapterId==='wealth.invest');n++;
+  expect(policy.isolatedCandidate).toBe(months===1||product.chapterId==='wealth.invest'||product.chapterId===null&&months===12);n++;
  }
  for(const [domain,chapterId,context] of [['business','business.partner','colleague'],['romance','romance.develop','romantic_partner'],['romance','romance.develop','married_couple'],['marriage','marriage.conjugal','married_couple']] as const)for(const months of durations){
   const p=v3PeriodPolicy({domain,chapterId},context,months);expect(p.productionAllowed||p.maySell).toBe(false);expect(p.isolatedCandidate).toBe(months===1||chapterId==='marriage.conjugal'&&[12,36,60,120].includes(months));n++;

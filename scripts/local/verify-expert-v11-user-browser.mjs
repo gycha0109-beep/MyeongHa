@@ -23,9 +23,9 @@ async function shot(name){const m=await cdp('Page.getLayoutMetrics');const resul
 async function nav(path,expr){const expected=origin+'/'+path;await cdp('Page.navigate',{url:expected});await wait('location.href.split("#")[0]==='+JSON.stringify(expected)+' && document.readyState!=="loading" && ('+expr+')')}
 async function click(selector){await wait('document.querySelector('+JSON.stringify(selector)+')&&!document.querySelector('+JSON.stringify(selector)+').disabled');await evaluate('document.querySelector('+JSON.stringify(selector)+').click();true')}
 async function api(path,method='GET',body){const res=await fetch('http://127.0.0.1:4179'+path,{method,headers:{authorization:'Bearer '+ownerBearer,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:res.status,body:await res.json()}}
-const scope='.narrative-shell',route='/api/me?__myeongha_narrative_route=';
-async function login(email){await nav('auth.html?next=hall.html','document.querySelector("#auth-email")!==null');await evaluate('document.querySelector("#auth-email").value='+JSON.stringify(email)+';document.querySelector("#auth-password").value='+JSON.stringify(process.env.MYEONGHA_REHEARSAL_PASSWORD)+';document.querySelector("#auth-submit").click();true');await wait('location.pathname.endsWith("/hall.html") && document.querySelector(".narrative-shell")!==null',60000)}
-const readerPath=(specialty,reading,chapter)=>'narrative.html?view=reader&specialty='+specialty+'&reading='+reading+(chapter?'&chapter='+chapter:'');
+const scope='.product-page main',route='/api/me?__myeongha_narrative_route=';
+async function login(email){await nav('auth.html?next=hall.html','document.querySelector("#auth-email")!==null');await evaluate('document.querySelector("#auth-email").value='+JSON.stringify(email)+';document.querySelector("#auth-password").value='+JSON.stringify(process.env.MYEONGHA_REHEARSAL_PASSWORD)+';document.querySelector("#auth-submit").click();true');await wait('location.pathname.endsWith("/hall.html") && document.querySelector("main")!==null',60000)}
+const readerPath=(specialty,reading,chapter)=>'reading-detail.html?view=reader&specialty='+specialty+'&reading='+reading+(chapter?'&chapter='+chapter:'');
 const nativeDir=join(dir,'native');mkdirSync(nativeDir,{recursive:true});
 const adb=join(process.env.LOCALAPPDATA??'','Android','Sdk','platform-tools','adb.exe');
 function adbCall(args,timeout=10000){return spawnSync(adb,args,{encoding:'utf8',timeout,windowsHide:true})}
@@ -109,18 +109,18 @@ async function owned(specialty,chapterId=null){
 }
 const readReady=async(specialty,chapterId=null)=>until(async()=>{const item=await owned(specialty,chapterId);return item?.status==='ready'?item:null},'ready '+specialty+' '+chapterId,100000);
 async function readUi(specialty,item,chapterId=null){
- await nav(readerPath(specialty,item.readingId,chapterId),'document.querySelectorAll(".narrative-reader section").length>0');
- if(chapterId===null)assert.equal(await evaluate('document.querySelectorAll(".narrative-reader section").length'),7);
- assert.equal(await evaluate('document.querySelectorAll(".narrative-reader [data-source-state]").length===document.querySelectorAll(".narrative-reader section").length'),true);
+ await nav(readerPath(specialty,item.readingId,chapterId),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
+ if(chapterId===null)assert.equal(await evaluate('document.querySelectorAll(".official-report-view .official-report-section").length'),7);
+ assert.equal(await evaluate('document.querySelectorAll(".official-report-view [data-source-state]").length===document.querySelectorAll(".official-report-view .official-report-section").length'),true);
  const data=await api(route+'reader&readingId='+item.readingId+'&specialtyId='+specialty+'&target='+(chapterId?'chapter&chapterId='+chapterId:'base'));
  assert.equal(data.status,200);assert.equal(data.body.data.artifact.authority,'preview_only');assert.equal(data.body.data.artifact.engineVersion,'expert_v11_preview');
  assert.equal(data.body.data.artifact.jobId,item.jobId);return data.body.data;
 }
 async function webBase(specialty){
- await nav('narrative.html?view=detail&specialty='+specialty,'document.querySelector("[data-testid=rehearsal-buy-base]")!==null');
+ await nav('reading.html?view=detail&specialty='+specialty,'document.querySelector("[data-testid=rehearsal-buy-base]")!==null');
  await shot('web-'+specialty+'-birth');
- await click('[data-testid=rehearsal-buy-base]');await wait('document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');mark('web-purchase-'+specialty);
- await click('.narrative-card button.narrative-action:not(:disabled)');const item=await readReady(specialty);
+ await click('[data-testid=rehearsal-buy-base]');await wait('document.querySelector("[data-testid=saju-generate]:not(:disabled)")!==null');mark('web-purchase-'+specialty);
+ await click('[data-testid=saju-generate]:not(:disabled)');const item=await readReady(specialty);
  await readUi(specialty,item);await shot('web-'+specialty+'-base-reader');mark('web-base-reader-'+specialty);return item;
 }
 async function webChapter(baseItem,chapterId,{pair=false}={}){
@@ -133,8 +133,8 @@ async function webChapter(baseItem,chapterId,{pair=false}={}){
   mark('web-purchase-'+chapterId);
  }
  if(item.status==='purchased'){
-  await nav(readerPath(specialty,item.readingId,chapterId),'document.querySelector(".narrative-card button.narrative-action:not(:disabled)")!==null');
-  await click('.narrative-card button.narrative-action:not(:disabled)');
+  await nav(readerPath(specialty,item.readingId,chapterId),'document.querySelector("[data-testid=saju-generate]:not(:disabled)")!==null');
+  await click('[data-testid=saju-generate]:not(:disabled)');
  }
  item=await readReady(specialty,chapterId);
  const data=await readUi(specialty,item,chapterId);
@@ -150,13 +150,13 @@ try{
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Network.setBlockedURLs',{urls:['https://*']});await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  await login(process.env.MYEONGHA_REHEARSAL_EMAIL);await currentOwner();mark('web-login');
  const catalog=(await api(route+'catalog')).body.data;assert.equal(catalog.release.salesEnabled,false);assert.equal(catalog.release.officialIssuanceEnabled,false);assert.equal(catalog.specialties.length,9);assert.equal(catalog.engineChapterCandidates.length,34);assert.equal(catalog.engineChapterCandidates.filter(c=>c.meaningSupport==='bounded').length,8);assert.ok(!catalog.engineChapterCandidates.some(c=>c.chapterId==='romance.reunion'));mark('catalog-9-34-8-held');
- await nav('narrative.html','document.querySelectorAll(".narrative-character").length===9');await shot('web-catalog');
+ await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45');await shot('web-catalog');
  const birth=await api('/api/me/birth-profile');assert.equal(birth.status,200);assert.ok(birth.body.data.birthProfile.currentRevision.revisionId);mark('web-birth-profile');
  const wealth=await webBase('wealth');
  const originalOwner=ownerBearer;
  const gen={readingId:wealth.readingId,specialtyId:'wealth',target:{kind:'base'},requestIdempotencyKey:'narrative-ui:'+wealth.readingId+':base'};
  const replay=await api(route+'generate','POST',gen);assert.equal(replay.body.data.job.jobId,wealth.jobId);assert.equal(replay.body.data.job.state,'already_ready');
- await cdp('Page.reload');await wait('document.querySelectorAll(".narrative-reader section").length===7');assert.equal((await api('/__narrative_rehearsal/audit')).body.data.dispatches,1);mark('web-reopen-no-duplicate');
+ await cdp('Page.reload');await wait('document.querySelectorAll(".official-report-view .official-report-section").length===7');assert.equal((await api('/__narrative_rehearsal/audit')).body.data.dispatches,1);mark('web-reopen-no-duplicate');
  let business=null;
  try{
   await nativeStart();
@@ -185,14 +185,14 @@ try{
  const career=await webBase('career');await webChapter(career,'career.aptitude');mark('new-independent-chapter-verified');}
  // Counterpart must accept while authenticated as the other synthetic member.
  await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
- await nav('narrative.html?view=detail&specialty=romance','document.querySelector("[data-testid=v11-pair-consent]")!==null');
+ await nav('reading.html?view=detail&specialty=romance','document.querySelector("[data-testid=v11-pair-consent]")!==null');
  await shot('web-counterpart-invitation');
  if(!nativeError){
   try{
    await nativeLoginAs(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);
    deep('narrative?view=detail&specialty=romance');await screen('v11-pair-consent',60000);nativeShot('10-pair-invitation');
    await press('v11-pair-consent',16);await screen('v11-pair-revoke',60000);nativeShot('11-pair-consent');mark('native-counterpart-explicit-consent');
-   await nav('narrative.html?view=detail&specialty=romance','document.querySelector("[data-testid=v11-pair-revoke]")!==null');
+   await nav('reading.html?view=detail&specialty=romance','document.querySelector("[data-testid=v11-pair-revoke]")!==null');
   }catch(e){nativeError=e.message;console.error('NATIVE_PAIR_CONSENT_FAILED',nativeError)}
  }
  if(nativeError&&await evaluate('!!document.querySelector("[data-testid=v11-pair-consent]")'))await click('[data-testid=v11-pair-consent]');
@@ -255,45 +255,45 @@ try{
  const localeReader=readerPath('romance',pair.item.readingId,'romance.develop');
  for(const [locale,label] of [['ko-KR','V1.1 \xb7 \ubbf8\ub9ac\ubcf4\uae30 \uc804\uc6a9'],['en-US','V1.1 \xb7 Preview only'],['ja-JP','V1.1 \xb7 \u30d7\u30ec\u30d3\u30e5\u30fc\u5c02\u7528'],['zh-TW','V1.1 \xb7 \u50c5\u4f9b\u9810\u89bd'],['zh-CN','V1.1 \xb7 \u4ec5\u4f9b\u9884\u89c8']]){
   await evaluate('localStorage.setItem("myeongha.ui.locale.v1",'+JSON.stringify(locale)+');true');
-  await nav(localeReader,'document.querySelector(".narrative-reader")!==null && document.querySelector(".narrative-shell").innerText.includes('+JSON.stringify(label)+')');
+  await nav(localeReader,'document.querySelector(".official-report-view")!==null && document.querySelector(".product-page main").innerText.includes('+JSON.stringify(label)+')');
   await shot('web-v11-locale-'+locale);mark('web-v11-locale-'+locale);
  }
- await evaluate('localStorage.setItem("myeongha.ui.locale.v1","ko-KR");true');await nav(localeReader,'document.querySelector(".narrative-reader")!==null');
- const access=await evaluate('(()=>{const a=[...document.querySelectorAll(".narrative-reader nav a")];return {targets:a.length,minimum:Math.min(...a.map(x=>x.getBoundingClientRect().height)),linked:a.every(x=>!!document.querySelector(x.hash)),named:a.every(x=>x.innerText.trim().length>0)}})()');assert.ok(access.targets>=3&&access.minimum>=44&&access.linked&&access.named);mark('web-reader-toc-targets',access);
+ await evaluate('localStorage.setItem("myeongha.ui.locale.v1","ko-KR");true');await nav(localeReader,'document.querySelector(".official-report-view")!==null');
+ const access=await evaluate('(()=>{const a=[...document.querySelectorAll(".official-report-view nav a")];return {targets:a.length,minimum:Math.min(...a.map(x=>x.getBoundingClientRect().height)),linked:a.every(x=>!!document.querySelector(x.hash)),named:a.every(x=>x.innerText.trim().length>0)}})()');assert.ok(access.targets>=3&&access.minimum>=44&&access.linked&&access.named);mark('web-reader-toc-targets',access);
 
  // Actual locale and responsive layout evidence. Narrative body remains Korean.
- const contrast=await evaluate(String.raw`(()=>{const rgb=s=>{const m=s.match(/[\d.]+/g);return m?m.map(Number):null};const L=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);const rows=[];for(const el of document.querySelectorAll('.narrative-shell h1,.narrative-shell h2,.narrative-shell h3,.narrative-shell p,.narrative-shell a,.narrative-shell button')){if(!el.getClientRects().length||el.disabled||!el.textContent.trim())continue;const style=getComputedStyle(el);const fg=rgb(style.color);let bg=null;for(let n=el;n;n=n.parentElement){const v=rgb(getComputedStyle(n).backgroundColor);if(v&&(v.length===3||v[3]===1)){bg=v;break}}if(!fg||!bg)continue;const x=L(fg),y=L(bg);rows.push({tag:el.tagName,text:el.textContent.trim().slice(0,80),ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05)})}return {checked:rows.length,minimum:Math.min(...rows.map(x=>x.ratio)),below45:rows.filter(x=>x.ratio<4.5)}})()`);
+ const contrast=await evaluate(String.raw`(()=>{const rgb=s=>{const m=s.match(/[\d.]+/g);return m?m.map(Number):null};const L=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);const rows=[];for(const el of document.querySelectorAll('.product-page main h1,.product-page main h2,.product-page main h3,.product-page main p,.product-page main a,.product-page main button')){if(!el.getClientRects().length||el.disabled||!el.textContent.trim())continue;const style=getComputedStyle(el);const fg=rgb(style.color);let bg=null;for(let n=el;n;n=n.parentElement){const v=rgb(getComputedStyle(n).backgroundColor);if(v&&(v.length===3||v[3]===1)){bg=v;break}}if(!fg||!bg)continue;const x=L(fg),y=L(bg);rows.push({tag:el.tagName,text:el.textContent.trim().slice(0,80),ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05)})}return {checked:rows.length,minimum:Math.min(...rows.map(x=>x.ratio)),below45:rows.filter(x=>x.ratio<4.5)}})()`);
  writeFileSync(join(dir,'web-computed-contrast.json'),JSON.stringify(contrast,null,2));mark('web-computed-contrast',contrast);
  const originalLocale=await evaluate('document.documentElement.lang');console.log('ORIGINAL_LOCALE',originalLocale);
  await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:780,deviceScaleFactor:1,mobile:true});
  assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),true);await shot('web-pair-narrow');
  await cdp('Emulation.setPageScaleFactor',{pageScaleFactor:1.5});await shot('web-pair-enlarged');await cdp('Emulation.setPageScaleFactor',{pageScaleFactor:1});
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
- await evaluate('document.querySelector(".narrative-reader nav a").focus();true');await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+ await evaluate('document.querySelector(".official-report-view nav a").focus();true');await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
  assert.ok(await evaluate('document.activeElement!==document.body'));const focus=await evaluate('({tag:document.activeElement.tagName,outline:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth})');await shot('web-keyboard-focus');mark('web-narrow-keyboard-scale',focus);
  // Different authenticated session cannot access the pair.
  const denied=await fetch('http://127.0.0.1:4179'+route+'reader&readingId='+pair.item.readingId+'&specialtyId=romance&target=chapter&chapterId=romance.develop',{headers:{authorization:'Bearer '+otherBearer}});assert.equal(denied.status,404);
  const rev=await fetch('http://127.0.0.1:4179/__narrative_rehearsal/pair-revoke',{method:'POST',headers:{authorization:'Bearer '+otherBearer,'content-type':'application/json'},body:'{}'});assert.equal(rev.status,200);
- await wait('document.querySelector(".narrative-reader")===null',25000);await shot('web-pair-revoked-open-reader');mark('pair-other-denied-revoke-open-reader');
+ await wait('document.querySelector(".official-report-view")===null',25000);await shot('web-pair-revoked-open-reader');mark('pair-other-denied-revoke-open-reader');
  if(metro){
   try{deep(nativeReaderPath('romance',pair.item.readingId,'romance.develop'));await screen('\uc5f4\ub78c \uad8c\ud55c\uc744 \ud655\uc778\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.',60000);assert.ok(!dump().includes('narrative-reader-content'));nativeShot('16-pair-revoked');mark('native-pair-revoked')}
   catch(e){nativeError=nativeError??e.message;console.error('NATIVE_PAIR_REVOKE_FAILED',e.message)}
  }
 
- await nav(readerPath('wealth',wealth.readingId,'wealth.accumulate'),'document.querySelector(".narrative-shell [role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".narrative-reader")===null'),true);mark('unowned-chapter-blocked');
+ await nav(readerPath('wealth',wealth.readingId,'wealth.accumulate'),'document.querySelector(".product-page main [role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".official-report-view")===null'),true);mark('unowned-chapter-blocked');
  const audit=(await api('/__narrative_rehearsal/audit')).body.data;assert.equal(audit.dispatches,audit.artifacts);assert.equal(audit.encrypted,audit.artifacts);assert.equal(audit.plaintext,0);assert.equal(audit.workerFailed,false);mark('real-encrypted-storage-and-dispatch-count',audit);
  await readUi('wealth',existing.item,'wealth.acquire');
  assert.equal((await api('/__narrative_rehearsal/cancel-chapter','POST',{})).status,200);
- await wait('document.querySelector(".narrative-reader")===null',25000);await shot('web-chapter-revoked-open-reader');mark('web-open-reader-refund');
+ await wait('document.querySelector(".official-report-view")===null',25000);await shot('web-chapter-revoked-open-reader');mark('web-open-reader-refund');
  if(metro){
   try{
    await restart('narrative?view=reader&specialty=wealth&reading='+wealth.readingId+'&chapter=wealth.acquire');const xml=await screen('\uc5f4\ub78c \uad8c\ud55c\uc744 \ud655\uc778\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.',60000);assert.ok(!xml.includes('narrative-reader-content'));nativeShot('08-revoked');mark('native-revoked');
   }catch(e){nativeError=e.message;console.error('NATIVE_REVOKE_FAILED',nativeError);try{nativeShot('failure-native-revoke')}catch{}}
  }
- await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);await nav(readerPath('wealth',wealth.readingId),'document.querySelector(".narrative-shell [role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".narrative-reader")===null'),true);await shot('web-other-account-denied');mark('web-other-account-denied');
+ await switchUser(process.env.MYEONGHA_REHEARSAL_OTHER_EMAIL);await nav(readerPath('wealth',wealth.readingId),'document.querySelector(".product-page main [role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".official-report-view")===null'),true);await shot('web-other-account-denied');mark('web-other-account-denied');
  await switchUser(process.env.MYEONGHA_REHEARSAL_EMAIL);await readUi('wealth',wealth);
  assert.equal((await api('/__narrative_rehearsal/erase','POST',{})).status,200);
- assert.equal((await api(route+'reader&readingId='+wealth.readingId+'&specialtyId=wealth&target=base')).status,401);await wait('document.querySelector(".narrative-reader")===null',25000);await shot('web-erasure-open-reader');mark('web-erasure-denied');
+ assert.equal((await api(route+'reader&readingId='+wealth.readingId+'&specialtyId=wealth&target=base')).status,401);await wait('document.querySelector(".official-report-view")===null',25000);await shot('web-erasure-open-reader');mark('web-erasure-denied');
  if(metro){
   try{await restart('narrative?view=reader&specialty=wealth&reading='+wealth.readingId);await screen('\ub85c\uadf8\uc778\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.',60000);nativeShot('09-erased-account');mark('native-erasure-denied')}catch(e){nativeError=e.message;console.error('NATIVE_ERASURE_FAILED',nativeError)}
  }

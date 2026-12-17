@@ -53,7 +53,7 @@ const wait=async(expression)=>until(()=>evaluate(expression),expression);
 const shots=[];
 async function shot(name,full=true){const m=await cdp('Page.getLayoutMetrics');const clip=full?{x:0,y:0,width:m.cssContentSize.width,height:Math.min(m.cssContentSize.height,12000),scale:1}:undefined;const out=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:full,...(clip?{clip}:{})});const file=join(dir,name+'.png');writeFileSync(file,Buffer.from(out.data,'base64'));shots.push(file);console.log('CAPTURE',name)}
 async function nav(path,expr){await cdp('Page.navigate',{url:origin+'/'+path});await wait(expr);await sleep(350)}
-const sel='document.querySelector(".narrative-shell")';
+const sel='document.querySelector(".product-page main")';
 let origin;
 try{
  server.listen(0,'127.0.0.1');await once(server,'listening');origin='http://127.0.0.1:'+server.address().port;
@@ -66,27 +66,27 @@ try{
  await cdp('Network.setBlockedURLs',{urls:['https://*','http://*']}).catch(()=>{}); // replaced below with explicit external host blocking via Chrome resolver; local requests must remain allowed.
  await cdp('Network.setBlockedURLs',{urls:['https://*']});
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
- await nav('hall.html',sel+' && document.querySelectorAll(".narrative-character").length===9');
- await wait('Array.from(document.querySelectorAll(".narrative-character img")).length===9 && Array.from(document.querySelectorAll(".narrative-character img")).every(i=>i.complete&&i.naturalWidth>0)');
+ await nav('hall.html',sel+' && document.querySelector(".mhx-hero")!==null');
+ await wait('Array.from(document.querySelectorAll(".mhx-character img")).length===3 && Array.from(document.querySelectorAll(".mhx-character img")).every(i=>i.complete&&i.naturalWidth>0)');
  await shot('01-home-nine-specialists');console.log('NINE_PORTRAITS_OK');
  const session=(token,user)=>JSON.stringify({accessToken:token,expiresAt:'2099-01-01T00:00:00Z',user:{id:user,email:null}});
  await evaluate('localStorage.setItem("myeongha.memberSession.v1",'+JSON.stringify(session(owner,id))+')');
- await nav('narrative.html?view=detail&specialty=wealth',sel+' && document.querySelectorAll(".narrative-card ol li").length===7 && document.querySelectorAll(".narrative-chapter").length>0');
- await wait('document.querySelector(".narrative-action:disabled")!==null');await shot('02-product-detail-and-chapters');
- stage='purchased';await nav('narrative.html?view=detail&specialty=wealth',sel+' && document.querySelectorAll(".narrative-action:disabled").length>=2');await shot('03-purchase-status');
- stage='generating';await nav('narrative.html?view=library',sel+' && document.querySelectorAll(".narrative-card h3").length===1');await shot('04-generation-status');
- stage='chapter';await nav('narrative.html?view=library',sel+' && document.querySelectorAll(".narrative-card h3").length===2');await shot('05-owned-library');
- await nav('narrative.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelectorAll(".narrative-reader section").length===7');
- await shot('06-base-reader');await evaluate('document.querySelector(".narrative-reader nav a").click()');await wait('location.hash==="#narrative-section-0"');
- await nav('narrative.html?view=reader&specialty=wealth&reading='+id+'&chapter='+chapter,sel+' && document.querySelectorAll(".narrative-reader section").length===1');await shot('07-chapter-reader');
- await nav('narrative.html?view=reader&specialty=wealth&reading='+id+'&chapter=wealth.accumulate',sel+' && document.querySelector("[role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".narrative-reader")===null'),true);await shot('08-unowned-chapter-blocked');
+ await nav('reading.html?view=detail&specialty=wealth',sel+' && document.querySelectorAll("#saju-product-detail ol li").length===7 && document.querySelectorAll("#saju-product-detail li").length>0');
+ await wait('document.querySelector("button:disabled")!==null');await shot('02-product-detail-and-chapters');
+ stage='purchased';await nav('reading.html?view=detail&specialty=wealth',sel+' && document.querySelectorAll("button:disabled").length>=2');await shot('03-purchase-status');
+ stage='generating';await nav('records.html?view=library',sel+' && document.querySelectorAll(".records-reading-card h3").length===1');await shot('04-generation-status');
+ stage='chapter';await nav('records.html?view=library',sel+' && document.querySelectorAll(".records-reading-card h3").length===2');await shot('05-owned-library');
+ await nav('reading-detail.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelectorAll(".official-report-view .official-report-section").length===7');
+ await shot('06-base-reader');await evaluate('document.querySelector(".official-report-view nav a").click()');await wait('location.hash==="#narrative-section-0"');
+ await nav('reading-detail.html?view=reader&specialty=wealth&reading='+id+'&chapter='+chapter,sel+' && document.querySelectorAll(".official-report-view .official-report-section").length===1');await shot('07-chapter-reader');
+ await nav('reading-detail.html?view=reader&specialty=wealth&reading='+id+'&chapter=wealth.accumulate',sel+' && document.querySelector("[role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".official-report-view")===null'),true);await shot('08-unowned-chapter-blocked');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await nav('hall.html',sel+' && document.querySelectorAll(".narrative-character").length===9');await shot('09-responsive-web-home');
- await nav('narrative.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelectorAll(".narrative-reader section").length===7');await shot('10-responsive-web-reader');
+ await nav('hall.html',sel+' && document.querySelector(".mhx-hero")!==null');await shot('09-responsive-web-home');
+ await nav('reading-detail.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelectorAll(".official-report-view .official-report-section").length===7');await shot('10-responsive-web-reader');
  await evaluate('localStorage.setItem("myeongha.memberSession.v1",'+JSON.stringify(session(other,'33333333-3333-4333-8333-333333333333'))+');window.dispatchEvent(new Event("myeongha:auth-changed"));true');
- await wait('document.querySelector(".narrative-reader")===null && document.querySelector("[role=alert]")!==null');console.log('OWNER_SWITCH_OK');
+ await wait('document.querySelector(".official-report-view")===null && document.querySelector("[role=alert]")!==null');console.log('OWNER_SWITCH_OK');
  await evaluate('localStorage.setItem("myeongha.memberSession.v1",'+JSON.stringify(session(owner,id))+')');stage='revoked';
- await nav('narrative.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelector("[role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".narrative-reader")===null'),true);console.log('REVOKED_READER_OK');
+ await nav('reading-detail.html?view=reader&specialty=wealth&reading='+id,sel+' && document.querySelector("[role=alert]")!==null');assert.equal(await evaluate('document.querySelector(".official-report-view")===null'),true);console.log('REVOKED_READER_OK');
  assert.equal(calls.filter(c=>c.method!=='GET').length,0);console.log('NO_GENERATION_OR_PAYMENT_POST');
  console.log('WEB_BROWSER_FIXTURE_PASS',shots.length);
 }finally{

@@ -12,7 +12,7 @@ const fixtures=(product:ExpertV11Narrative['product'],pair=false):ExpertV11Narra
 describe('all current expert product PDF presentation contracts',()=>{
  it('has exactly nine base and 34 chapter identities, without activating sales',()=>{
   expect(NARRATIVE_SPECIALTIES).toHaveLength(9);expect(SAJU_EXPERT_V11_PRODUCTS).toHaveLength(34);expect(new Set(catalog.map(p=>p.domain+':'+p.chapterId)).size).toBe(43);
-  for(const p of catalog){const policy=v3PeriodPolicy(p,undefined,12);expect(policy.productionAllowed).toBe(false);expect(policy.maySell).toBe(false);expect(policy.isolatedCandidate).toBe(p.chapterId==="wealth.invest")}
+  for(const p of catalog){const policy=v3PeriodPolicy(p,undefined,12);expect(policy.productionAllowed).toBe(false);expect(policy.maySell).toBe(false);expect(policy.isolatedCandidate).toBe(p.chapterId===null||p.chapterId==="wealth.invest")}
  });
  for(const p of catalog)it.skipIf(!fontPath)('PDF '+p.domain+'/'+(p.chapterId??'base'),async()=>{
   const body=fixtures(p),doc=prepareExpertReadingPdfV1(body,'2026-12-08T00:00:00.000Z','2026-12-01T00:00:00.000Z');
