@@ -186,10 +186,15 @@ and current governed reconciliation manifests before uploading the next ledger.
   the comparison reports `BACKUP_ADVANCED_WITHOUT_OVERLAP_PROOF`, **not**
   continuity PASS. A current backup's restored privacy state is not proved by
   comparison of the two lists.
-- Without any previous successful artifact, the status is
-  `NO_PREDECESSOR_UNVERIFIED`. An earlier successful run with a missing,
-  expired, ambiguous or corrupt artifact fails closed rather than silently
-  upgrading a new snapshot to continuity authority.
+- Without any previous successful run, the status is
+  `NO_PREDECESSOR_UNVERIFIED`. Ambiguous, malformed or corrupt predecessor
+  evidence still fails closed. A complete verified successful attempt whose
+  encrypted artifacts are all missing or expired may start a new bounded
+  window only if a separately governed backup cutoff strictly follows that
+  attempt's completed time. The new public manifest reports
+  `PREDECESSOR_UNAVAILABLE_NEW_BACKUP_WINDOW` with the prior run ID and
+  completion time; historical continuity is NOT proven and old backups
+  cannot use this new backup's ledger.
 - The uploaded public manifest carries only identifier-free overlap status,
   dates, run IDs, and counts. Source identifiers and event payloads remain
   inside encrypted archives; decryption work directories are removed.
@@ -222,3 +227,29 @@ RPO `PT24H` and RTO `PT6H` are Product Owner approved, and run `35659483080` mea
 A dedicated `SHARED_MEMORY_NOTE_DELETED` privacy event is now implemented in the character-memory Draft branch, independent of Character `MEMORY_ITEM_REVOKED`. Forward-only migration 2380 records only the original note UUID, canonical Subject UUID and database deletion timestamp atomically with the original note-text DELETE. No original text enters the event table or the existing encrypted off-primary snapshot. The existing `AUTHORITATIVE_CAPTURED_WINDOW_V1` manifest/encryption/overlap mechanism and P30D artifact retention remain unchanged; the governed restored-DB command erases the exact note and preserves its original deletion timestamp on replay.
 
 **Coverage is only valid for newly migrated sources and corresponding captured windows.** Backups lacking the new table/function, a missing supported event, a failed extraction or a ledger whose coverage ends before the reference time must block service resumption. Snapshot overlap and the nominal hourly schedule do not prove independent continuous source capture. Until exact HEAD CI, governed isolated restore and deployment lineage are actually evidenced, no claim of Production completeness is authorized. `sourceContinuityProven=false`, `futureSafePrivacyReconciliation=false` and `drReady=false` continue to apply.
+
+## 2026-12-17 — capture recovery from undeployed shared-memory schema and lost predecessor
+
+Read-only Production inspection: both shared-memory tables are absent and no
+2460/2470/2480 shared-memory migration record was found. The earlier failed
+capture [43485614459](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43485614459)
+failed on the missing deletion-event relation. Last successful capture
+[43359939497](https://github.com/gycha0109-beep/MyeongHa/actions/runs/43359939497)
+uploaded an encrypted artifact on 2026-11-13; its current artifact list is empty.
+The owner confirmed no real customers and requested repair on 2026-12-17.
+Existing test records remain untouched.
+
+The capture checks the shared-memory catalog within its read-only repeatable-read
+transaction. Fully absent objects are explicitly reported as NOT_DEPLOYED;
+a partial installation or disabled delete trigger fails closed. A complete
+installation queries the deletion event table as before. No held schema
+migration or feature activation is performed by this repair.
+
+A verified later backup can start an independent captured window when all prior
+artifacts are missing/expired, with an explicit unavailable-predecessor marker.
+No fallback to an older attempt, no historical backfill claim, no widened
+recovery eligibility. The previous 30-day retention and all DR/serving
+restrictions are unchanged. The new archive must be bound to its exact backup
+and capture interval. This implementation is not evidence of a successful
+Production capture or restored-service admission; record live verification
+separately.

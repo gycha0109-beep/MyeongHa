@@ -122,12 +122,21 @@ export function buildPrivacyRecoveryLedgerManifest({
   capturedAt,
 }) {
   const source = requireRecord(rawSource, 'rawSource');
-  const allowedTopKeys = new Set(['events', 'unsupported']);
+  const allowedTopKeys = new Set(['events', 'unsupported', 'sharedMemorySourceMode']);
   const unknownTopKeys = Object.keys(source).filter((key) => !allowedTopKeys.has(key));
   if (unknownTopKeys.length > 0) fail(`rawSource contains unsupported fields: ${unknownTopKeys.join(', ')}`);
   if (!Array.isArray(source.events)) fail('events must be an array');
   if (source.events.length > 10000) fail('events exceeds the 10000-event safety bound');
   requireZeroUnsupported(source.unsupported);
+  const sharedMemorySourceMode = source.sharedMemorySourceMode;
+  if (Object.hasOwn(source, 'sharedMemorySourceMode') &&
+      !['DEPLOYED', 'NOT_DEPLOYED'].includes(sharedMemorySourceMode)) {
+    fail('shared-memory source mode invalid');
+  }
+  if (sharedMemorySourceMode === 'NOT_DEPLOYED' &&
+      source.events.some(event => event?.type === 'SHARED_MEMORY_NOTE_DELETED')) {
+    fail('undeployed shared-memory source cannot contain deletion events');
+  }
 
   const normalizedBackupRunId = requirePositiveInteger(backupRunId, 'backupRunId');
   const normalizedBackupCompletedAt = requireInstant(backupCompletedAt, 'backupCompletedAt');
@@ -190,6 +199,7 @@ export function buildPrivacyRecoveryLedgerManifest({
     sourceDigest,
     eventCount: events.length,
     eventTypeCounts,
+    ...(sharedMemorySourceMode === undefined ? {} : { sharedMemorySourceMode }),
     replayPlannerAccepted: report.schema === 'myeongha-postgres-privacy-reconciliation-plan-v1',
     privacyReconciliationScope: report.privacyReconciliationScope,
     sourceAuthorityClass: 'AUTHORITATIVE_CAPTURED_WINDOW_V1',

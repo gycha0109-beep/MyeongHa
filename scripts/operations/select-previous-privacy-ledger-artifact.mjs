@@ -24,7 +24,7 @@ function timestamp(value) {
  * encrypted artifact bytes and the previous/current source overlap.
  * No old attempt can satisfy a newer attempt's upload proof.
  */
-export function selectPreviousPrivacyLedgerArtifact({ run, jobReply, artifactReply }) {
+export function selectPreviousPrivacyLedgerArtifact({ run, jobReply, artifactReply, newBackupCompletedAt }) {
   if (!run || !validId(run.id) ||
       !validId(run.run_attempt) ||
       run.path !== WORKFLOW_PATH ||
@@ -69,23 +69,47 @@ export function selectPreviousPrivacyLedgerArtifact({ run, jobReply, artifactRep
     Number.isFinite(timestamp(artifact.created_at)) &&
     timestamp(artifact.created_at) >= startedAt &&
     timestamp(artifact.created_at) <= endedAt);
+  // A lost/expired predecessor cannot prove an overlapping window. Permit a
+  // NEW bounded capture only from a strictly later, independently governed
+  // backup cutoff. Never use another attempt or bypass malformed evidence.
+  const backupCutoff = timestamp(newBackupCompletedAt);
+  const allArtifactsUnavailable = artifactReply.artifacts.every(artifact =>
+    validId(artifact?.id) &&
+    artifact?.workflow_run?.id === run.id &&
+    ARTIFACT_NAME.test(artifact?.name ?? '') &&
+    artifact.expired === true &&
+    Number.isFinite(timestamp(artifact.created_at)));
+  if (candidates.length === 0 && allArtifactsUnavailable &&
+      Number.isFinite(backupCutoff) && backupCutoff > jobEnd) {
+    return Object.freeze({
+      runId: run.id,
+      artifactId: null,
+      unavailablePredecessorCompletedAt: new Date(jobEnd).toISOString(),
+    });
+  }
   if (candidates.length !== 1) fail();
 
   return Object.freeze({ runId: run.id, artifactId: candidates[0].id });
 }
 
 async function main() {
-  const [runPath, jobsPath, artifactsPath, ...extra] = process.argv.slice(2);
+  const [runPath, jobsPath, artifactsPath, newBackupCompletedAt, ...extra] = process.argv.slice(2);
   if (!runPath || !jobsPath || !artifactsPath || extra.length > 0) fail();
   const [run, jobReply, artifactReply] = await Promise.all(
     [runPath, jobsPath, artifactsPath].map(async path =>
       JSON.parse(await readFile(path, 'utf8'))),
   );
-  const { runId, artifactId } = selectPreviousPrivacyLedgerArtifact({
-    run, jobReply, artifactReply,
+  const { runId, artifactId, unavailablePredecessorCompletedAt } = selectPreviousPrivacyLedgerArtifact({
+    run, jobReply, artifactReply, newBackupCompletedAt,
   });
   // One atomic stdout write: safe for redirect into GITHUB_OUTPUT.
-  process.stdout.write('artifact_id=' + artifactId + '\nrun_id=' + runId + '\n');
+  if (artifactId === null) {
+    console.error('::warning title=Privacy ledger gap::Prior encrypted artifact unavailable; a newer backup starts a separate bounded window. Historical continuity remains unproven.');
+    process.stdout.write('unavailable_predecessor_run_id=' + runId +
+      '\nunavailable_predecessor_completed_at=' + unavailablePredecessorCompletedAt + '\n');
+  } else {
+    process.stdout.write('artifact_id=' + artifactId + '\nrun_id=' + runId + '\n');
+  }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

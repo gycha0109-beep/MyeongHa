@@ -40,7 +40,42 @@ summary="$work_dir/privacy-recovery-ledger-summary.json"
 
 sql="$(cat <<'SQL'
 begin transaction read only;
+set transaction isolation level repeatable read;
+-- Shared-memory deletion tracking is a held migration in some deployments.
+-- Check the complete catalog in the same read-only snapshot. A partial
+-- installation is NOT an empty event source and must stop the capture.
+select
+  (pg_catalog.to_regclass('public.subject_shared_memory_items_v1') is null
+   and pg_catalog.to_regclass('public.subject_shared_memory_delete_events_v1') is null
+   and pg_catalog.to_regprocedure('public.internal_record_shared_memory_note_deletion_v1(uuid,uuid)') is null
+   and pg_catalog.to_regprocedure('public.tr_record_shared_memory_note_deletion_v1()') is null
+   and pg_catalog.to_regprocedure('public.internal_replay_shared_memory_note_deletion_v1(uuid,uuid,timestamptz)') is null) as shared_memory_absent,
+  (pg_catalog.to_regclass('public.subject_shared_memory_items_v1') is not null
+   and pg_catalog.to_regclass('public.subject_shared_memory_delete_events_v1') is not null
+   and pg_catalog.to_regprocedure('public.internal_record_shared_memory_note_deletion_v1(uuid,uuid)') is not null
+   and pg_catalog.to_regprocedure('public.internal_replay_shared_memory_note_deletion_v1(uuid,uuid,timestamptz)') is not null
+   and exists (
+     select 1 from pg_catalog.pg_trigger t
+     where t.tgrelid = pg_catalog.to_regclass('public.subject_shared_memory_items_v1')
+       and t.tgname = 'record_shared_memory_note_deletion_v1'
+       and t.tgfoid = pg_catalog.to_regprocedure('public.tr_record_shared_memory_note_deletion_v1()')
+       and t.tgenabled in ('O', 'A') and t.tgtype = 9 and not t.tgisinternal
+   )) as shared_memory_ready
+\gset
+\if :shared_memory_ready
+  \set shared_memory_event_source 'select item_id, subject_id, deleted_at from public.subject_shared_memory_delete_events_v1'
+  \set shared_memory_source_mode DEPLOYED
+\elif :shared_memory_absent
+  \set shared_memory_event_source 'select null::uuid as item_id, null::uuid as subject_id, null::timestamptz as deleted_at where false'
+  \set shared_memory_source_mode NOT_DEPLOYED
+\else
+  \warn Shared-memory deletion capture schema partially installed or disabled; cannot export a partial ledger.
+  select 1 / 0;
+\endif
 with
+shared_memory_events as (
+  :shared_memory_event_source
+),
 account_jobs as (
   select
     dj.requested_at as occurred_at,
@@ -85,7 +120,7 @@ supported_events as (
       'sharedMemoryItemId', ev.item_id,
       'subjectId', ev.subject_id
     )
-  from public.subject_shared_memory_delete_events_v1 ev
+  from shared_memory_events ev
   where ev.deleted_at > :'cutoff'::timestamptz
     and ev.deleted_at <= :'captured'::timestamptz
 
@@ -232,6 +267,7 @@ unsupported as (
     ) as unsupported_subject_lifecycle_count
 )
 select jsonb_build_object(
+  'sharedMemorySourceMode', :'shared_memory_source_mode',
   'events',
   coalesce(
     (
@@ -264,6 +300,7 @@ fi
 [[ -s "$raw_source" ]]
 jq -e '
   type == "object"
+  and (.sharedMemorySourceMode == "DEPLOYED" or .sharedMemorySourceMode == "NOT_DEPLOYED")
   and (.events | type == "array")
   and (.unsupported | type == "object")
   and (.unsupported | keys | sort) == ([
@@ -309,9 +346,22 @@ if [[ -n "${PREVIOUS_LEDGER_ARTIFACT_DIR:-}" ]]; then
   export PRIVACY_LEDGER_SNAPSHOT_OVERLAP_REPORT="$overlap_report"
   bash scripts/operations/verify-previous-privacy-ledger-snapshot-overlap.sh
 else
+  restart_id="${UNAVAILABLE_PREDECESSOR_RUN_ID:-}"
+  restart_completed="${UNAVAILABLE_PREDECESSOR_COMPLETED_AT:-}"
+  restart_status=NO_PREDECESSOR_UNVERIFIED
+  if [[ -n "$restart_id" || -n "$restart_completed" ]]; then
+    [[ "$restart_id" =~ ^[1-9][0-9]*$ ]]
+    [[ "$restart_completed" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.]000Z$ ]]
+    [[ "$(date -u -d "$BACKUP_COMPLETED_AT_UTC" +%s)" -gt "$(date -u -d "$restart_completed" +%s)" ]]
+    restart_status=PREDECESSOR_UNAVAILABLE_NEW_BACKUP_WINDOW
+  fi
   jq -n \
     --argjson backup_run_id "$BACKUP_RUN_ID" \
-    --arg captured_at "$captured_at_utc" '{
+    --arg captured_at "$captured_at_utc" \
+    --arg restart_id "$restart_id" \
+    --arg restart_completed "$restart_completed" \
+    --arg restart_status "$restart_status" \
+    --arg backup_completed "$BACKUP_COMPLETED_AT_UTC" '{
       schema: "myeongha-postgres-privacy-ledger-snapshot-overlap-v1",
       previousBackupRunId: null,
       currentBackupRunId: $backup_run_id,
@@ -322,7 +372,10 @@ else
       nominalScheduledIntervalSeconds: 3600,
       captureIntervalBeyondNominalSeconds: null,
       continuousCaptureProven: false,
-      snapshotOverlapStatus: "NO_PREDECESSOR_UNVERIFIED",
+      snapshotOverlapStatus: $restart_status,
+      unavailablePredecessorRunId: (if $restart_id == "" then null else ($restart_id | tonumber) end),
+      unavailablePredecessorCompletedAt: (if $restart_completed == "" then null else $restart_completed end),
+      currentBackupCompletedAt: $backup_completed,
       sourceContinuityProven: false,
       futureSafePrivacyReconciliation: false,
       drReady: false,

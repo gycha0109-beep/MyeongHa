@@ -28,6 +28,7 @@ env:
 jobs:
   snapshot:
     name: encrypted-off-db-privacy-recovery-ledger
+    if: ${{ github.repository == 'gycha0109-beep/MyeongHa' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: production
@@ -194,6 +195,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          BACKUP_COMPLETED_AT_UTC: ${{ steps.cutoff.outputs.backup_completed_at_utc }}
         run: |
           set -euo pipefail
           runs_json="$RUNNER_TEMP/previous-privacy-ledger-runs.json"
@@ -239,7 +241,7 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$previous_run_id/artifacts?per_page=100" \
             -o "$artifacts_json"
           node scripts/operations/select-previous-privacy-ledger-artifact.mjs \
-            "$previous_run_json" "$jobs_json" "$artifacts_json" >> "$GITHUB_OUTPUT"
+            "$previous_run_json" "$jobs_json" "$artifacts_json" "$BACKUP_COMPLETED_AT_UTC" >> "$GITHUB_OUTPUT"
 
       - name: Download previous encrypted privacy ledger
         if: steps.previous.outputs.artifact_id != ''
@@ -260,6 +262,8 @@ jobs:
           BACKUP_COMPLETED_AT_UTC: ${{ steps.cutoff.outputs.backup_completed_at_utc }}
           BACKUP_SOURCE_SHA: ${{ steps.source.outputs.backup_source_sha }}
           BACKUP_ARTIFACT_NAME: ${{ steps.source.outputs.backup_artifact_name }}
+          UNAVAILABLE_PREDECESSOR_RUN_ID: ${{ steps.previous.outputs.unavailable_predecessor_run_id }}
+          UNAVAILABLE_PREDECESSOR_COMPLETED_AT: ${{ steps.previous.outputs.unavailable_predecessor_completed_at }}
           PREVIOUS_LEDGER_ARTIFACT_DIR: ${{ steps.previous.outputs.artifact_id != '' && format('{0}/previous-ledger-artifact', runner.temp) || '' }}
         run: bash scripts/operations/export-production-postgres-privacy-recovery-ledger.sh
       - name: Upload encrypted privacy recovery ledger
