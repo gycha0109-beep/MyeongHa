@@ -1,7 +1,13 @@
+import { SajuPurchasePanel } from '../reading/SajuPurchasePanel.js';
+import { readingProductReaderSelected } from '../reading/reading-product-routes.js';
 import { useEffect } from 'react';
 import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 
 export function ReadingDetailPage() {
+  const paid = typeof window !== 'undefined' && readingProductReaderSelected(window.location.search);
+  return paid ? <SajuPurchasePanel mode="reader" /> : <ExistingReadingDetailPage />;
+}
+function ExistingReadingDetailPage() {
   useEffect(() => {
     void import('../../reading-character.js');
   }, []);
@@ -81,7 +87,7 @@ export function ReadingDetailPage() {
         <footer className="official-report-actions">
           <button type="button" data-official-report-step-mode>단계별 읽기</button>
           <a href="records.html?tab=saju">사주 보고서 보관함으로 돌아가기</a>
-          <a href="narrative.html">전문 해설 둘러보기</a>
+          <a href="reading.html">전문 해설 둘러보기</a>
         </footer>
       </article>
 
@@ -185,7 +191,7 @@ export function ReadingDetailPage() {
             <h2 data-reading-completion-title><span data-reader-name>세연</span>이 이번 사주 읽기를 마쳤습니다.</h2>
             <p data-reading-completion-copy>이 프리뷰는 공식 풀이 기록에 저장되지 않습니다. 다른 사주 읽기는 사주 페이지에서 선택할 수 있습니다.</p>
             <div className="reading-completion-actions">
-              <a className="reading-completion-primary" data-reading-chat-link href="narrative.html">전문 해설 둘러보기</a>
+              <a className="reading-completion-primary" data-reading-chat-link href="reading.html">전문 해설 둘러보기</a>
               <a className="reading-completion-secondary" data-reading-records-link href="reading.html">
                 <span data-reading-completion-secondary-label>다른 사주 읽기</span>
                 <span aria-hidden="true">↗</span>

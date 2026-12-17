@@ -27,7 +27,7 @@ type Ports=Required<Pick<SajuNarrativeServiceHttpDependenciesV1,'reader'|'librar
 };
 export async function runNarrativeUiRehearsal(ports:Ports){
  if(process.env.MYEONGHA_LOCAL_NARRATIVE_REHEARSAL!=='explicit-local-only'||process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE!=='explicit-local-only')throw Error('REHEARSAL_GUARD');
- const password='Test'+randomBytes(12).toString('hex');
+ const password=process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'?'qwer1234':'Test'+randomBytes(12).toString('hex');
  const email='narrative-owner@example.invalid',otherEmail='narrative-other@example.invalid';
  const sessions=new Map<string,string>(),refreshes=new Map<string,string>();
  const issue=(id:string)=>{const accessToken='fixture.'+randomBytes(24).toString('hex')+'.local';const refreshToken=randomBytes(32).toString('hex');sessions.set(accessToken,id);refreshes.set(refreshToken,id);return {accessToken,refreshToken,expiresAt:new Date(Date.now()+3600000).toISOString(),tokenType:'bearer',user:{id,email:id===ports.ownerId?email:otherEmail}}};
@@ -98,6 +98,16 @@ export async function runNarrativeUiRehearsal(ports:Ports){
  server.listen(4179,'127.0.0.1');await once(server,'listening');
  let child:ReturnType<typeof spawn>|undefined;
  try{
+  if(process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'){
+   // Local only. The browser is operated by the owner, not the automated
+   // purchase/cancellation/erasure test. The existing API/DB stays alive.
+   console.log('MANUAL_EDITORIAL_LOGIN '+JSON.stringify({email,password,origin:'http://127.0.0.1:4173'}));
+   const webEnv={...process.env};delete webEnv.OPENROUTER_API_KEY;delete webEnv.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD;
+   const webChild=spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','apps/web/vite.config.ts','--mode','narrative-rehearsal','--host','127.0.0.1','--port','4173','--strictPort'],{cwd:process.cwd(),env:webEnv,stdio:'inherit',windowsHide:true});
+   child=webChild;
+   const [status]=await once(webChild,'exit');if(status!==0)throw Error('MANUAL_EDITORIAL_WEB_EXIT_'+status);
+   return;
+  }
   child=spawn(process.execPath,[ports.foundation?.browserScript??(ports.legacyOrders?'scripts/local/verify-narrative-legacy-browser.mjs':'scripts/local/verify-narrative-db-browser.mjs')],{cwd:process.cwd(),env:{...process.env,MYEONGHA_REHEARSAL_EMAIL:email,MYEONGHA_REHEARSAL_PASSWORD:password,MYEONGHA_REHEARSAL_OTHER_EMAIL:otherEmail},stdio:'inherit'});
   const [status]=await once(child,'exit');if(status!==0)throw Error('UI_DB_BROWSER_FAILED_'+status);
  }finally{if(child&&child.exitCode===null)child.kill();server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));sessions.clear();refreshes.clear()}

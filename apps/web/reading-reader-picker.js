@@ -10,6 +10,7 @@ function isReadingDetailAnchor(anchor) {
   const url = new URL(anchor.href, window.location.href);
   return url.origin === window.location.origin
     && url.pathname.endsWith(READING_DETAIL_PATH)
+    && url.searchParams.get('view') !== 'reader'
     && !url.searchParams.has('reader')
     && !url.searchParams.has('character');
 }

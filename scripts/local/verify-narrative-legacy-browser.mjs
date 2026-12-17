@@ -22,9 +22,9 @@ async function shot(name){const m=await cdp('Page.getLayoutMetrics');const resul
 async function nav(path,expr){const expected=origin+'/'+path;await cdp('Page.navigate',{url:expected});await wait('location.href.split("#")[0]==='+JSON.stringify(expected)+' && document.readyState!=="loading" && ('+expr+')')}
 async function click(selector){await wait('document.querySelector('+JSON.stringify(selector)+')&&!document.querySelector('+JSON.stringify(selector)+').disabled');await evaluate('document.querySelector('+JSON.stringify(selector)+').click();true')}
 async function api(path,method='GET',body){const res=await fetch('http://127.0.0.1:4179'+path,{method,headers:{authorization:'Bearer '+ownerBearer,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:res.status,body:await res.json()}}
-const scope='.narrative-shell',route='/api/me?__myeongha_narrative_route=';
-async function login(email){await nav('auth.html?next=hall.html','document.querySelector("#auth-email")!==null');await evaluate('document.querySelector("#auth-email").value='+JSON.stringify(email)+';document.querySelector("#auth-password").value='+JSON.stringify(process.env.MYEONGHA_REHEARSAL_PASSWORD)+';document.querySelector("#auth-submit").click();true');await wait('location.pathname.endsWith("/hall.html") && document.querySelector(".narrative-shell")!==null',60000)}
-const readerPath=(specialty,reading,chapter)=>'narrative.html?view=reader&specialty='+specialty+'&reading='+reading+(chapter?'&chapter='+chapter:'');
+const scope='.product-page main',route='/api/me?__myeongha_narrative_route=';
+async function login(email){await nav('auth.html?next=hall.html','document.querySelector("#auth-email")!==null');await evaluate('document.querySelector("#auth-email").value='+JSON.stringify(email)+';document.querySelector("#auth-password").value='+JSON.stringify(process.env.MYEONGHA_REHEARSAL_PASSWORD)+';document.querySelector("#auth-submit").click();true');await wait('location.pathname.endsWith("/hall.html") && document.querySelector("main")!==null',60000)}
+const readerPath=(specialty,reading,chapter)=>'reading-detail.html?view=reader&specialty='+specialty+'&reading='+reading+(chapter?'&chapter='+chapter:'');
 const nativeDir=join(dir,'native');mkdirSync(nativeDir,{recursive:true});
 const adb=join(process.env.LOCALAPPDATA??'','Android','Sdk','platform-tools','adb.exe');
 function adbCall(args,timeout=10000){return spawnSync(adb,args,{encoding:'utf8',timeout,windowsHide:true})}

@@ -8,17 +8,23 @@ import { ReadingPage } from './ReadingPage.js';
 const ownerPorts = {} as ApprovedSajuCheckoutPanelPorts;
 
 describe('14 approved Saju product cards and private checkout entry', () => {
-  it('retains 14 historical offers but only displays the two period offers in the public Saju sale catalog', () => {
-    const markup = renderToStaticMarkup(<ReadingPage />);
-    expect(APPROVED_SAJU_CATALOG_V1).toHaveLength(14);
-    expect(markup.match(/class="saju-design-product-card"/gu)).toHaveLength(2);
-    const ownerMarkup = renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts} />);
-    expect(ownerMarkup.match(/class="saju-design-product-card"/gu)).toHaveLength(14);
-    for (const offer of APPROVED_SAJU_CATALOG_V1) {
-      expect(ownerMarkup).toContain(offer.title);
-      const visible = offer.id === "year" || offer.id === "month";
-      if (visible) expect(markup).toContain(offer.title);
-    }
+  it('shows the exact public 45-product catalog without historical test offers', () => {
+    const markup=renderToStaticMarkup(<ReadingPage />);
+    expect(markup.match(/data-editorial-product="/gu)).toHaveLength(45);
+    expect(markup).toContain('기본 해설');
+    expect(markup.match(/class="saju-editorial-card"/gu)).toHaveLength(13);
+    expect(markup).not.toContain('class="saju-design-product-card saju-editorial-card"');
+    expect(markup.match(/<article[^>]*data-editorial-product=/gu)).toHaveLength(13);
+    expect(markup.match(/<details[^>]*class="editorial-addon"[^>]*data-editorial-product=/gu)).toHaveLength(32);
+    expect(markup).not.toMatch(/<details[^>]*\bopen(?:=|>| )/gu);
+    expect(markup).toContain('독립 해설');
+    expect(markup.match(/<dialog /gu)).toHaveLength(13);
+    expect(markup.match(/class="editorial-portrait"/gu)).toHaveLength(9);
+    expect(markup).toContain('추가 해설 4종');
+    expect(markup).not.toMatch(/<dialog[^>]*\bopen(?:=|>| )/gu);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>판매 준비 중/);
+    expect(markup).not.toContain('테스트 결제·발급 확인');
+    expect(renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts}/>).match(/class="saju-design-product-card"/gu)).toHaveLength(14);
   });
 
   it('does not show payment entry without server-verified Owner sandbox ports', () => {
@@ -44,19 +50,3 @@ describe('14 approved Saju product cards and private checkout entry', () => {
     expect(markup).toContain('결제창');
   });
 });
-
-describe('business partnership input preview',()=>{
- it('renders the existing counterpart selection and role/resource inputs only in an explicitly enabled private preview',()=>{
-  const preview={targets:[{id:'test-person',label:'테스트 상대'}],prepare:async()=>({chapters:[],maySell:false as const})};
-  expect(renderToStaticMarkup(<ReadingPage businessPartnerPreview={preview}/>)).not.toContain('business-partner-preview-title');
-  const markup=renderToStaticMarkup(<ReadingPage approvedCheckout={ownerPorts} businessPartnerPreview={preview}/>);
-  expect(markup).toContain('business-partner-preview-title');
-  expect(markup).toContain('테스트 상대');
-  expect(markup).toContain('내 사업 역할');
-  expect(markup).toContain('상대의 사업 역할');
-  expect(markup).toContain('공동 자금으로 운영');
-  expect(markup).toContain('각자 자금을 관리');
-  expect(markup).toMatch(/<button[^>]+disabled=""[^>]*>해설 자료 확인/);
- });
-});
-

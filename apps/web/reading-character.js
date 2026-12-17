@@ -773,7 +773,7 @@ function activatePreviewReading(preview) {
     // Saju Preview has no server-authoritative Reader identity. Do not promote
     // the presentation Reader hint into Chat character authority or a stored
     // Reading-to-Chat continuation claim. General Chat remains independently selectable.
-    if (chatLink) chatLink.setAttribute('href', 'narrative.html');
+    if (chatLink) chatLink.setAttribute('href', 'reading.html');
     if (recordsLink) {
       // A live Preview does not create a persisted Official Reading.
       recordsLink.setAttribute('href', isStoredRecord ? 'records.html?tab=saju' : 'reading.html');

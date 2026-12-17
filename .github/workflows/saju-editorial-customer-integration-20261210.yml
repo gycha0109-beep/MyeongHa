@@ -1,0 +1,73 @@
+name: Saju editorial customer integration
+on:
+  push:
+    branches: [feat/saju-editorial/customer-product-integration-20261210]
+    paths:
+      - '.github/workflows/saju-editorial-customer-integration-20261210.yml'
+      - 'apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts'
+      - 'apps/api/src/saju-customer-editorial-writer-v1.ts'
+      - 'apps/api/src/saju-customer-character-writing-v1.test.ts'
+permissions:
+  contents: read
+concurrency:
+  group: saju-editorial-customer-validation
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm run typecheck -w @myeongha/web
+      - run: npx --no-install vitest run apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx --maxWorkers=1
+  twelve-month:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        domain: [wealth, business, career, academic, romance, marriage, interpersonal, family, health]
+    env:
+      MYEONGHA_EXPERT_V11_V3_VALIDATION: explicit-local-only
+      MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_REAL: explicit-local-only
+      MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_DOMAIN: ${{ matrix.domain }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204"
+          git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+          git -C "$engine" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$engine" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+          cd "$engine"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate twelve-month source projections
+        env:
+          MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_OUTPUT: ${{ runner.temp }}/specialist-12m.json
+        run: npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: specialist-12m-${{ matrix.domain }}
+          path: ${{ runner.temp }}/specialist-12m.json
+          if-no-files-found: warn
+          retention-days: 7

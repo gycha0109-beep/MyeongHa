@@ -1,0 +1,40 @@
+﻿import {describe,it,expect,vi} from 'vitest';
+vi.mock('../../reader-picker-dialog.js',()=>({createDelegatePicker:()=>{throw Error('PREVIEW_PICKER_OPENED')}}));
+import {existsSync,readFileSync} from 'node:fs';
+import {readingProductHref,readingProductDetailSelected,readingProductReaderSelected} from './reading-product-routes.js';
+describe('existing Saju customer pages',()=>{
+ it('keeps checkout on Saju and sends only owned reading selectors to the existing report route',()=>{
+  expect(readingProductHref({view:'detail',product:'month'})).toBe('reading.html?view=detail&product=month');
+  expect(readingProductHref({view:'reader',product:'month',reading:'id'})).toBe('reading-detail.html?view=reader&product=month&reading=id');
+  expect(readingProductHref({view:'library'})).toBe('records.html?view=library');
+  expect(readingProductDetailSelected('?view=detail&product=wealth.base')).toBe(true);
+  expect(readingProductDetailSelected('?topic=money')).toBe(false);
+  expect(readingProductReaderSelected('?view=reader&reading=id')).toBe(true);
+  expect(readingProductReaderSelected('?readingId=id')).toBe(false);
+ });
+ it('never intercepts an owned report link for a preview character selection',async()=>{
+  const listeners:Record<string,(event:unknown)=>void>={};
+  const oldDocument=globalThis.document,oldWindow=globalThis.window,oldAnchor=globalThis.HTMLAnchorElement,oldElement=globalThis.Element;
+  class FakeAnchor {href:string;constructor(href:string){this.href=href;}closest(){return this;}}
+  try{
+   Object.assign(globalThis,{document:{addEventListener:(name:string,fn:(event:unknown)=>void)=>{listeners[name]=fn;}},window:{location:{href:'http://127.0.0.1:4173/reading.html',origin:'http://127.0.0.1:4173'}},HTMLAnchorElement:FakeAnchor,Element:FakeAnchor});
+   // Vite resolves the existing JavaScript reader-picker module.
+   await import('../../reading-reader-picker.js');
+   let prevented=false;
+   listeners.click!({button:0,target:new FakeAnchor('http://127.0.0.1:4173/'+readingProductHref({view:'reader',specialty:'wealth',reading:'owned-report'})),preventDefault(){prevented=true;}});
+   expect(prevented).toBe(false);
+  }finally{Object.assign(globalThis,{document:oldDocument,window:oldWindow,HTMLAnchorElement:oldAnchor,Element:oldElement});}
+ });
+ it('preserves main navigation and the specialist entry while keeping new Saju routes',()=>{
+  expect(existsSync('apps/web/narrative.html')).toBe(true);
+  expect(existsSync('apps/web/src/narrative/main.tsx')).toBe(true);
+  expect(readFileSync('apps/web/src/home/main.tsx','utf8')).toContain('<HomePage />');
+  expect(readFileSync('apps/web/src/reading/ReadingPage.tsx','utf8')).not.toContain('narrative.html');
+  expect(readFileSync('apps/web/vite.config.ts','utf8')).toContain("'narrative.html'");
+  for(const page of ['hall','reading','reading-detail','records','my']){
+   const html=readFileSync('apps/web/'+page+'.html','utf8');
+   expect(html).toContain('href="narrative.html"');
+   expect(html).not.toMatch(/(?:product-nav-link|mobile-nav-link)[^>]*href="(?:face-reading|chat|chat-hub)\.html/);
+  }
+ });
+});

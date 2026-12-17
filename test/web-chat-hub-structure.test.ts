@@ -214,7 +214,7 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
     expect(v2Css).toContain('[data-character-avatar]');
   });
 
-  it('keeps character rooms as focused destinations and routes global conversation entries through the hub', async () => {
+  it('preserves the main frontend navigation and keeps character rooms held', async () => {
     const [roomHtml, roomPage, homeHtml, homePage, reading, records] = await Promise.all([
       readFile(roomHtmlPath, 'utf8'),
       readFile(roomPagePath, 'utf8'),
@@ -228,16 +228,20 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
 
     expect(room).toContain('class="product-page character-room character-room-v2"');
     expect(room).toContain('href="narrative.html" aria-current="page"');
+    expect(roomHtml).toContain('<body hidden inert');
+    expect(roomHtml).toContain('content="0; url=narrative.html"');
     expect(room).not.toContain('conversation-room-header');
     expect(room).not.toContain('대화로 돌아가기');
     expect(home).toContain('href="narrative.html">전문 해설</a>');
-    expect(home).toContain('href="chat-hub.html">인물 둘러보기');
+    expect(home).toContain('href="narrative.html">전문 해설 둘러보기');
+    expect(home).not.toContain('href="chat-hub.html"');
     // The redundant Home recent-chat placeholder was intentionally removed.
-    // Global discovery still uses the hub, while Seyeon's portrait card opens
-    // her presentation room directly without claiming thread ownership.
+    // Conversation remains hidden under the current main release policy.
+    // Preserve main's existing specialist reading destination.
     expect(home).not.toContain('대화 보러 가기');
     expect(home).not.toContain('mhx-recent-card');
-    expect(home).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
+    expect(home).toContain('href="narrative.html">전문 해설 보기');
+    expect(home).not.toContain('chat.html?character=');
     expect(home).not.toContain('threadId=');
     expect(reading).toContain('href="narrative.html">전문 해설</a>');
     expect(records).toContain('href="narrative.html">전문 해설</a>');

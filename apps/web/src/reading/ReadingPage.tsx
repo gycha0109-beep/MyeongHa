@@ -1,8 +1,7 @@
 import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
-import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
+import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
-import {BusinessPartnerPreviewForm,type BusinessPartnerPreviewPort} from './BusinessPartnerPreviewForm.js';
 import type { ApprovedSajuCheckoutPanelPorts } from '../commerce/approved-saju-sandbox-checkout.js';
 import type { ApprovedSajuOfferV1 } from './approved-saju-catalog.js';
 import { APPROVED_SAJU_CATALOG_GROUPS_V1, APPROVED_SAJU_CATALOG_V1, getApprovedSajuOfferV1 } from './approved-saju-catalog.js';
@@ -20,7 +19,7 @@ const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
   career: '✎', business: '商', wealth: '◇', relationship: '✿', year: '歲', month: '月',
 });
 
-export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts;businessPartnerPreview?:BusinessPartnerPreviewPort } = {}) {
+export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts } = {}) {
   const resumedPreview = typeof window === 'undefined' ? null : resumePreviewHrefV1(window.location.search);
   // Preserve historic detail URLs in the route layer, but do not surface the
   // retired general-natal product through the present Home/Saju catalogs.
@@ -46,7 +45,6 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
 
   return (
     <div className="gm-shell">
-      <a href="narrative.html" className="saju-primary-button">전문 분야별 사주 해설</a>
       <h1 className="gm-page-title saju-design-sr-title">사주</h1>
       <div className="saju-status" id="saju-status" role="status">내 사주를 확인하는 중입니다…</div>
       <button id="saju-calculation-retry" className="saju-calculation-retry" type="button" hidden>
@@ -177,17 +175,16 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
         </div>
 
         <section className="saju-design-products" aria-labelledby="saju-design-products-title">
-          <h2 id="saju-design-products-title">사주 해석 상품</h2>
-          <p>2026년 11월 6일 확정된 단품·관계 비교·패키지 구성과 가격입니다. 아래 상태는 현재 화면에서 확인 가능한 풀이 경로를 뜻하며, 준비 중 항목은 개인 풀이가 완성된 것처럼 표시하지 않습니다.</p>
+          <h2 id="saju-design-products-title">사주 해설 상품</h2>
+          {approvedCheckout === undefined ? <EditorialCatalog/> : <p>기존 상품의 비공개 테스트 결제 확인</p>}
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
           )}
-          {approvedCheckout!==undefined&&businessPartnerPreview!==undefined&&<BusinessPartnerPreviewForm port={businessPartnerPreview}/>}
-            {APPROVED_SAJU_CATALOG_GROUPS_V1.filter(group=>approvedCheckout!==undefined||group.id==='single').map((group) => (
+          {approvedCheckout !== undefined && APPROVED_SAJU_CATALOG_GROUPS_V1.map((group) => (
             <section className="saju-design-product-group" key={group.id} aria-labelledby={`approved-saju-group-${group.id}`}>
-              <h3 id={`approved-saju-group-${group.id}`}>{approvedCheckout!==undefined?group.title:'기간별 운세'}</h3>
+              <h3 id={`approved-saju-group-${group.id}`}>{group.title}</h3>
               <div className="saju-design-product-grid">
-                {APPROVED_SAJU_CATALOG_V1.filter((offer) => offer.type === group.id).filter(offer => approvedCheckout!==undefined || offer.id === "year" || offer.id === "month").map((offer) => {
+                {APPROVED_SAJU_CATALOG_V1.filter((offer) => offer.type === group.id).map((offer) => {
                   const href = hrefByOfferId[offer.id];
                   const availability = href ? resolveReadingAvailabilityV1(href) : null;
                   return (
@@ -200,7 +197,6 @@ export function ReadingPage({ approvedCheckout,businessPartnerPreview }: { appro
                         : approvedCheckout === undefined
                           ? <><span className="reading-topic-availability is-unavailable">정식 풀이 연결 준비 중</span><p className="saju-design-product-scope">공식 풀이와 구매한 상품의 전달 경로를 연결 중입니다.</p></>
                           : <span className="reading-topic-availability is-unavailable">정식 판매 전 테스트 전용</span>}
-                      {(offer.id==='year'||offer.id==='month')&&<p className="saju-design-product-scope">신규 판매 예정 보관 조건: {READING_RETENTION_DISCLOSURE}</p>}
                       {approvedCheckout !== undefined && (
                         <button type="button" className="saju-design-product-test-button"
                           aria-label={`${offer.title} 테스트 결제 진행`}

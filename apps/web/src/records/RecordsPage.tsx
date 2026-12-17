@@ -1,8 +1,10 @@
+import { SajuPurchasePanel } from '../reading/SajuPurchasePanel.js';
+import { narrativeRehearsal } from '../../../../packages/api-client/src/narrative-rehearsal.js';
 import { useEffect } from 'react';
 
 export function RecordsPage() {
   useEffect(() => {
-    void import('../../records-page.js');
+    if(!narrativeRehearsal.manualReview)void import('../../records-page.js');
   }, []);
 
   return (
@@ -11,11 +13,12 @@ export function RecordsPage() {
         <div className="records-head-title">
           <div className="records-kicker">MY RECORDS</div>
           <h1 className="records-title">기록</h1>
-          <a href="narrative.html?view=library">전문 해설 보관함</a>
         </div>
       </header>
 
-      <div id="records-status" className="records-status" role="status">기록을 불러오는 중입니다…</div>
+      <section className="records-report-home" aria-label="구매한 해설서"><SajuPurchasePanel mode="library" /></section>
+
+      {!narrativeRehearsal.manualReview&&<><div id="records-status" className="records-status" role="status">기록을 불러오는 중입니다…</div>
 
       <div id="records-content" hidden>
         <section id="saju-records" className="records-report-home">
@@ -25,7 +28,7 @@ export function RecordsPage() {
           </div>
           <div id="saju-records-list" className="records-reading-grid" />
         </section>
-      </div>
+      </div></>}
     </div>
   );
 }

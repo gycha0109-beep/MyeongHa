@@ -195,3 +195,25 @@ describe('specialist narrative service HTTP integration boundary', () => {
     expect(jobRead).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('customer product checkout',()=>{
+  const request=(body:unknown)=>new Request('https://myeongha.example/api/saju/narrative/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  it('passes only the approved selection and verified identity to the payment adapter',async()=>{
+    const purchase=vi.fn(async()=>Response.json({ok:true}));
+    const deps=dependencies({checkout:{purchase}});
+    for(const selection of [{productId:'wealth.base'},{productId:'wealth.acquire',readingId},{productId:'health.seasonal',readingId},{productId:'month'},{productId:'compatibility',consentId:jobId}]){
+      expect((await handleSajuNarrativeServiceHttpV1(request(selection),deps)).status).toBe(200);
+      expect(purchase).toHaveBeenLastCalledWith(identityEvidence,selection);
+    }
+    for(const selection of [{productId:'fake'},{productId:'wealth.acquire'},{productId:'wealth.base',price:1},{productId:'wealth.base',readingId},{productId:'compatibility'},{productId:'month',consentId:jobId}]){
+      expect((await handleSajuNarrativeServiceHttpV1(request(selection),deps)).status).toBe(400);
+    }
+    expect(purchase).toHaveBeenCalledTimes(5);
+  });
+  it('does not issue grants or accept payment when the adapter is absent or identity is missing',async()=>{
+    expect((await handleSajuNarrativeServiceHttpV1(request({productId:'wealth.base'}),dependencies())).status).toBe(503);
+    const purchase=vi.fn(async()=>Response.json({ok:true}));
+    expect((await handleSajuNarrativeServiceHttpV1(request({productId:'wealth.base'}),dependencies({identityVerifier:{async verifyRequestIdentity(){return null}},checkout:{purchase}}))).status).toBe(401);
+    expect(purchase).not.toHaveBeenCalled();
+  });
+});

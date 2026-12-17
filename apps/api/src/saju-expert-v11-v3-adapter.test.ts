@@ -1,9 +1,12 @@
 import { describe,it,expect } from 'vitest';
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import { admitV3Spec } from './saju-expert-v11-v3-postgres.js';
+import type { ExpertV11Spec } from './saju-expert-v11-foundation-postgres.js';
 import { generateKeyPairSync,randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { executeV3Child,loadPinnedExpertV11V3,v3Trust,v3TemporaryRoot,v3Cleanup,validateV3Selection,v3PeriodPolicy,
-  EXPERT_V11_V3_PIN,EXPERT_V11_V3_REQUEST,type V3Request } from './saju-expert-v11-v3-adapter.js';
+  EXPERT_V11_V3_PIN,EXPERT_V11_V3_REQUEST,EXPERT_V11_V3_VERSION,type V3Request } from './saju-expert-v11-v3-adapter.js';
 
 const enabled=process.env.MYEONGHA_EXPERT_V11_V3_VALIDATION==='explicit-local-only';
 function fixture(pair:boolean):V3Request {
@@ -24,6 +27,19 @@ describe('v3 service isolated adapter',()=>{
     expect(()=>v3PeriodPolicy({domain:'marriage',chapterId:'marriage.conjugal'},'romantic_partner',1)).toThrow();
     expect(v3PeriodPolicy({domain:'wealth',chapterId:null},undefined,12).isolatedCandidate).toBe(true);
     expect(v3PeriodPolicy({domain:'wealth',chapterId:null},undefined,3).isolatedCandidate).toBe(false);
+  });
+  it('admits the exact 41 verified single-person editorial products without changing historical period policy',()=>{
+    const products=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.route==='specialist'||p.route==='seasonal');
+    expect(products).toHaveLength(41);
+    for(const p of products){
+      const target=p.kind==='base'?{kind:'base' as const}:{kind:'chapter' as const,chapterId:p.id};
+      const spec={deliveryVersion:EXPERT_V11_V3_VERSION,readingId:randomUUID(),grantId:randomUUID(),specialtyId:p.domain as ExpertV11Spec['specialtyId'],target,birthRevisionId:randomUUID(),referenceDateTime:'2026-12-01T00:00:00.000Z',period:{startMonth:{year:2026,month:12},monthCount:12},editorialProductId:p.id};
+      const engine=admitV3Spec(spec);
+      expect(v3PeriodPolicy(engine,undefined,12,p.id)).toMatchObject({isolatedCandidate:true,productionAllowed:false,maySell:false});
+      expect(()=>admitV3Spec({...spec,period:{...spec.period,monthCount:1}})).toThrow();
+      expect(()=>admitV3Spec({...spec,editorialProductId:'relationship'})).toThrow();
+    }
+    expect(v3PeriodPolicy({domain:'wealth',chapterId:'wealth.acquire'},undefined,12).isolatedCandidate).toBe(false);
   });
   it.skipIf(!enabled)('uses the pinned real disk engine and verifies single and married pair receipts',async()=>{
     const engine=loadPinnedExpertV11V3(),source=generateKeyPairSync('ed25519'),request=generateKeyPairSync('ed25519');

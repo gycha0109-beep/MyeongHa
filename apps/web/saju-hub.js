@@ -248,7 +248,9 @@ function setState(state, message = '') {
   status.hidden = state !== 'loading' && !message;
   status.textContent = message || '내 사주를 확인하는 중입니다…';
   empty.hidden = state !== 'empty';
-  hub.hidden = state !== 'ready';
+  const reviewCatalog = hub.querySelector('[data-local-catalog-review]');
+  hub.hidden = state !== 'ready' && !reviewCatalog;
+  hub.classList.toggle('saju-local-catalog-only',state !== 'ready' && Boolean(reviewCatalog));
 }
 
 function setFormError(message) {

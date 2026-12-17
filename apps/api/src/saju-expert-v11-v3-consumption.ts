@@ -25,9 +25,29 @@ function rules(x:unknown):(string|Json)[]{requireExpertV11(Array.isArray(x)&&x.e
 /** Reads only signed directory-reachable hashes. Bounded cache on disk; no decrypted raw graph in API/worker. */
 export async function withV3PacketReader<T>(input:V3ArchiveOpen,header:V3Header,cacheDir:string,readPacket:(h:string)=>Promise<Json|undefined>,use:(reader:V3Reader,resolve:<R>(fn:()=>R)=>Promise<R>)=>Promise<T>){
  checkV3Header(input,header);
- let count=0,bytes=0;
+ let count=0,bytes=0,cacheBytes=0,cacheHits=0,diskReads=0;
+ const cache=new Map<string,{value:Json;cost:number}>();
+ // A small immutable cache for this already-authorized purchase only. All
+ // packet hashes are still checked by the original engine on every read.
+ const cacheLimit=8*1024*1024;
+ const freeze=(v:unknown):void=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}};
  const path=(h:string)=>{requireExpertV11(hex.test(h),'EXPERT_V11_V3_PACKET_INVALID');return join(cacheDir,h+'.json')};
- const get=(h:string):Json=>{const p=path(h);if(!existsSync(p))throw new Missing(h);const value=JSON.parse(readFileSync(p,'utf8')) as Json;v3PacketBytes(h,value);return value};
+ const get=(h:string):Json=>{
+  const p=path(h),hit=cache.get(h);
+  if(hit){cacheHits++;cache.delete(h);cache.set(h,hit);return hit.value;}
+  if(!existsSync(p))throw new Missing(h);
+  const value=JSON.parse(readFileSync(p,'utf8')) as Json;diskReads++;
+  const cost=v3PacketBytes(h,value)*4; // conservative serialized-size estimate
+  if(cost<=cacheLimit){
+   freeze(value);
+   while(cache.size&&(cache.size>=256||cacheBytes+cost>cacheLimit)){
+    const oldest=cache.keys().next().value!;
+    cacheBytes-=cache.get(oldest)!.cost;cache.delete(oldest);
+   }
+   cache.set(h,{value,cost});cacheBytes+=cost;
+  }
+  return value;
+ };
  async function resolve<R>(fn:()=>R):Promise<R>{
   for(;;)try{return fn()}catch(e){
    if(!(e instanceof Missing))throw e;
@@ -38,7 +58,7 @@ export async function withV3PacketReader<T>(input:V3ArchiveOpen,header:V3Header,
   }
  }
  const reader=await resolve(()=>input.engine.openServiceDeliveryReader(header.receipt,input.scope.request,input.trust,header.authorization,get));
- return {value:await use(reader,resolve),selectedPackets:count,selectedBytes:bytes};
+ return {value:await use(reader,resolve),selectedPackets:count,selectedBytes:bytes,packetCacheHits:cacheHits,packetDiskReads:diskReads};
 }
 /** v3 selected units never transfer a claim from one chart to the other.
  * A directional slot is not a new verdict: the public selected-chapter contract

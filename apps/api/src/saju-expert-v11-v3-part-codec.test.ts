@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { encodeV3ArchivePart, decodeV3ArchivePart, V3_ARCHIVE_PART_BYTES } from './saju-expert-v11-v3-part-codec.js';
+import { encodeV3ArchivePart, encodeV3ArchivePartAsync, decodeV3ArchivePart, V3_ARCHIVE_PART_BYTES } from './saju-expert-v11-v3-part-codec.js';
 describe('lossless encrypted archive parts', () => {
   it('compresses repetitive UTF-8 and preserves exact bytes', () => {
     const bytes = Buffer.from(JSON.stringify(Array.from({length: 2000}, () => ({claim:'전통 명리 판정',state:'established'}))));
@@ -16,6 +16,15 @@ describe('lossless encrypted archive parts', () => {
     expect(decodeV3ArchivePart(bytes.toString('base64'), bytes.length)).toEqual(bytes);
     expect(encodeV3ArchivePart(bytes)).toBe(bytes.toString('base64'));
     expect(decodeV3ArchivePart(encodeV3ArchivePart(bytes), bytes.length)).toEqual(bytes);
+  });
+  it('keeps the identical stored representation when compression is asynchronous', async () => {
+    for(const bytes of [Buffer.from('전통 명리 판정'.repeat(2000)),randomBytes(V3_ARCHIVE_PART_BYTES),Buffer.alloc(V3_ARCHIVE_PART_BYTES,65)]){
+      const encoded=await encodeV3ArchivePartAsync(bytes);
+      expect(encoded).toBe(encodeV3ArchivePart(bytes));
+      expect(decodeV3ArchivePart(encoded,bytes.length)).toEqual(bytes);
+    }
+    await expect(encodeV3ArchivePartAsync(Buffer.alloc(0))).rejects.toThrow('EXPERT_V11_V3_PART_INVALID');
+    await expect(encodeV3ArchivePartAsync(Buffer.alloc(V3_ARCHIVE_PART_BYTES+1))).rejects.toThrow('EXPERT_V11_V3_PART_INVALID');
   });
   it('rejects corrupt, trailing, oversized and noncanonical parts', () => {
     const gzip = gzipSync(Buffer.alloc(4096, 65));
