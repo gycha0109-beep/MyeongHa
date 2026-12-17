@@ -1,0 +1,69 @@
+name: MyeongHa P0-P1 isolated one-shot
+on:
+  push:
+    branches: ['dot/p01-editorial-validation']
+    paths: ['.github/p01-editorial-validation.trigger']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: myeongha-p01-single-isolated-invocation
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/dot/p01-editorial-validation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: myeongha-editorial-test
+    env:
+      P01_ENGINE_COMMIT: c6c9074b3f31acf43e34418392308d79122c6e0a
+      P01_ENGINE_ROOT: ${{ runner.temp }}/saju-p01
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Build pinned engine and test editorial rules
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/gycha0109-beep/Saju.git "$P01_ENGINE_ROOT"
+          git -C "$P01_ENGINE_ROOT" checkout --detach "$P01_ENGINE_COMMIT"
+          (cd "$P01_ENGINE_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npx vitest run test/expert-reality-event-timing.test.ts)
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npx vitest run apps/api/src/saju-expert-v11-reality-paragraphs.test.ts apps/api/src/saju-reality-editorial-timing-v2.test.ts apps/api/src/saju-reality-reading-language-v1.test.ts
+      - name: Confirm isolated credentials and prevent duplicate attempts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYEONGHA_P01_OPENROUTER_API_KEY: ${{ secrets.MYEONGHA_P01_OPENROUTER_API_KEY }}
+          MYEONGHA_P01_FIXTURE: ${{ secrets.MYEONGHA_P01_FIXTURE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MYEONGHA_P01_OPENROUTER_API_KEY" || -z "$MYEONGHA_P01_FIXTURE" ]]; then
+            echo "::error::Isolated test key and private fixture are required. No model call was made."
+            exit 2
+          fi
+          total=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=p01-private-request-attempted" --jq '.total_count')
+          test "$total" = "0"
+          printf '%s\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/p01-request-attempted"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: p01-private-request-attempted
+          path: ${{ runner.temp }}/p01-request-attempted
+          if-no-files-found: error
+          retention-days: 90
+      - name: One actual isolated GLM request
+        env:
+          MYEONGHA_P01_OPENROUTER_API_KEY: ${{ secrets.MYEONGHA_P01_OPENROUTER_API_KEY }}
+          MYEONGHA_P01_FIXTURE: ${{ secrets.MYEONGHA_P01_FIXTURE }}
+        run: node scripts/local/p01/model-once.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: p01-model-result-encrypted
+          path: ${{ runner.temp }}/myeongha-p01-result.enc.json
+          if-no-files-found: ignore
+          retention-days: 2

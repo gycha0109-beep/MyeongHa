@@ -1,13 +1,13 @@
 import {getEditorialProductV2,type EditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {SAJU_EXPERT_V11_PRODUCTS} from '../../../packages/domain/src/saju-expert-v11-product-registry.generated.js';
 import {expertV11Digest,type ChapterId,type FieldRef,type Panel} from './saju-expert-v11-service-adapter.js';
-import {admitExpertV11Product,requireExpertV11,type ExpertV11Product} from './saju-expert-v11-consumption.js';
+import {admitExpertV11Product,editorialPanelSourceState,requireExpertV11,type ExpertV11Product} from './saju-expert-v11-consumption.js';
 import {assertV3Isolated,EXPERT_V11_V3_PIN,type V3Engine,type V3Request,type V3Trust,type V3Authorization,type V3VerifiedReader} from './saju-expert-v11-v3-adapter.js';
 
 export const EDITORIAL_PLAN_VERSION_V2='myeongha-specialist-editorial-source-v2' as const;
 type Resolved=ReturnType<V3VerifiedReader['resolve']>;
 type SourceField={id:string;engineChapter:ChapterId;ref:FieldRef;metadata:Resolved['metadata'];value:unknown;valuePath?:string[]};
-type NativeText={id:string;engineChapter:ChapterId;title:string;state:string;coverage:string;paragraphs:string[];refs:FieldRef[]};
+type NativeText={id:string;engineChapter:ChapterId;title:string;state:string;coverage:string;root:boolean;paragraphs:string[];refs:FieldRef[]};
 type SectionCoverage='source_available'|'partial_source'|'needs_source';
 type GroupCoverage={engineChapter:ChapterId;group:string;state:string;reason:string|null;fieldIds:string[];meaningfulFieldIds:string[];limits:string[]};
 type TopicCoverage={engineChapter:ChapterId;requiredGroups:string[];linkedGroups:string[];missingGroups:string[];coverage:SectionCoverage};
@@ -28,12 +28,12 @@ function ownPanelRefs(panel:Panel):FieldRef[]{
 function panelRefs(panel:Panel):FieldRef[]{
  return [...ownPanelRefs(panel),...panel.children.flatMap(panelRefs)];
 }
-function nativeTextRows(panel:Panel,engineChapter:ChapterId):NativeText[]{
+function nativeTextRows(panel:Panel,engineChapter:ChapterId,root=true):NativeText[]{
  const refs=ownPanelRefs(panel);
  requireExpertV11(!panel.unresolvedClaimRefs.length&&panel.pairEvidence.every(p=>!p.unresolvedClaimRefs.length),'EDITORIAL_UNRESOLVED_NATIVE_PANEL');
- const state=panel.meaningState??panel.state;
- const current=panel.paragraphs.length&&refs.length?[{id:expertV11Digest({engineChapter,panel:panel.nativePanelRef}),engineChapter,title:panel.title,state,coverage:panel.coverage,paragraphs:[...panel.paragraphs],refs}]:[];
- return [...current,...panel.children.flatMap(child=>nativeTextRows(child,engineChapter))];
+ const state=editorialPanelSourceState(panel);
+ const current=panel.paragraphs.length&&refs.length?[{id:expertV11Digest({engineChapter,panel:panel.nativePanelRef}),engineChapter,title:panel.title,state,coverage:panel.coverage,root,paragraphs:[...panel.paragraphs],refs}]:[];
+ return [...current,...(state==='withheld'?[]:panel.children.flatMap(child=>nativeTextRows(child,engineChapter,false)))];
 }
 const meaningful=(field:SourceField)=>field.ref.observation!=='evaluated_empty'&&field.ref.observation!=='evaluated_withheld'&&field.ref.observation!=='withheld_context'&&field.value!==undefined&&field.value!==null&&(!Array.isArray(field.value)||field.value.length>0)&&!(field.valuePath?.at(-1)==='meaningState'&&field.value==='withheld')&&!(isRecord(field.value)&&field.value.state==='withheld');
 export function editorialGroupHasSourceV2(row:Pick<GroupCoverage,'fieldIds'|'state'|'reason'>):boolean{
@@ -114,6 +114,7 @@ export function editorialNativePathsV2(input:EditorialNativePathInputV2):string[
   return [...timeFrames,...researchFrames];
  }
  if(input.claimType==='EXPERT_V11_PRODUCT_INTEGRATION'){
+  if(input.sourceGroup==='period-flows')return ['timing','timingMonths'].filter(k=>Array.isArray(v[k])&&(v[k] as unknown[]).length>0).map(k=>[...prefix,k]);
   return input.sourceGroup==='domain-judgment'&&['established','limited','mixed','not_established','withheld'].includes(String(v.meaningState))?[[...prefix,'meaningState']]:[];
  }
  const keys:Record<string,string[][]>={

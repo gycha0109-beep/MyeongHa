@@ -1,3 +1,5 @@
+import {editorialRealityMonthlyPlan,editorialRealityHighlights} from './saju-reality-editorial-timing-v2.js';
+import {selectExpertRealityParagraphs} from './saju-expert-v11-narrative.js';
 import type {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 type Preview=ReturnType<typeof buildCustomerCharacterFirstPreviewV1>;
 type Row=Record<string,unknown>;
@@ -18,6 +20,7 @@ const labels:readonly [string,string][]=[
  ['국소 제약 확인','해당 기운에 작용하는 어려움'],['실제 근','기운의 뿌리'],
 ];
 function everyday(s:string){for(const [from,to] of labels)s=s.replaceAll(from,to);return s}
+const limitation=/해석 한계|뜻은 아닙니다|보장하지 않|판단하지 않|판단할 수 없|짚을 수 없|읽을 수 없|범위에 한정|확정할 수 없/u;
 const statusOnly=/불성립|미성립|미확정|유보|발생 위치가 관찰되지|확정.{0,15}(부족|없음)|근거.{0,12}(부족|없음)|근거를 우선 확인|제약 부재|시간 출처 종료|신규 관찰|새 기록 관찰|새 관찰|판정하지 않|예측하지 않|구별합니다|합산하지 않|상쇄하지 않|확대하지 않|연장하지 않|보장하지 않|연구용|관찰 범위/u;
 const uncertain=new Set(['withheld','unconfirmed','not_established','observed','presence_only','hidden_only','evaluated_empty','evaluated_withheld','withheld_context']);
 const presentationOnly=new Set(['source_ended','newly_observed']);
@@ -25,7 +28,9 @@ const presentationOnly=new Set(['source_ended','newly_observed']);
  * substantive claim with an unresolved assessment stays out of the prose excerpt;
  * structured verified facts are retained independently below. No inversion of status. */
 export function editorialProseExcerpts(text:readonly string[]):string[]{
- return distinct(text.flatMap(p=>p.split(/(?<=[.!?])\s+(?=[가-힣A-Z0-9])|\n+/u)).map(x=>x.trim()).filter(x=>x&&!statusOnly.test(x)).map(everyday));
+ const trusted=selectExpertRealityParagraphs(text);
+ if(trusted.length)return distinct([...trusted,...text.filter(s=>limitation.test(s))]);
+ return distinct(text.flatMap(p=>p.split(/(?<=[.!?])\s+(?=[가-힣A-Z0-9])|\n+/u)).map(x=>x.trim()).filter(x=>x&&(!statusOnly.test(x)||limitation.test(x))).map(everyday));
 }
 const semanticKeys=['meaning','meaningState','state','reason','explanation','conditions','risks','certainty','direction','action','scope','polarity','predicate'] as const;
 function finding(x:Row){
@@ -74,15 +79,30 @@ export function projectEditorialContentV1(preview:Preview):Preview{
  if(!source.evidence.some(e=>e.rows.some(bound)))return preview;
  if(!source.evidence.some(e=>e.rows.some(native)))throw Error('EDITORIAL_NATIVE_TEXT_REQUIRED');
  const entries=new Map<string,Row[]>();
+ const withheld=new Set(source.evidence.flatMap(e=>e.rows.filter(r=>native(r)&&r.root===true&&r.state==='withheld').map(r=>r.engineChapter)));
  for(const entry of source.evidence){
   const selected:Row[]=[];
   for(const r of entry.rows){
+   if(withheld.has(r.engineChapter)){
+    if(native(r)&&r.root===true&&r.state==='withheld')selected.push({engineChapter:r.engineChapter,title:r.title,state:'withheld',limits:(r.paragraphs as string[]).filter(s=>limitation.test(s))});
+    continue;
+   }
    if(native(r)){
-    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),paragraphs:editorialProseExcerpts(r.paragraphs as string[])});continue;
+    const exact=selectExpertRealityParagraphs(r.paragraphs as string[]);
+    // The approved event facts travel via bound timing fields. Do not give the model canned timing/actions to copy.
+    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),state:r.state,coverage:r.coverage,paragraphs:exact.length?exact.filter(s=>s.startsWith('[왜] ')||s.startsWith('[주의] ')):editorialProseExcerpts(r.paragraphs as string[]),limits:(r.paragraphs as string[]).filter(s=>limitation.test(s)&&!exact.includes(s))});continue;
    }
    if(!bound(r))continue;
    const ref=r.ref as Row,meta=r.metadata as Row,v=r.value,p=path(r),last=p.at(-1);
    const base={engineChapter:r.engineChapter,role:ref.role};
+   if(meta.claimType==='EXPERT_V11_PRODUCT_INTEGRATION'&&last==='timingMonths'){
+    const realityMonthlyPlan=editorialRealityMonthlyPlan(v);
+    if(realityMonthlyPlan.length)selected.push({...base,realityMonthlyPlan});continue;
+   }
+   if(meta.claimType==='EXPERT_V11_PRODUCT_INTEGRATION'&&last==='timing'){
+    const realityHighlights=editorialRealityHighlights(v);
+    if(realityHighlights.length)selected.push({...base,realityHighlights});continue;
+   }
    if(last==='findings'){
     const findings=rows(v).map(finding).filter((x):x is NonNullable<typeof x>=>!!x);
     if(findings.length)selected.push({...base,findings:distinct(findings)});continue;
