@@ -1,1 +1,1 @@
-Provider rejected disabled reasoning before inference. Run the authorized one-model request using endpoint defaults.
+One-shot editorial verification: restart after fixture timeout, zero provider calls on timed-out run.
