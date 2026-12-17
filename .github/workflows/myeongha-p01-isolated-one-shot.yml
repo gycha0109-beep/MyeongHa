@@ -17,7 +17,6 @@ jobs:
     environment: myeongha-editorial-test
     env:
       P01_ENGINE_COMMIT: c6c9074b3f31acf43e34418392308d79122c6e0a
-      P01_ENGINE_ROOT: ${{ runner.temp }}/saju-p01
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,6 +28,8 @@ jobs:
       - name: Build pinned engine and test editorial rules
         run: |
           set -euo pipefail
+          export P01_ENGINE_ROOT="$RUNNER_TEMP/saju-p01"
+          echo "P01_ENGINE_ROOT=$P01_ENGINE_ROOT" >> "$GITHUB_ENV"
           git clone --no-checkout https://github.com/gycha0109-beep/Saju.git "$P01_ENGINE_ROOT"
           git -C "$P01_ENGINE_ROOT" checkout --detach "$P01_ENGINE_COMMIT"
           (cd "$P01_ENGINE_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npx vitest run test/expert-reality-event-timing.test.ts)
