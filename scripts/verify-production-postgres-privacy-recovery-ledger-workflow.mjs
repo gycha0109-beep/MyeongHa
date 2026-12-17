@@ -85,6 +85,10 @@ for (const fragment of [
   'verify-previous-privacy-ledger-snapshot-overlap.sh',
   'PREVIOUS_LEDGER_ARTIFACT_DIR',
   'snapshot_overlap: $overlap[0]',
+  'PREDECESSOR_UNAVAILABLE_NEW_BACKUP_WINDOW',
+  'shared_memory_absent',
+  'shared_memory_ready',
+  'Shared-memory deletion capture schema partially installed or disabled',
   'validate-postgres-privacy-ledger-snapshot-overlap.mjs',
   'sha256sum -c',
 ]) {
@@ -99,6 +103,8 @@ for (const fragment of [
   'timestamp(artifact.created_at) >= startedAt',
   'timestamp(artifact.created_at) <= endedAt',
   'if (candidates.length !== 1) fail();',
+  'backupCutoff > jobEnd',
+  'allArtifactsUnavailable',
 ]) {
   requireFragment('predecessorSelection', fragment);
 }
@@ -297,3 +303,22 @@ for (const identifier of [
 console.log(
   'MyeongHa PostgreSQL privacy recovery ledger authority PASS: encrypted captured-window source is authoritative only through captured-at; reconciliation and DR remain fail-closed.',
 );
+
+for (const sharedMemorySourceMode of ['DEPLOYED', 'NOT_DEPLOYED']) {
+  const result = buildPrivacyRecoveryLedgerManifest({
+    ...args, rawSource: { ...rawSource, sharedMemorySourceMode },
+  });
+  if (result.summary.sharedMemorySourceMode !== sharedMemorySourceMode) {
+    throw new Error('Shared-memory deployment state must be preserved in the public summary.');
+  }
+}
+for (const raw of [
+  { ...rawSource, sharedMemorySourceMode: 'PARTIAL' },
+  { ...rawSource, sharedMemorySourceMode: 'NOT_DEPLOYED',
+    events: [{ type: 'SHARED_MEMORY_NOTE_DELETED' }] },
+]) {
+  let rejected = false;
+  try { buildPrivacyRecoveryLedgerManifest({ ...args, rawSource: raw }); }
+  catch (error) { rejected = /shared-memory source/u.test(String(error)); }
+  if (!rejected) throw new Error('Invalid shared-memory source evidence must fail closed.');
+}

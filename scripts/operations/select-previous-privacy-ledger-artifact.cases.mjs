@@ -122,3 +122,32 @@ test('job/upload timestamp ordering must be internally consistent', () => {
     }],
   }] } }));
 });
+
+test('unavailable predecessor may restart only after a strictly newer backup cutoff', () => {
+  const missing = { total_count: 0, artifacts: [] };
+  const expired = { total_count: 1, artifacts: [{ ...currentArtifact, expired: true }] };
+  for (const artifactReply of [missing, expired]) {
+    const result = selectPreviousPrivacyLedgerArtifact(evidence({
+      artifactReply, newBackupCompletedAt: '2026-11-08T00:00:00Z',
+    }));
+    assert.deepEqual(result, {
+      runId: RUN_ID, artifactId: null,
+      unavailablePredecessorCompletedAt: '2026-11-07T17:01:01.000Z',
+    });
+    for (const newBackupCompletedAt of ['2026-11-07T17:01:01Z', '2026-11-07T17:00:00Z', 'invalid']) {
+      rejected(evidence({ artifactReply, newBackupCompletedAt }));
+    }
+  }
+});
+test('new backup cannot bypass ambiguous, malformed, live older, or partial evidence', () => {
+  const newBackupCompletedAt = '2026-11-08T00:00:00Z';
+  for (const artifactReply of [
+    { total_count: 1, artifacts: [olderArtifact] },
+    { total_count: 2, artifacts: [currentArtifact, { ...currentArtifact, id: 13582736762 }] },
+    { total_count: 1, artifacts: [{ ...currentArtifact, expired: true, workflow_run: { id: 7 } }] },
+    { total_count: 1, artifacts: [] },
+  ]) rejected(evidence({ artifactReply, newBackupCompletedAt }));
+  rejected(evidence({ newBackupCompletedAt, artifactReply: { total_count: 0, artifacts: [] },
+    jobReply: { total_count: 1, jobs: [{ ...latestJob, steps: [] }] } }));
+  assert.equal(selectPreviousPrivacyLedgerArtifact(evidence({ newBackupCompletedAt })).artifactId, currentArtifact.id);
+});
