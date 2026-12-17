@@ -1,3 +1,5 @@
+import {SAJU_REALITY_FRESH_WRITING_V2,validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
+import {SAJU_REALITY_READING_LANGUAGE_V1} from './saju-reality-reading-language-v1.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getEditorialProductV2, SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
@@ -169,7 +171,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
  const items=[...unique.values()];
  const packed=dictionary?.finish(items.map(x=>x.data as EvidenceLink));
  const modelEvidence=packed?items.map((x,i)=>({id:x.id,data:packed.data[i]})):items;
- const system=[preview.system,
+ const system=[preview.system,SAJU_REALITY_READING_LANGUAGE_V1,SAJU_REALITY_FRESH_WRITING_V2,
 
  ...(packed?.sharedCount?['자료의 $sharedEvidence 값은 sharedEvidence 사전의 같은 이름 항목 전체를 뜻한다. 사전의 참조도 같은 방식으로 읽는다. 각 목차의 E 식별자에 연결된 내용을 활용한다.']:[]),
 
@@ -204,7 +206,7 @@ export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,p
   if(invalid.length)console.error('EDITORIAL_OUTPUT_VALIDATION_DETAIL '+JSON.stringify({productId:p.id,sectionId:s.id,invalidFields:invalid,internalTerms:invalid.filter(k=>{const v=x[k];return typeof v==='string'?internal.test(v):Array.isArray(v)&&v.some(z=>typeof z==='string'&&internal.test(z));})}));
   ensure(prose(x.summary)&&prose(x.keyPoint)&&prose(x.reflectionQuestion)&&Array.isArray(x.paragraphs)&&x.paragraphs.length>0&&x.paragraphs.every(prose)&&Array.isArray(x.evidenceIds),'EDITORIAL_OUTPUT_SECTION');
    const months=requested.find(y=>y.id===s.id)?.monthOutline;
-   if(months){const ps=x.paragraphs as string[];let previous=-1;for(const month of months){const index=ps.findIndex((text,i)=>i>previous&&text.trimStart().startsWith(month)&&!/^\d/u.test(text.trimStart().slice(month.length,month.length+1)));ensure(index>=0,'EDITORIAL_OUTPUT_MONTH_COVERAGE');previous=index;}}
+   if(months)ensure(validateDistinctRealityMonths(x.paragraphs as string[],months),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
   const permitted=prompt.allowed.get(s.id)??[];
   ensure(x.evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(x.evidenceIds).size===x.evidenceIds.length&&(permitted.length===0||x.evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
   return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],evidenceIds:[...new Set((x.evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
@@ -230,7 +232,7 @@ export async function generatePreparedCustomerEditorialManuscript(preview:Custom
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
  const returned=performance.now();
  let manuscript:CustomerEditorialManuscript;
- try{manuscript=admitCustomerEditorialOutput(preview,prompt,output)}catch(e){if(e instanceof Error&&['EDITORIAL_OUTPUT_OUTLINE','EDITORIAL_OUTPUT_SECTION','EDITORIAL_OUTPUT_EVIDENCE'].includes(e.message))throw new CustomerEditorialOutputRejected(e.message);throw e;}
+ try{manuscript=admitCustomerEditorialOutput(preview,prompt,output)}catch(e){if(e instanceof Error&&['EDITORIAL_OUTPUT_OUTLINE','EDITORIAL_OUTPUT_SECTION','EDITORIAL_OUTPUT_EVIDENCE','EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT'].includes(e.message))throw new CustomerEditorialOutputRejected(e.message);throw e;}
  observe?.({promptMs,providerMs:returned-prepared,validationMs:performance.now()-returned,promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user),...prompt.evidenceMetrics});
  return manuscript;
 }

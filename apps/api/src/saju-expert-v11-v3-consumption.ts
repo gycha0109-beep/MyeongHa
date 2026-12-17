@@ -2,7 +2,7 @@ import { readFileSync,existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expertV11Digest,type FieldRef,type Json,type Panel } from './saju-expert-v11-service-adapter.js';
-import { admitExpertV11Product,expertV11Sections,requireExpertV11,type VerifiedExpertV11Consumption,type ExpertV11Chart } from './saju-expert-v11-consumption.js';
+import { admitExpertV11Product,expertV11Sections,editorialPanelSourceState,canReadEditorialPanelProse,requireExpertV11,type VerifiedExpertV11Consumption,type ExpertV11Chart } from './saju-expert-v11-consumption.js';
 import { checkV3Header,type V3ArchiveOpen,type V3Header } from './saju-expert-v11-v3-archive.js';
 import { v3PacketBytes,EXPERT_V11_V3_VERSION,type V3Reader } from './saju-expert-v11-v3-adapter.js';
 type Unit=VerifiedExpertV11Consumption['units'][number];
@@ -14,7 +14,9 @@ class Missing extends Error{constructor(readonly hash:string){super('EXPERT_V11_
 function stateOf(s:string):Unit['state']{
  switch(s){
  case 'established':case 'limited':case 'mixed':case 'conflicted':case 'conditional':case 'conditional_or_conflicted':case 'not_established':case 'withheld':return s;
- case 'bounded':case 'bounded_application_only':return 'limited';
+ case 'clear': return 'established';
+ case 'bounded': return 'limited';
+ case 'bounded_application_only':return 'limited';
  case 'source_linked_conditional':return 'conditional';
  default:throw Error('EXPERT_V11_SOURCE_STATE_UNSUPPORTED');
  }
@@ -141,11 +143,11 @@ export async function projectV3Source(input:V3ArchiveOpen,header:V3Header,cacheD
    function visit(p:Panel,id:string){
     requireExpertV11(p.unresolvedClaimRefs.length===0&&p.claimRefs.every(r=>r.role==='subject'),'EXPERT_V11_V3_PANEL_SOURCE');
     for(const binding of p.pairEvidence){const chart=charts.find(x=>x.personRef===binding.personRef&&x.snapshotId===binding.snapshotId);requireExpertV11(chart&&binding.unresolvedClaimRefs.length===0&&binding.claimRefs.every(r=>r.role===chart.role),'EXPERT_V11_V3_PAIR_EVIDENCE_SCOPE')}
-    const sourceState=p.meaningState??p.state,state=stateOf(sourceState),refs=[...p.claimRefs,...p.pairEvidence.flatMap(e=>e.claimRefs),...(id===row.id?typedRefs:[])];
+    const sourceState=editorialPanelSourceState(p),state=stateOf(sourceState),refs=[...p.claimRefs,...p.pairEvidence.flatMap(e=>e.claimRefs),...(id===row.id?typedRefs:[])];
     const evidenceIds=ids(refs);
     requireExpertV11(evidenceIds.length||state==='withheld'||state==='not_established','EXPERT_V11_V3_PANEL_WITHOUT_EVIDENCE');
-    units.push({id,title:p.title,perspective:p.pairEvidence.length?'pair':'subject',origin:p.id,state,sourceState,reason:null,evidenceIds,unitRefs:[expertV11Digest(p.nativePanelRef)],limits:id===row.id?[row.limit]:[],sourceText:!q.target&&(state==='limited'||state==='established')?p.paragraphs:[]});
-    p.children.forEach((child,i)=>visit(child,id+'/'+i));
+    units.push({id,title:p.title,perspective:p.pairEvidence.length?'pair':'subject',origin:p.id,state,sourceState,reason:null,evidenceIds,unitRefs:[expertV11Digest(p.nativePanelRef)],limits:id===row.id?[row.limit]:[],sourceText:!q.target&&evidenceIds.length>0&&canReadEditorialPanelProse(sourceState)?p.paragraphs:[]});
+    if(state!=='withheld')p.children.forEach((child,i)=>visit(child,id+'/'+i));
    }
    visit(chapter.panel,row.id);
    // v3 exposes selected chapter pair evidence, not arbitrary compatibility panels.
