@@ -69,7 +69,7 @@ function validate(raw,input){
  }catch{return 'not_passed';}
 }
 async function main(){
- assert(id.test(run)&&process.env.GITHUB_REPOSITORY===repo&&process.env.GITHUB_REF==='refs/heads/'+branch&&process.env.GITHUB_RUN_ATTEMPT==='1'&&token);
+ assert(id.test(run)&&process.env.GITHUB_REPOSITORY===repo&&process.env.GITHUB_REF==='refs/heads/main'&&process.env.GITHUB_WORKFLOW_REF===repo+'/.github/workflows/myeongha-p2-protected-launch.yml@refs/heads/main'&&process.env.GITHUB_RUN_ATTEMPT==='1'&&token);
  if(!apiKey){console.error('Existing OPENROUTER_API_KEY is not available to this job. Zero API calls.');process.exitCode=2;return;}
  const keys=generateKeyPairSync('rsa',{modulusLength:3072});
  await publish('input-pub',{key:keys.publicKey.export({type:'spki',format:'pem'}),run});
