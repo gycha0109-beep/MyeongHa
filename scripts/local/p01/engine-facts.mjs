@@ -28,11 +28,11 @@ export async function verifiedInput(birth, engineRoot){
   const t={mode:'isolated_test_only',issuer:'engine-test',audience:'service-test',keyId:'delivery-test',requestAuthorityId:'request-test',requestKeyId:'request-key-test',engineCommit,engineVersion:'expert-v11-product-integration.1',verificationKey:ek.publicKey,requestVerificationKey:rk.publicKey};
   const q={version:e.SERVICE_REQUEST_VERSION,mode:'isolated_service_delivery',requestId:'p01-sample-request',attemptId:'p01-sample-attempt',requesterRef:'sample-person',referenceDateTime:'2026-12-17T12:07:44.000Z',period:{startMonth:{year:2027,month:1},monthCount:12},subject:{personRef:'sample-person',birthRevisionId:'sample-revision',birth},domains:['wealth','romance'],chapters:chapterIds};
   const a=e.authorizeServiceRequest(q,t,rk.privateKey);
-  const {delivery}=await e.generateStoredServiceDelivery(q,t,a,ek.privateKey,()=>true,join(dir,'delivery'));
+  const {delivery,archive}=await e.generateStoredServiceDelivery(q,t,a,ek.privateKey,()=>true,join(dir,'delivery'));
   assert(e.verifyServiceReceipt(delivery.receipt,q,t,a));
   const reader=e.openServiceDeliveryReader(delivery.receipt,q,t,a,h=>delivery.packets.get(h));
   assert(reader.periodFrames('subject').scenarios.every(p=>p.fullCoverage));
-  const exact=e.openVerifiedServiceDelivery(delivery.receipt,delivery.packets,delivery.archive,q,t,a);
+  const exact=e.openVerifiedServiceDelivery(delivery.receipt,delivery.packets,archive,q,t,a);
   const domains=chapterIds.map(chapter=>{
    const p=reader.selectChapter(chapter).panel;
    for(const ref of p.claimRefs)assert(reader.resolveMetadata(chapter,ref).indexVerified);
