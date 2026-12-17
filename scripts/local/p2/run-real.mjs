@@ -91,7 +91,7 @@ async function main(){
  assert(Buffer.byteLength(data)<220000);
  // COMMIT LATCH: a GITHUB_TOKEN rest write to a fresh path is exclusive; never retry provider requests.
  await publish('call-started',{run,model});
- const body={model,messages:[{role:'system',content:system},{role:'user',content:data}],temperature:0.35,max_tokens:6000,stream:false,response_format:{type:'json_object'},reasoning:{enabled:false},provider:{allow_fallbacks:false,data_collection:'deny',zdr:true,require_parameters:true,max_price:{prompt:0.25,completion:0.75}}};
+ const body={model,messages:[{role:'system',content:system},{role:'user',content:data}],temperature:0.35,max_tokens:9000,stream:false,response_format:{type:'json_object'},provider:{allow_fallbacks:false,data_collection:'deny',zdr:true,require_parameters:true,max_price:{prompt:0.25,completion:0.75}}};
  const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(150000)});
  const wire=await response.json();
  const raw=wire?.choices?.[0]?.message?.content;
