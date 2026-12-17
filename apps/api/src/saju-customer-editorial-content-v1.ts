@@ -29,7 +29,7 @@ const presentationOnly=new Set(['source_ended','newly_observed']);
  * structured verified facts are retained independently below. No inversion of status. */
 export function editorialProseExcerpts(text:readonly string[]):string[]{
  const trusted=selectExpertRealityParagraphs(text);
- if(trusted.length)return distinct([...trusted,...text.filter(s=>limitation.test(s))]);
+ if(trusted.length)return distinct([...trusted,...text.filter(s=>limitation.test(s)&&!s.startsWith('[주의] ')&&!s.startsWith('[행동] '))]);
  return distinct(text.flatMap(p=>p.split(/(?<=[.!?])\s+(?=[가-힣A-Z0-9])|\n+/u)).map(x=>x.trim()).filter(x=>x&&(!statusOnly.test(x)||limitation.test(x))).map(everyday));
 }
 const semanticKeys=['meaning','meaningState','state','reason','explanation','conditions','risks','certainty','direction','action','scope','polarity','predicate'] as const;
@@ -90,7 +90,7 @@ export function projectEditorialContentV1(preview:Preview):Preview{
    if(native(r)){
     const exact=selectExpertRealityParagraphs(r.paragraphs as string[]);
     // The approved event facts travel via bound timing fields. Do not give the model canned timing/actions to copy.
-    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),state:r.state,coverage:r.coverage,paragraphs:exact.length?exact.filter(s=>s.startsWith('[왜] ')||s.startsWith('[주의] ')):editorialProseExcerpts(r.paragraphs as string[]),limits:(r.paragraphs as string[]).filter(s=>limitation.test(s)&&!exact.includes(s))});continue;
+    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),state:r.state,coverage:r.coverage,paragraphs:exact.length?exact.filter(s=>s.startsWith('[왜] ')):editorialProseExcerpts(r.paragraphs as string[]),limits:(r.paragraphs as string[]).filter(s=>limitation.test(s)&&!exact.includes(s))});continue;
    }
    if(!bound(r))continue;
    const ref=r.ref as Row,meta=r.metadata as Row,v=r.value,p=path(r),last=p.at(-1);

@@ -1,0 +1,53 @@
+name: MyeongHa P2 real editorial one-shot
+on:
+  push:
+    branches: ['dot/p2-editorial-real']
+    paths: ['.github/p2-editorial-one-shot.trigger']
+permissions:
+  contents: write
+concurrency:
+  group: myeongha-p2-editorial-one-shot
+  cancel-in-progress: false
+jobs:
+  call:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/dot/p2-editorial-real'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      deployment: false
+    env:
+      P2_ENGINE_SHA: e825ef27d0d5983f0e633e9bb1ff5fe9b1677c96
+      P2_ENGINE_TREE: 9e861c302371ba78e7fdb331ba07cbba177cb490
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Verify pinned engine and editorial changes
+        run: |
+          set -euo pipefail
+          export P2_ENGINE_ROOT="$RUNNER_TEMP/saju-p2"
+          echo "P2_ENGINE_ROOT=$P2_ENGINE_ROOT" >> "$GITHUB_ENV"
+          git clone --no-checkout https://github.com/gycha0109-beep/Saju.git "$P2_ENGINE_ROOT"
+          git -C "$P2_ENGINE_ROOT" checkout --detach "$P2_ENGINE_SHA"
+          test "$(git -C "$P2_ENGINE_ROOT" rev-parse 'HEAD^{tree}')" = "$P2_ENGINE_TREE"
+          (cd "$P2_ENGINE_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npx vitest run test/expert-reality-event-timing.test.ts)
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npx vitest run apps/api/src/saju-expert-v11-reality-paragraphs.test.ts apps/api/src/saju-reality-editorial-timing-v2.test.ts apps/api/src/saju-customer-editorial-content-v1.test.ts
+      - name: Call the exact OpenRouter model once on encrypted private input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node scripts/local/p2/run-real.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: p2-editorial-response-encrypted
+          path: ${{ runner.temp }}/myeongha-p2.cipher.json
+          if-no-files-found: ignore
+          retention-days: 2

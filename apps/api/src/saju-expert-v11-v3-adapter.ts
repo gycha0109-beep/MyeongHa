@@ -14,8 +14,8 @@ import { createV3JobSpool,recordV3EnginePid } from './saju-expert-v11-v3-spool.j
 // Separate local opt-in, with independent exact commit/tree verification.
 const realityPreview=process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_LOCAL_REALITY_ENGINE==='explicit-local-only';
 export const V3_INDEXED_LOCAL=process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_LOCAL_INDEXED_ENGINE==='explicit-local-only';
-export const EXPERT_V11_V3_PIN = V3_INDEXED_LOCAL?'e019b3635f5519bfcdd62f0797fec9b3af00e249':realityPreview?'c6c9074b3f31acf43e34418392308d79122c6e0a':'1645af4aa896337d53aab88da3ff325182b4a9e0';
-export const EXPERT_V11_V3_TREE = V3_INDEXED_LOCAL?'915ccc8bcf020c332e73c2bbd61b05fac68602d9':realityPreview?'03d798647952f1b937514639321384745a60d082':'3f89fa52677a6fca9317df9f7cdff8ebb62505b4';
+export const EXPERT_V11_V3_PIN = V3_INDEXED_LOCAL?'e019b3635f5519bfcdd62f0797fec9b3af00e249':realityPreview?'e825ef27d0d5983f0e633e9bb1ff5fe9b1677c96':'1645af4aa896337d53aab88da3ff325182b4a9e0';
+export const EXPERT_V11_V3_TREE = V3_INDEXED_LOCAL?'915ccc8bcf020c332e73c2bbd61b05fac68602d9':realityPreview?'9e861c302371ba78e7fdb331ba07cbba177cb490':'3f89fa52677a6fca9317df9f7cdff8ebb62505b4';
 export const EXPERT_V11_V3_VERSION = 'myeongha-expert-v11-service-delivery-v3' as const;
 export const EXPERT_V11_V3_REQUEST = 'myeongha-expert-v11-service-request-v1' as const;
 export const EXPERT_V11_V3_PACKET_LIMIT = 131072;

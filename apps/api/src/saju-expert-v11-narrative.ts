@@ -64,10 +64,12 @@ const perspectiveText = {
 const realityTags = ['결론', '왜', '시기', '행동', '주의'] as const;
 export function selectExpertRealityParagraphs(sourceText: readonly string[]): string[] {
   // Only accept one complete block from verified engine source; never promote chat or editorial input.
-  for (let start = 0; start <= sourceText.length - realityTags.length; start++) {
-    const block = sourceText.slice(start, start + realityTags.length);
+  for (let start = 0; start <= sourceText.length - 3; start++) {
+    const legacyExtra=sourceText[start+3]?.startsWith('[행동] ')||sourceText[start+3]?.startsWith('[주의] ');
+    const block = sourceText.slice(start, start + (legacyExtra?5:3));
+    if(legacyExtra&&block.length!==5)continue;
     if (block.every((line, i) => line.startsWith('[' + realityTags[i] + '] ')
-      && line.length <= 1200 && !/[\r\n\u0000-\u0008]/u.test(line)
+      && !/[\r\n\u0000-\u0008]/u.test(line)
       && line.length > realityTags[i]!.length + 3)) return block;
   }
   return [];
