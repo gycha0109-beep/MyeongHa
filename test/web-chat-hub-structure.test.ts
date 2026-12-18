@@ -227,24 +227,24 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
     const home = `${homeHtml}\n${homePage}`;
 
     expect(room).toContain('class="product-page character-room character-room-v2"');
-    expect(room).toContain('href="narrative.html" aria-current="page"');
+    expect(room).not.toContain('href="narrative.html"');
     expect(roomHtml).toContain('<body hidden inert');
-    expect(roomHtml).toContain('content="0; url=narrative.html"');
+    expect(roomHtml).toContain('content="0; url=reading.html"');
     expect(room).not.toContain('conversation-room-header');
     expect(room).not.toContain('대화로 돌아가기');
-    expect(home).toContain('href="narrative.html">전문 해설</a>');
-    expect(home).toContain('href="narrative.html">전문 해설 둘러보기');
+    expect(home).not.toContain('href="narrative.html"');
+    expect(home).toContain('href="reading.html#saju-design-products-title">전문 해설 둘러보기');
     expect(home).not.toContain('href="chat-hub.html"');
     // The redundant Home recent-chat placeholder was intentionally removed.
     // Conversation remains hidden under the current main release policy.
     // Preserve main's existing specialist reading destination.
     expect(home).not.toContain('대화 보러 가기');
     expect(home).not.toContain('mhx-recent-card');
-    expect(home).toContain('href="narrative.html">전문 해설 보기');
+    expect(home).toContain('href="reading.html#saju-design-products-title">전문 해설 보기');
     expect(home).not.toContain('chat.html?character=');
     expect(home).not.toContain('threadId=');
-    expect(reading).toContain('href="narrative.html">전문 해설</a>');
-    expect(records).toContain('href="narrative.html">전문 해설</a>');
+    expect(reading).not.toContain('href="narrative.html"');
+    expect(records).not.toContain('href="narrative.html"');
   });
 
   it('rejects the legacy client-authored Saju Reading continuation claim', async () => {

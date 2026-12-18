@@ -35,9 +35,9 @@ describe('Records v2 product surface', () => {
     expect(js).not.toContain('function setupTabs()');
   });
 
-  it('keeps all five global destinations coherent', async () => {
+  it('keeps the four public global destinations coherent', async () => {
     const html = await readFile(web('records.html'), 'utf8');
-    for (const href of ['hall.html', 'reading.html', 'narrative.html', 'records.html', 'my.html']) {
+    for (const href of ['hall.html', 'reading.html', 'records.html', 'my.html']) {
       expect(html).toContain(`href="${href}"`);
     }
     expect(html).toContain('href="records.html" aria-current="page"');
@@ -77,7 +77,7 @@ describe('mobile web width integration', () => {
 
   it('does not route generic My conversation navigation into one Character Room', async () => {
     const html = await readFile(web('my.html'), 'utf8');
-    expect(html).toContain('href="narrative.html">전문 해설</a>');
+    expect(html).not.toContain('href="narrative.html"');
     expect(html).not.toContain('href="chat-hub.html">대화</a>');
     expect(html).not.toContain('href="chat.html">대화</a>');
   });
