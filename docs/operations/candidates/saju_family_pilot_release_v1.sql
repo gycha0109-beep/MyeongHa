@@ -1,4 +1,4 @@
--- Review-only additive candidate. Run only after the family pilot base migration.
+-- Review-only additive candidate. Run only after the pilot base and native reservation migrations.
 -- Explicit allowlist: only an operator can bind a release ref to a single invite.
 begin;
 alter table saju_family_pilot_private.invites
@@ -22,6 +22,8 @@ as $$
    and p_engine_proof_hash ~ '^[a-f0-9]{64}$'
    and i.redeem_until>statement_timestamp()
    and i.attempt_at>=statement_timestamp()-interval '10 minutes'
+   and i.source_prepared_hash is not null and i.source_native_hash is not null
+   and i.source_proof_expires_at=p_proof_expires_at
    and p_proof_expires_at>statement_timestamp()
    and p_proof_expires_at<=statement_timestamp()+interval '10 minutes'
    and exists (select 1 from public.subjects s where s.id=p_subject
