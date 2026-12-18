@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/.env
+**/.env.*
+**/dist
+**/build
+**/.wrangler
+**/*.pem
+**/*.key
+**/*.p12
+**/private
+**/tmp
