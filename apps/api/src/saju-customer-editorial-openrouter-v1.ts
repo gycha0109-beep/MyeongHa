@@ -18,7 +18,7 @@ function structuredFormat(user:string){
  const citations=array(evidenceIds.length?{type:'string',enum:evidenceIds}:string);
  const isNotes=Array.isArray(p.fragments);
  const schema=isNotes?object({notes:array(object({evidenceIds:citations,text:string}))}):
-  object({sections:array(object({id:{type:'string',enum:sectionIds},summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),evidenceIds:citations}))});
+  object({sections:array(object({id:{type:'string',enum:sectionIds},summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),...(p.chapterBasis===true?{basis:string}:{}),evidenceIds:citations}))});
  return {type:'json_schema',json_schema:{name:isNotes?'editorial_notes':'customer_editorial_report',strict:true,schema}};
 }
 /** Explicit local synthetic UI only; no real customer data, production composition,

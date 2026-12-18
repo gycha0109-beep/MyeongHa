@@ -108,7 +108,7 @@ const ids = new Set<string>(NARRATIVE_SPECIALTIES.map(x=>x[0]));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const NARRATIVE_JOB_STATES = ['waiting_source','queued','leased','generating','validating','ready','retryable_failed','held','terminal_failed','revoked','deleted'] as const;
 export const EXPERT_V11_PREVIEW = 'expert_v11_preview' as const;
-export type NarrativeReaderSection = {id:string;paragraphs:string[];title?:string;state?:string;perspective?:string;evidenceCount?:number;summary?:string;keyPoint?:string;reflectionQuestion?:string};
+export type NarrativeReaderSection = {id:string;paragraphs:string[];title?:string;state?:string;perspective?:string;evidenceCount?:number;summary?:string;keyPoint?:string;reflectionQuestion?:string;basis?:string};
 export type NarrativeRetention = Readonly<{issuedAt:string;expiresAt:string;expired:boolean;pdfAvailable:boolean;notices:readonly {daysBefore:number;deliveredAt:string}[]}>;
 export const READING_RETENTION_DISCLOSURE='신규 해설서는 발급 완료일부터 1년간 온라인 보관되며, 만료 후 서버의 완성본이 파기되어 열람·다운로드가 종료됩니다. 보관기간 중 PDF는 무료로 횟수 제한 없이 다운로드할 수 있고, 다운로드한 PDF는 기간 제한 없이 개인 소장할 수 있습니다. 만료 30일·7일·1일 전에 이메일과 서비스 내 알림으로 안내합니다. 기존 구매 조건과 법정 환불 권리는 변경되지 않습니다.';
 export const READING_RETENTION_REMINDER='소중한 사주 해설서의 온라인 보관기간이 곧 종료됩니다. PDF로 저장하시면 언제든 다시 읽어보실 수 있습니다.';
@@ -279,7 +279,7 @@ export function projectExpertV11Preview(data:SajuNarrativeReaderResponseV1,item:
    if(s.id!==expected.id||s.title!==expected.title||!nonempty(s.summary)||!nonempty(s.keyPoint)||!nonempty(s.reflectionQuestion)||
       !Array.isArray(s.paragraphs)||!s.paragraphs.length||!s.paragraphs.every(nonempty)||
       !Array.isArray(s.evidenceIds)||!s.evidenceIds.every(nonempty))return invalid();
-   return {id:expected.id,title:expected.title,paragraphs:s.paragraphs as string[],summary:s.summary,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion};
+   return {id:expected.id,title:expected.title,paragraphs:s.paragraphs as string[],summary:s.summary,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion,...(nonempty(s.basis)&&s.evidenceIds.length>0?{basis:s.basis}:{} )};
   });
  }
  if(item.editorialProductId!==undefined||period.monthCount!==1||!data.sections.length||data.sections.length>256)return invalid();

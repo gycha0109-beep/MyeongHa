@@ -76,11 +76,12 @@ describe('V1.1 isolated preview user boundary',()=>{
  it('renders the exact purchased editorial manuscript without exposing evidence metadata',()=>{
   const p=getEditorialProductV2('wealth.base');
   const owned={...v11,editorialProductId:p.id};
-  const editorial={version:'customer-editorial-writer-v1',productId:p.id,character:p.character,sourceHash:'a'.repeat(64),promptHash:'b'.repeat(64),previewOnly:true,maySell:false,sections:p.sections.map(s=>({id:s.id,title:s.title,summary:'핵심 결론',keyPoint:'핵심 문장',reflectionQuestion:'최근 경험은 어떠셨나요?',paragraphs:['개인 해설 본문'],evidenceIds:['a'.repeat(64)]}))};
+  const editorial={version:'customer-editorial-writer-v1',productId:p.id,character:p.character,sourceHash:'a'.repeat(64),promptHash:'b'.repeat(64),previewOnly:true,maySell:false,sections:p.sections.map(s=>({id:s.id,title:s.title,summary:'핵심 결론',keyPoint:'핵심 문장',reflectionQuestion:'최근 경험은 어떠셨나요?',paragraphs:['개인 해설 본문'],basis:'들어오는 돈과 손에 남는 돈을 따로 봤습니다.',evidenceIds:['a'.repeat(64)]}))};
   const artifact={...a,period:{monthCount:12},editorial};
   const result=projectExpertV11Preview({artifact,sections:[]},owned);
   expect(result.map(s=>s.id)).toEqual(p.sections.map(s=>s.id));
   expect(result[0]?.summary).toBe('핵심 결론');
+  expect(result[0]?.basis).toBe('들어오는 돈과 손에 남는 돈을 따로 봤습니다.');
   expect(result[0]).not.toHaveProperty('evidenceIds');
   expect(()=>projectExpertV11Preview({artifact,sections:[]},v11)).toThrow();
   expect(()=>projectExpertV11Preview({artifact:{...artifact,period:{monthCount:1}},sections:[]},owned)).toThrow();

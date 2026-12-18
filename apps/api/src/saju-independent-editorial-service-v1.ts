@@ -335,7 +335,7 @@ export class IndependentEditorialReader{
    requireExpertV11(character,'INDEPENDENT_PDF_CHARACTER');
    const {year,month}=x.body.period.startMonth,end=new Date(Date.UTC(year,month-1+x.body.period.monthCount-1,1));
    const periodLabel=x.body.productId==='year'?year+'년':x.body.productId==='month'?year+'년 '+month+'월':year+'년 '+month+'월 ~ '+end.getUTCFullYear()+'년 '+(end.getUTCMonth()+1)+'월';
-   const bytes=await renderPersonalReadingPdf({title:catalog.title,character,issuedAt:x.issuedAt,referenceAt:x.scope.spec.referenceDateTime,periodLabel,preview:true,sections:x.body.editorial.sections.map(s=>({title:s.title,summary:s.summary,paragraphs:s.paragraphs,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion}))},await readIsolatedPdfFont());
+   const bytes=await renderPersonalReadingPdf({title:catalog.title,character,issuedAt:x.issuedAt,referenceAt:x.scope.spec.referenceDateTime,periodLabel,preview:true,sections:x.body.editorial.sections.map(s=>({title:s.title,summary:s.summary,paragraphs:s.paragraphs,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion,...(s.basis?{basis:s.basis}:{})}))},await readIsolatedPdfFont());
    const again=await this.current(c,actor,id);requireExpertV11(same(again,x),'INDEPENDENT_SCOPE_CHANGED');return bytes;
   });
  }

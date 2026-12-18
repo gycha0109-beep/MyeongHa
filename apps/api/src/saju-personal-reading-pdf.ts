@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import {readFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 
-export type PersonalReadingSection={title:string;paragraphs:readonly string[];roleLabel?:string;summary?:string;keyPoint?:string;reflectionQuestion?:string};
+export type PersonalReadingSection={title:string;paragraphs:readonly string[];roleLabel?:string;summary?:string;keyPoint?:string;reflectionQuestion?:string;basis?:string};
 export type PersonalReadingDocument={
  title:string;character:string;issuedAt:string;referenceAt:string;periodLabel:string;
  preview:boolean;sections:readonly PersonalReadingSection[];
@@ -27,8 +27,8 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  doc.registerFont('reading',font).font('reading');
  const currentTypeface=()=>(doc as unknown as {_font:{font:{hasGlyphForCodePoint(c:number):boolean}}})._font.font;
  const glyphFont=currentTypeface();
- const labels=['명하','MYEONGHA','개인 소장용 해설서','전문 해설서','해설서 정보','해설 분야','담당 해설','발급일','분석 기준일','분석 기간','목차','시험용 미리보기 · 공식 발급본 아님','핵심 해석','스스로에게 묻는 질문','핵심 정리','계속','사주가 전하는 흐름, 당신만의 길을 비추는 해설서'];
- const all=[input.title,input.character,name,name+'\uC758 \uD575\uC2EC \uD574\uC11D',input.periodLabel,PERSONAL_PDF_NOTICE,...labels,...input.sections.flatMap(s=>[s.title,s.roleLabel??'',s.summary??'',s.keyPoint??'',s.reflectionQuestion??'',...s.paragraphs])];
+ const labels=['명하','MYEONGHA','개인 소장용 해설서','전문 해설서','해설서 정보','해설 분야','담당 해설','발급일','분석 기준일','분석 기간','목차','시험용 미리보기 · 공식 발급본 아님','핵심 해석','스스로에게 묻는 질문','이 사주의 근거','핵심 정리','계속','사주가 전하는 흐름, 당신만의 길을 비추는 해설서'];
+ const all=[input.title,input.character,name,name+'\uC758 \uD575\uC2EC \uD574\uC11D',input.periodLabel,PERSONAL_PDF_NOTICE,...labels,...input.sections.flatMap(s=>[s.title,s.roleLabel??'',s.summary??'',s.keyPoint??'',s.reflectionQuestion??'',s.basis??'',...s.paragraphs])];
  if(all.join('').length>1_000_000||all.some(s=>Array.from(s).some(ch=>!/[\r\n\t]/u.test(ch)&&!glyphFont.hasGlyphForCodePoint(ch.codePointAt(0)!))))throw Error('READING_PDF_GLYPH_UNAVAILABLE');
  // Use real regular and bold typefaces when installed. Never depend on a
  // platform font for correctness: the validated caller font remains the fallback.
@@ -120,11 +120,11 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
   if(!continued&&s.roleLabel){label(s.roleLabel,L,y,10,muted);y+=measure(s.roleLabel,10)+8}
  };
  // Explicit block pagination prevents clipped paragraphs and keeps callout labels with text.
- function block(content:string,kind:'body'|'summary'|'key'|'question'){
+ function block(content:string,kind:'body'|'summary'|'key'|'question'|'basis'){
   if(!content.trim())return;
-  const boxed=kind==='key'||kind==='question',pad=boxed?12:0,w=C-2*pad;
+  const boxed=kind==='key'||kind==='question'||kind==='basis',pad=boxed?12:0,w=C-2*pad;
   const size=kind==='key'?12:11.5,gap=5;
-  const title=kind==='key'?'핵심 해석':kind==='question'?'스스로에게 묻는 질문':'';
+  const title=kind==='key'?'핵심 해석':kind==='question'?'스스로에게 묻는 질문':kind==='basis'?'이 사주의 근거':'';
   let rest=Array.from(content);
   while(rest.length){
    const overhead=boxed?45:0;
@@ -157,6 +157,7 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
   if(s.keyPoint)block(s.keyPoint,'key');
   for(const p of s.paragraphs)block(p,'body');
   if(s.reflectionQuestion)block(s.reflectionQuestion,'question');
+  if(s.basis)block(s.basis,'basis');
  }
  // A summary is a verbatim extract of supplied key points, never an invented prediction.
  const keyPoints=input.sections.filter(s=>s.keyPoint?.trim());

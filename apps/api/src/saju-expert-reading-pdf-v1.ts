@@ -22,7 +22,7 @@ export function prepareExpertReadingPdfV1(body:ExpertV11Narrative,issuedAt:strin
   const manuscript=body.editorial;
   requireExpertV11(body.scope==='single'&&body.period.monthCount===12&&manuscript.character===specialty[1],'EXPERT_PDF_EDITORIAL_SCOPE');
   return {title:getEditorialProductV2(manuscript.productId).title,character,issuedAt,referenceAt,periodLabel,preview:true,
-   sections:manuscript.sections.map(s=>({title:s.title,summary:s.summary,paragraphs:s.paragraphs,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion}))};
+   sections:manuscript.sections.map(s=>({title:s.title,summary:s.summary,paragraphs:s.paragraphs,keyPoint:s.keyPoint,reflectionQuestion:s.reflectionQuestion,...(s.basis?{basis:s.basis}:{})}))};
  }
  const labels={subject:'첫째 명식',pair:'두 명식 비교',subject_to_target:'첫째 명식 → 둘째 명식',target_to_subject:'둘째 명식 → 첫째 명식'} as const;
  return {title:specialty[2]+' · '+(chapter?.title??'기본 해설'),character,issuedAt,referenceAt,periodLabel,preview:true,
