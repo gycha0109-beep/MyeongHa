@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {editorialProseExcerpts,monthlyObservations} from './saju-customer-editorial-content-v1.js';
+import {editorialProseExcerpts,monthlyObservations,projectEditorialContentV1} from './saju-customer-editorial-content-v1.js';
 describe('customer writing input',()=>{
  it('keeps actual meaning and removes unresolved research statements without reversing them',()=>{
   const input=['산출·표현이 불성립합니다. 역할·규범의 실제 작용이 확인됩니다.','2027년 4월 5일 병화가 강화됩니다. 시간 출처 종료는 역할 종료가 아닙니다.','외부 역할 요구와 준비 기능은 각각 국소적으로 확인되지만 전체 경로는 유보입니다.'];
@@ -17,4 +17,16 @@ it('preserves observed monthly spans across the actual Seoul calendar without tr
  expect(result.map(x=>x.month)).toEqual(['2026-12','2027-01']);
  expect(result.every(x=>x.state==='maintained')).toBe(true);
  expect(result[0]?.conditions).toEqual(['original condition']);
+});
+
+it('keeps a signed withheld-only chapter in the outline without promoting weaker material',()=>{
+ const chapter='romance.develop';
+ const preview={source:{sections:[{coverage:'linked',evidenceIds:['native','detail']}],evidence:[
+  {id:'native',rows:[{engineChapter:chapter,title:'관계 발전',root:true,state:'withheld',paragraphs:['이 관계의 진행은 판단할 수 없습니다.']}]},
+  {id:'detail',rows:[{engineChapter:chapter,ref:{path:['findings'],role:'subject'},metadata:{},value:[{state:'established',meaning:'긍정 단정 금지'}]}]},
+ ]}} as unknown as Parameters<typeof projectEditorialContentV1>[0];
+ const result=projectEditorialContentV1(preview);
+ expect(result.source.sections[0]?.evidenceIds).toEqual(['native']);
+ expect(result.source.evidence[0]?.rows[0]).toMatchObject({state:'withheld',paragraphs:[]});
+ expect(JSON.stringify(result)).not.toContain('긍정 단정 금지');
 });

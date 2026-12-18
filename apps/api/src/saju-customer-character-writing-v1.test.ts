@@ -3,6 +3,7 @@ import {SAJU_EDITORIAL_PRODUCTS_V2,getEditorialProductV2} from '../../../package
 import {getSajuCharacterFirstWritingV1,listSajuCharacterFirstWritingV1,SAJU_CHARACTER_FIRST_PERSONAS_V1} from '../../../packages/domain/src/saju-character-first-writing-v1.js';
 import {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 import {generateCustomerEditorialManuscript,loadCustomerEditorialQuestions,prepareCustomerEditorialPrompt,admitCustomerEditorialOutput} from './saju-customer-editorial-writer-v1.js';
+import {NO_MONTH_EVENT} from './saju-reality-editorial-timing-v2.js';
 import type {projectCustomerReadingSourceV1} from './saju-customer-reading-source-v1.js';
 
 type Source=ReturnType<typeof projectCustomerReadingSourceV1>;
@@ -77,7 +78,7 @@ describe('character-first saju catalog mapping',()=>{
 });
 
 describe('customer manuscript writer',()=>{
- const modelOutput=(user:string)=>({sections:(JSON.parse(user).sections as {id:string;evidenceIds:string[];monthOutline?:string[]}[]).map(s=>({id:s.id,summary:'일상의 선택을 돌아볼 수 있습니다.',keyPoint:'상황에 따른 선택을 살펴보세요.',reflectionQuestion:'최근에는 어떻게 판단하셨나요?',paragraphs:s.monthOutline?.map(m=>m+' — 자신의 생활을 돌아볼 만한 시기입니다.')??['확인 가능한 내용부터 살펴보겠습니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))});
+ const modelOutput=(user:string)=>({sections:(JSON.parse(user).sections as {id:string;evidenceIds:string[];monthOutline?:string[]}[]).map(s=>({id:s.id,summary:'일상의 선택을 돌아볼 수 있습니다.',keyPoint:'상황에 따른 선택을 살펴보세요.',reflectionQuestion:'최근에는 어떻게 판단하셨나요?',paragraphs:s.monthOutline?.map(m=>m+' — '+NO_MONTH_EVENT)??['확인 가능한 내용부터 살펴보겠습니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))});
  it('passes every approved outline and its questions to the shared writer',async()=>{
   const designs=loadCustomerEditorialQuestions();
   let sections=0;

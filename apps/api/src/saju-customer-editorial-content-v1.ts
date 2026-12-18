@@ -84,7 +84,7 @@ export function projectEditorialContentV1(preview:Preview):Preview{
   const selected:Row[]=[];
   for(const r of entry.rows){
    if(withheld.has(r.engineChapter)){
-    if(native(r)&&r.root===true&&r.state==='withheld')selected.push({engineChapter:r.engineChapter,title:r.title,state:'withheld',limits:(r.paragraphs as string[]).filter(s=>limitation.test(s))});
+    if(native(r)&&r.root===true&&r.state==='withheld')selected.push({engineChapter:r.engineChapter,title:r.title,state:'withheld',paragraphs:[],limits:(r.paragraphs as string[]).filter(s=>limitation.test(s))});
     continue;
    }
    if(native(r)){
