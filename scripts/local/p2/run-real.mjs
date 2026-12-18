@@ -60,6 +60,20 @@ export async function engineInput(birth,root){
  assert(kinds.includes('break')&&kinds.includes('harm')&&kinds.includes('clash')&&kinds.includes('combine'));
  return {year:2027,scope:'singleChart',timeZone:'Asia/Seoul',chapters:chaptersOut,months,contactKinds:kinds};
 }
+export function compactMonthlyEvidence(months){
+ const evidence={}, refs=new Map();
+ const compact=months.map(({month,facts})=>({month,refIds:facts.map(f=>{
+  const fingerprint=JSON.stringify(f);
+  if(!refs.has(fingerprint)){
+   const id='E'+(refs.size+1);
+   refs.set(fingerprint,id);evidence[id]=f;
+  }
+  return refs.get(fingerprint);
+ })}));
+ const payload=JSON.parse(JSON.stringify({evidence,months:compact}));
+ assert.deepEqual(payload.months.map(({month,refIds})=>({month,facts:refIds.map(id=>payload.evidence[id])})),months);
+ return payload;
+}
 function validate(raw,input){
  try{
   const r=JSON.parse(raw);
@@ -84,21 +98,22 @@ async function main(){
  SAJU_REALITY_READING_LANGUAGE_V1,SAJU_REALITY_FRESH_WRITING_V2,
  '한국어로 답한다. 태겸은 사업, 세연은 연애, 백헌은 재물을 말한다. 각 인물의 첫 문장은 실제 문제가 무엇인지 바로 짚는다. 연애는 한 사람의 명식으로 보는 내용이다. 상대방 감정이나 실제 사건으로 바꾸지 않는다.',
  '확정 근거가 없는 주제에서 그럴듯한 결말을 메우지 말고 범위를 한 번만 짚는다. 조건·제약을 답변 끝마다 면책 문구로 반복하지 않는다. 사업과 재물, 연애는 서로 다른 초점을 갖는다. 대응 조언도 서로 복제하지 않는다.',
- '월별 관찰은 날짜와 묶인 간지·십신·합충형파해다. effect:not_inferred는 구조 일치만 뜻한다. 그것만으로 사건, 성패, 성격을 단정하지 않는다. 이미 다룬 같은 구간에 새 변화가 없으면 월 제목만 남겨도 된다. 글자 수·문단 수를 맞추지 않는다.',
+ 'monthly.evidence에 근거 원문을 한 번씩 담았고 monthly.months의 refIds는 해당 월의 근거를 가리킨다. 각 월에는 그 월의 ID만 사용한다. 여러 달에 걸친 같은 근거는 반복 서술하지 않는다. 월별 관찰은 날짜와 묶인 간지·십신·합충형파해다. effect:not_inferred는 구조 일치만 뜻한다. 그것만으로 사건, 성패, 성격을 단정하지 않는다. 이미 다룬 같은 구간에 새 변화가 없으면 월 제목만 남겨도 된다. 글자 수·문단 수를 맞추지 않는다.',
  '결과는 JSON { "business": "...", "romance":"...", "wealth":"...", "months":[{"month":1,"text":""}, ... {"month":12,"text":""}] }. 1~12월 모두 기입하고 해당 월 근거가 없으면 text를 빈 문자열로 둔다. 생년월일을 추정하거나 기재하지 않는다.'
  ].join('\n');
- const data=JSON.stringify({...input,months:input.months.map(({month,facts})=>({month,facts}))});
+ const {months,...rest}=input;
+ const data=JSON.stringify({...rest,monthly:compactMonthlyEvidence(months)});
  assert(Buffer.byteLength(data)<220000);
  // COMMIT LATCH: a GITHUB_TOKEN rest write to a fresh path is exclusive; never retry provider requests.
  await publish('call-started',{run,model});
- const body={model,messages:[{role:'system',content:system},{role:'user',content:data}],temperature:0.35,max_tokens:9000,stream:false,response_format:{type:'json_object'},provider:{allow_fallbacks:false,data_collection:'deny',zdr:true,require_parameters:true,max_price:{prompt:0.25,completion:0.75}}};
+ const body={model,messages:[{role:'system',content:system},{role:'user',content:data}],temperature:0.35,max_tokens:9000,reasoning:{effort:'low',exclude:true},stream:false,response_format:{type:'json_object'},provider:{allow_fallbacks:false,data_collection:'deny',zdr:true,require_parameters:true,max_price:{prompt:0.25,completion:0.75}}};
  const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(150000)});
  const wire=await response.json();
  const raw=wire?.choices?.[0]?.message?.content;
  const ok=response.ok&&typeof raw==='string'&&raw.length>0;
  const validation=ok?validate(raw,input):'not_run';
  const pub=readFileSync(new URL('./result-key.pub.pem',import.meta.url),'utf8');
- const result=seal({run,http:response.status,model:wire?.model??model,id:wire?.id??null,finish:wire?.choices?.[0]?.finish_reason??null,usage:wire?.usage??null,content:raw??null,validation,error:ok?null:wire?.error??null},pub);
+ const result=seal({run,http:response.status,model:wire?.model??model,provider:wire?.provider??null,id:wire?.id??null,finish:wire?.choices?.[0]?.finish_reason??null,usage:wire?.usage??null,content:raw??null,validation,error:ok?null:wire?.error??null},pub);
  writeFileSync(join(process.env.RUNNER_TEMP,'myeongha-p2.cipher.json'),JSON.stringify(result),{flag:'wx',mode:0o600});
  await publish('output',result);
  console.log(ok?'One live response received; validation '+validation+'.':'One request, OpenRouter HTTP '+response.status+'; no retry.');
