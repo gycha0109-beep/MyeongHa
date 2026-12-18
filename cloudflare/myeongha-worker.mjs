@@ -1,3 +1,4 @@
+import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
 // Single myeongha Worker: static assets, existing web Member Auth and
 // separately governed subject-scoped Auth/DB/Saju API adapters.
 // No API Worker-to-Worker hop and no implicit Vercel proxy.
@@ -197,6 +198,9 @@ export default {
         status:response.status,statusText:response.statusText,headers,
       }),env);
     }
+    // Only existing readers/library bookmarks survive; the shop lives in /reading.html.
+    const narrativeRedirect = standaloneNarrativeRedirectV1(request, url);
+    if (narrativeRedirect) return withWorkerVersion(narrativeRedirect, env);
     // The standalone error template must never be served with a false 200.
     if (url.pathname === '/error.html' &&
         (request.method === 'GET' || request.method === 'HEAD')) {

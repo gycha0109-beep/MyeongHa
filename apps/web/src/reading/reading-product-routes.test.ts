@@ -1,5 +1,6 @@
 ﻿import {describe,it,expect,vi} from 'vitest';
 vi.mock('../../reader-picker-dialog.js',()=>({createDelegatePicker:()=>{throw Error('PREVIEW_PICKER_OPENED')}}));
+import {standaloneNarrativeRedirectV1} from '../../../../cloudflare/standalone-narrative-redirect.mjs';
 import {existsSync,readFileSync} from 'node:fs';
 import {readingProductHref,readingProductDetailSelected,readingProductReaderSelected} from './reading-product-routes.js';
 describe('existing Saju customer pages',()=>{
@@ -25,16 +26,30 @@ describe('existing Saju customer pages',()=>{
    expect(prevented).toBe(false);
   }finally{Object.assign(globalThis,{document:oldDocument,window:oldWindow,HTMLAnchorElement:oldAnchor,Element:oldElement});}
  });
- it('preserves main navigation and the specialist entry while keeping new Saju routes',()=>{
+ it('does not show a separate specialist shop in navigation and preserves the Saju catalog',()=>{
   expect(existsSync('apps/web/narrative.html')).toBe(true);
   expect(existsSync('apps/web/src/narrative/main.tsx')).toBe(true);
   expect(readFileSync('apps/web/src/home/main.tsx','utf8')).toContain('<HomePage />');
   expect(readFileSync('apps/web/src/reading/ReadingPage.tsx','utf8')).not.toContain('narrative.html');
   expect(readFileSync('apps/web/vite.config.ts','utf8')).toContain("'narrative.html'");
+  expect(readFileSync('apps/web/src/home/HomePage.tsx','utf8')).toContain('reading.html#saju-design-products-title');
+  expect(readFileSync('apps/web/src/reading/ReadingPage.tsx','utf8')).toContain('id="saju-design-products-title"');
   for(const page of ['hall','reading','reading-detail','records','my']){
    const html=readFileSync('apps/web/'+page+'.html','utf8');
-   expect(html).toContain('href="narrative.html"');
+   expect(html).not.toContain('href="narrative.html"');
    expect(html).not.toMatch(/(?:product-nav-link|mobile-nav-link)[^>]*href="(?:face-reading|chat|chat-hub)\.html/);
+  }
+ });
+
+ it('redirects public specialist links without changing owned-reader references',()=>{
+  for(const path of ['/narrative','/narrative.html','/narrative.html?view=catalog','/narrative.html?view=detail&product=wealth.base','/narrative.html?view=reader']){
+   const req=new Request('https://myeongha.example'+path);
+   const r=standaloneNarrativeRedirectV1(req,new URL(req.url));
+   expect(r?.status).toBe(302);expect(r?.headers.get('Location')).toBe('/reading.html#saju-design-products-title');
+  }
+  for(const path of ['/narrative.html?view=reader&reading=owned','/narrative.html?view=library','/reading.html','/api/saju/narrative/catalog']){
+   const req=new Request('https://myeongha.example'+path);
+   expect(standaloneNarrativeRedirectV1(req,new URL(req.url))).toBeNull();
   }
  });
 });
