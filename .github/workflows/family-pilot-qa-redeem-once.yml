@@ -1,4 +1,4 @@
-name: Confirm one QA-only live family pilot redemption using scoped RPC
+name: Confirm one QA-only live family pilot redemption and keep the previous hold
 on:
   push:
     branches: [main]
@@ -25,7 +25,7 @@ jobs:
         run: psql --version
       - name: Verify owned sign-in and queue exactly one QA 0 KRW claim
         env:
-          MYEONGHA_FAMILY_QA_SCOPE_V1: ${{ secrets.MYEONGHA_FAMILY_QA_SCOPE_V1 }}
+          MYEONGHA_FAMILY_QA_RETEST_SCOPE_V1: ${{ secrets.MYEONGHA_FAMILY_QA_RETEST_SCOPE_V1 }}
           MYEONGHA_PRODUCTION_MEMBER_EMAIL: ${{ secrets.MYEONGHA_PRODUCTION_MEMBER_EMAIL }}
           MYEONGHA_PRODUCTION_MEMBER_PASSWORD: ${{ secrets.MYEONGHA_PRODUCTION_MEMBER_PASSWORD }}
           MYEONGHA_PRODUCTION_MEMBER_EXPECTED_SUBJECT_ID: ${{ secrets.MYEONGHA_PRODUCTION_MEMBER_EXPECTED_SUBJECT_ID }}
