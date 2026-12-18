@@ -1,4 +1,4 @@
-name: Confirm one QA-only live family pilot redemption
+name: Confirm one QA-only live family pilot redemption using scoped RPC
 on:
   push:
     branches: [main]
