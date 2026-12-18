@@ -43,7 +43,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           MYEONGHA_APPROVAL: 'true'
         run: node --experimental-strip-types .github/character-voice-pilot-20261207/run-rahyeon-20261208.mjs --live
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: rahyeon-uncapped-${{ github.run_id }}

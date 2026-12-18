@@ -67,7 +67,7 @@ jobs:
           MYEONGHA_NINE_API_APPROVAL: nine-synthetic-questions-once-20261209
           MYEONGHA_REVIEW_OUTPUT: ${{ runner.temp }}/nine-character-api-review/with-questions
         run: node .github/saju-character-api-review-20261209/run.mjs --editorial-questions --live
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: nine-character-editorial-question-comparison
