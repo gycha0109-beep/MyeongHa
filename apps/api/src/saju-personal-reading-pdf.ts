@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import {readFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 
-export type PersonalReadingSection={title:string;paragraphs:readonly string[];roleLabel?:string;summary?:string;keyPoint?:string;reflectionQuestion?:string};
+export type PersonalReadingSection={title:string;paragraphs:readonly string[];roleLabel?:string;summary?:string;keyPoint?:string;reflectionQuestion?:string;basis?:string};
 export type PersonalReadingDocument={
  title:string;character:string;issuedAt:string;referenceAt:string;periodLabel:string;
  preview:boolean;sections:readonly PersonalReadingSection[];
@@ -27,8 +27,8 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  doc.registerFont('reading',font).font('reading');
  const currentTypeface=()=>(doc as unknown as {_font:{font:{hasGlyphForCodePoint(c:number):boolean}}})._font.font;
  const glyphFont=currentTypeface();
- const labels=['명하','MYEONGHA','개인 소장용 해설서','전문 해설서','해설서 정보','해설 분야','담당 해설','발급일','분석 기준일','분석 기간','목차','시험용 미리보기 · 공식 발급본 아님','핵심 해석','스스로에게 묻는 질문','핵심 정리','계속','사주가 전하는 흐름, 당신만의 길을 비추는 해설서'];
- const all=[input.title,input.character,name,name+'\uC758 \uD575\uC2EC \uD574\uC11D',input.periodLabel,PERSONAL_PDF_NOTICE,...labels,...input.sections.flatMap(s=>[s.title,s.roleLabel??'',s.summary??'',s.keyPoint??'',s.reflectionQuestion??'',...s.paragraphs])];
+ const labels=['명하','MYEONGHA','개인 소장용 해설서','전문 해설서','해설서 정보','해설 분야','담당 해설','발급일','분석 기준일','분석 기간','목차','시험용 미리보기 · 공식 발급본 아님','핵심 해석','스스로에게 묻는 질문','부록 · 이 사주의 근거','핵심 정리','계속','사주가 전하는 흐름, 당신만의 길을 비추는 해설서'];
+ const all=[input.title,input.character,name,name+'\uC758 \uD575\uC2EC \uD574\uC11D',input.periodLabel,PERSONAL_PDF_NOTICE,...labels,...input.sections.flatMap(s=>[s.title,s.roleLabel??'',s.summary??'',s.keyPoint??'',s.reflectionQuestion??'',s.basis??'',...s.paragraphs])];
  if(all.join('').length>1_000_000||all.some(s=>Array.from(s).some(ch=>!/[\r\n\t]/u.test(ch)&&!glyphFont.hasGlyphForCodePoint(ch.codePointAt(0)!))))throw Error('READING_PDF_GLYPH_UNAVAILABLE');
  // Use real regular and bold typefaces when installed. Never depend on a
  // platform font for correctness: the validated caller font remains the fallback.
@@ -196,6 +196,28 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  pageArt();logo(226,ink);rule(287,'#b69b76');
  label('사주가 전하는 흐름,\n당신만의 길을 비추는 해설서',L,307,13,muted,C,'center',heading);
  label(PERSONAL_PDF_NOTICE,L,H-90,8,muted,C,'center');
+ const appendix=input.sections.flatMap((section,i)=>section.basis?.trim()?[{i,title:section.title,text:section.basis.trim()}]:[]);
+ if(appendix.length){
+  const startAppendix=()=>{pageArt();label('부록 · 이 사주의 근거',L,44,24,ink,C,'left',heading);rule(83);y=101};
+  startAppendix();
+  for(const item of appendix){
+   const title=String(item.i+1).padStart(2,'0')+' · '+item.title;
+   const titleH=measure(title,11,C,heading,2);
+   if(y+titleH+50>B)startAppendix();
+   label(title,L,y,11,accent,C,'left',heading);y+=titleH+7;
+   let rest=Array.from(item.text);
+   while(rest.length){
+    if(B-y<26)startAppendix();
+    let n=rest.length;
+    while(n>1&&measure(rest.slice(0,n).join(''),11,C,bodyFace,4)>B-y-10)n=Math.max(1,Math.floor(n*.8));
+    const piece=rest.slice(0,n).join('');
+    doc.font(bodyFace).fontSize(11).fillColor(ink).text(piece,L,y,{width:C,lineGap:4});
+    y+=measure(piece,11,C,bodyFace,4)+13;rest=rest.slice(n);
+    if(rest.length)startAppendix();
+   }
+   rule(y-4,'#c5aa82');y+=10;
+  }
+ }
  const total=page;
  for(const [idx,rows] of tocGroups.entries()){
   doc.switchToPage(tocPages[idx]!-1);

@@ -112,6 +112,9 @@ describe('customer manuscript writer',()=>{
   expect(accepted.sections[0]?.paragraphs).toEqual(natural.sections[0]!.paragraphs);
   expect(accepted.sections[0]?.evidenceIds).toEqual(preview.source.sections[0]?.evidenceIds);
   expect(accepted.sections.map(s=>s.title)).toEqual(preview.source.sections.map(s=>s.title));
+  const withBasis={sections:natural.sections.map((s,i)=>i===0?{...s,basis:'들어오는 기회와 실제로 남는 돈을 따로 봤습니다.'}:s)};
+  expect(admitCustomerEditorialOutput(preview,prompt,withBasis).sections[0]?.basis).toBe('들어오는 기회와 실제로 남는 돈을 따로 봤습니다.');
+  expect(()=>admitCustomerEditorialOutput(preview,prompt,{sections:[{...withBasis.sections[0],basis:'편재가 들어오는 때라서 그렇습니다.'},...withBasis.sections.slice(1)]})).toThrow('EDITORIAL_OUTPUT_SECTION');
  });
  it('preserves prompt bytes, section permissions and evidence identity with repeated row reuse',async()=>{
   const source=fixture('wealth.base');

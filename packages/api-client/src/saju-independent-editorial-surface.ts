@@ -50,6 +50,6 @@ export function projectIndependentReader(value:unknown,item:IndependentOwnedItem
  const rows=e.sections as unknown[];
  return p.sections.map((s,i)=>{
   const x=record(rows[i]);need(x.id===s.id&&x.title===s.title&&nonempty(x.summary)&&nonempty(x.keyPoint)&&nonempty(x.reflectionQuestion)&&Array.isArray(x.paragraphs)&&x.paragraphs.length>0&&x.paragraphs.every(nonempty)&&Array.isArray(x.evidenceIds)&&x.evidenceIds.every(nonempty));
-  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[]};
+  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],...(nonempty(x.basis)&&x.evidenceIds.length>0?{basis:x.basis}:{} )};
  });
 }
