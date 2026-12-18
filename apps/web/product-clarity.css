@@ -59,7 +59,6 @@ html[data-theme="dark"] body.product-page .saju-design-product-card a:hover { ba
 body.product-page .mobile-bottom-nav .mobile-nav-link[href="hall.html"] { --mh-nav-icon: url("assets/myeongha-icons/home.png"); }
 body.product-page .mobile-bottom-nav .mobile-nav-link[href="reading.html"] { --mh-nav-icon: url("assets/myeongha-icons/saju.png"); }
 body.product-page .mobile-bottom-nav .mobile-nav-link[href="face-reading.html"] { --mh-nav-icon: url("assets/myeongha-icons/facial.png"); }
-body.product-page .mobile-bottom-nav .mobile-nav-link[href="narrative.html"] { --mh-nav-icon: url("assets/myeongha-icons/talk.png"); }
 body.product-page .mobile-bottom-nav .mobile-nav-link[href="records.html"] { --mh-nav-icon: url("assets/myeongha-icons/report.png"); }
 body.product-page .mobile-bottom-nav .mobile-nav-link[href="my.html"] { --mh-nav-icon: url("assets/myeongha-icons/my.png"); }
 @media (max-width: 767px) {

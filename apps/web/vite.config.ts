@@ -9,7 +9,6 @@ const htmlEntries = [
   'index.html',
   'error.html',
   'hall.html',
-  'narrative.html',
   'auth.html',
   'birth.html',
   'chat-hub.html',

@@ -27,11 +27,11 @@ describe('existing Saju customer pages',()=>{
   }finally{Object.assign(globalThis,{document:oldDocument,window:oldWindow,HTMLAnchorElement:oldAnchor,Element:oldElement});}
  });
  it('does not show a separate specialist shop in navigation and preserves the Saju catalog',()=>{
-  expect(existsSync('apps/web/narrative.html')).toBe(true);
-  expect(existsSync('apps/web/src/narrative/main.tsx')).toBe(true);
+  expect(existsSync('apps/web/narrative.html')).toBe(false);
+  expect(existsSync('apps/web/src/narrative/main.tsx')).toBe(false);
   expect(readFileSync('apps/web/src/home/main.tsx','utf8')).toContain('<HomePage />');
   expect(readFileSync('apps/web/src/reading/ReadingPage.tsx','utf8')).not.toContain('narrative.html');
-  expect(readFileSync('apps/web/vite.config.ts','utf8')).toContain("'narrative.html'");
+  expect(readFileSync('apps/web/vite.config.ts','utf8')).not.toContain("'narrative.html'");
   expect(readFileSync('apps/web/src/home/HomePage.tsx','utf8')).toContain('reading.html#saju-design-products-title');
   expect(readFileSync('apps/web/src/reading/ReadingPage.tsx','utf8')).toContain('id="saju-design-products-title"');
   for(const page of ['hall','reading','reading-detail','records','my']){
@@ -47,7 +47,16 @@ describe('existing Saju customer pages',()=>{
    const r=standaloneNarrativeRedirectV1(req,new URL(req.url));
    expect(r?.status).toBe(302);expect(r?.headers.get('Location')).toBe('/reading.html#saju-design-products-title');
   }
-  for(const path of ['/narrative.html?view=reader&reading=owned','/narrative.html?view=library','/reading.html','/api/saju/narrative/catalog']){
+  for(const [path,destination] of [
+   ['/narrative.html?view=reader&product=month&reading=owned&chapter=first&next=https://example.invalid','/reading-detail.html?view=reader&product=month&reading=owned&chapter=first'],
+   ['/narrative.html?view=reader&specialty=wealth&reading=owned','/reading-detail.html?view=reader&specialty=wealth&reading=owned'],
+   ['/narrative.html?view=library','/records.html?view=library'],
+  ]){
+   const req=new Request('https://myeongha.example'+path);
+   const r=standaloneNarrativeRedirectV1(req,new URL(req.url));
+   expect(r?.status).toBe(302);expect(r?.headers.get('Location')).toBe(destination);
+  }
+  for(const path of ['/reading.html','/reading-detail.html?view=reader&reading=owned','/records.html?view=library','/api/saju/narrative/catalog']){
    const req=new Request('https://myeongha.example'+path);
    expect(standaloneNarrativeRedirectV1(req,new URL(req.url))).toBeNull();
   }
