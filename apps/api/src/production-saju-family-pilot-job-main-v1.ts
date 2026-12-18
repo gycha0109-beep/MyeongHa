@@ -7,6 +7,8 @@ import type {FamilyPilotSourceTrustV1} from './saju-family-pilot-prepared-proof-
 import type {SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 
 const role='myeongha_family_pilot_issuer_v1';
+const sessionPooler='aws-0-ap-southeast-1.pooler.supabase.com';
+const productionProjectRef='cnsfpcdiyofqvhpcegfc';
 const meta='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity';
 const token=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u;
 const arn=/^family-pilot-[a-z0-9-]{1,56}$/u;
@@ -44,8 +46,11 @@ export function productionFamilyPilotJobSettingsV1(e:NodeJS.ProcessEnv){
   need(identity.editionRef.startsWith('family-pilot-v1:')&&(requested===undefined||requested===keyRef));
   return {keyRef,keyBytes:Buffer.from(k)};
  }};
+ const host=env(e,'MYEONGHA_PILOT_DB_HOST',/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/u);
+ const pooled=host===sessionPooler;
+ if(host.endsWith('.pooler.supabase.com'))need(pooled);
  return {sourceUrl,trust,artifactKeys,dedicatedEditorialApiKey:env(e,'MYEONGHA_PILOT_MODEL_KEY'),providerBudgetMicroUsd:budget,
-  host:env(e,'MYEONGHA_PILOT_DB_HOST',/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/u),
+  host,pooled,loginRole:pooled?role+'.'+productionProjectRef:role,
   database:env(e,'MYEONGHA_PILOT_DB_NAME',/^[a-z][a-z0-9_]{0,62}$/u),
   password:env(e,'MYEONGHA_PILOT_DB_PASSWORD')};
 }
@@ -58,9 +63,9 @@ async function sourceIdToken(audience:string){
 export async function executeProductionFamilyPilotJobMainV1(){
  const c=productionFamilyPilotJobSettingsV1(process.env);
  const font=await readFile('/app/pilot-font/NotoSansCJKkr-Regular.otf');
- const ca=await readFile('/var/run/secrets/myeongha-db-ca/ca.pem','utf8');
- const pool=new pg.Pool({host:c.host,database:c.database,user:role,password:c.password,
-  ssl:{ca,rejectUnauthorized:true},max:1,idleTimeoutMillis:1000,connectionTimeoutMillis:5000,statement_timeout:10000});
+ const ca=c.pooled?undefined:await readFile('/var/run/secrets/myeongha-db-ca/ca.pem','utf8');
+ const pool=new pg.Pool({host:c.host,database:c.database,user:c.loginRole,password:c.password,
+  ssl:{...(ca?{ca}:{}),rejectUnauthorized:true},max:1,idleTimeoutMillis:1000,connectionTimeoutMillis:5000,statement_timeout:10000});
  const executeIssuer=async <T>(f:(db:PostgresTransactionQueryV1)=>Promise<T>)=>{
   const session=await pool.connect();
   let healthy=true;
