@@ -26,3 +26,11 @@ it('rejects parallel or repeated Cloud Run jobs, alternate source targets, exces
   expect(()=>productionFamilyPilotJobSettingsV1({...config,...diff})).toThrow('FAMILY_PILOT_JOB_CONFIGURATION');
  }
 });
+
+it('routes only the verified Supabase session host with an exact tenant suffix',()=>{
+ const good=productionFamilyPilotJobSettingsV1({...config,MYEONGHA_PILOT_DB_HOST:'aws-0-ap-southeast-1.pooler.supabase.com'});
+ expect(good.loginRole).toBe('myeongha_family_pilot_issuer_v1.cnsfpcdiyofqvhpcegfc');
+ expect(good.pooled).toBe(true);
+ expect(productionFamilyPilotJobSettingsV1(config).loginRole).toBe('myeongha_family_pilot_issuer_v1');
+ expect(()=>productionFamilyPilotJobSettingsV1({...config,MYEONGHA_PILOT_DB_HOST:'other.pooler.supabase.com'})).toThrow('FAMILY_PILOT_JOB_CONFIGURATION');
+});
