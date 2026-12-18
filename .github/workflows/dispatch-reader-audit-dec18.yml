@@ -1,0 +1,24 @@
+name: Dispatch authorized reader audit
+on:
+  push:
+    branches: ['main']
+    paths: ['.github/reader-audit-dec18.trigger']
+permissions:
+  actions: write
+concurrency:
+  group: reader-audit-launch-dec18
+  cancel-in-progress: false
+jobs:
+  dispatch-once:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          set -euo pipefail
+          wf="repos/$GITHUB_REPOSITORY/actions/workflows/myeongha-reader-audit-dec18.yml"
+          existing="$(gh api "$wf/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA" --jq '.total_count')"
+          [[ "$existing" == "0" ]]
+          gh api --method POST "$wf/dispatches" -f ref=main --silent
