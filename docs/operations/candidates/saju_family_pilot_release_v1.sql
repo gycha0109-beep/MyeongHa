@@ -32,6 +32,27 @@ as $$
 $$;
 revoke all on function public.internal_saju_family_pilot_consume_release_v1(uuid,uuid,uuid,uuid,text,text,text,timestamptz)
  from public,anon,authenticated,service_role,myeongha_api_executor;
+-- Publishing requires prior authorization from the independent release role.
+-- Replace under the same transaction; existing restricted function ACLs stay intact.
+create or replace function public.internal_saju_family_pilot_finish_v1(
+ p_reading uuid,p_attempt uuid,p_hash text,p_ciphertext bytea
+) returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+ update saju_family_pilot_private.invites i set phase='ready',source_hash=p_hash,ciphertext=p_ciphertext
+ where i.reading_id=p_reading and i.attempt_id=p_attempt and i.phase='generating'
+   and i.revoked_at is null and p_hash ~ '^[a-f0-9]{64}$' and octet_length(p_ciphertext) between 1 and 1400000
+   and i.release_ref is not null and i.release_proof_hash is not null and i.release_consumed_at>=i.attempt_at
+   and i.redeem_until>statement_timestamp()
+   and i.attempt_at>=statement_timestamp()-interval '10 minutes'
+   and exists (select 1 from public.subjects s where s.id=i.subject_id
+     and s.kind='member' and s.status='active' and s.merged_into_subject_id is null for share)
+   and exists (select 1 from public.birth_profiles b where b.subject_id=i.subject_id
+     and b.profile_kind='self' and b.current_revision_id=i.birth_revision_id and b.archived_at is null for share);
+ return found;
+end; $$;
+revoke all on function public.internal_saju_family_pilot_finish_v1(uuid,uuid,text,bytea)
+ from public,anon,authenticated,service_role,myeongha_api_executor;
 -- Deployment grants EXECUTE only to the scoped release consumer, not the web,
 -- engine, or generation job. No CREATE ROLE or grants to existing users here.
 commit;
