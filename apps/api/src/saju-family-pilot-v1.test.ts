@@ -1,0 +1,57 @@
+import {describe,it,expect,vi} from 'vitest';
+import {createSajuFamilyPilotV1,type SajuFamilyPilotPortsV1} from './saju-family-pilot-v1.js';
+const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222';
+const birth='33333333-3333-3333-3333-333333333333',id='44444444-4444-4444-4444-444444444444';
+const code='abc'.repeat(14)+'A';
+function request(path:string,token:string|null,body?:unknown){
+ const headers=new Headers();if(token)headers.set('Authorization','Bearer '+token);
+ if(body!==undefined)headers.set('Content-Type','application/json');
+ return new Request('https://example.invalid/api/saju/family-pilot/'+path,{headers,method:body===undefined?'GET':'POST',...(body===undefined?{}:{body:JSON.stringify(body)})});
+}
+const job={readingId:id,productId:'wealth.base',phase:'queued'} as const;
+function fixture(){
+ const redeem=vi.fn<SajuFamilyPilotPortsV1['store']['redeem']>(async({subjectId})=>subjectId===owner?job:null);
+ const read=vi.fn<SajuFamilyPilotPortsV1['store']['read']>(async({subjectId})=>subjectId===owner?{...job,phase:'ready'}:null);
+ const issuerAvailable=vi.fn(async()=>true);
+ const readArtifact=vi.fn<SajuFamilyPilotPortsV1['readArtifact']>(async()=>({subjectId:owner,readingId:id,productId:'wealth.base',sections:Array.from({length:8},()=>({paragraphs:['stored']}))}));
+ const ports={issuerAvailable,store:{redeem,read,canRedeem:async (s:string)=>s===owner},readArtifact,verifiedMember:async(r:Request)=>r.headers.get('Authorization')==='Bearer one'?{subjectId:owner,birthRevisionId:birth}:r.headers.get('Authorization')==='Bearer two'?{subjectId:other,birthRevisionId:birth}:null};
+ return {route:createSajuFamilyPilotV1(ports),ports,redeem,readArtifact,issuerAvailable};
+}
+describe('family pilot: no-payment scoped customer path',()=>{
+ it('requires a verified member and the exact pre-bound invite',async()=>{
+  const h=fixture();
+  expect((await h.route(request('redeem',null,{inviteCode:code})))?.status).toBe(401);
+  expect((await h.route(request('redeem','two',{inviteCode:code})))?.status).toBe(404);
+  expect((await h.route(request('redeem','one',{inviteCode:code,amountKrw:123})))?.status).toBe(400);
+  expect(h.redeem).toHaveBeenCalledTimes(1);
+ });
+ it('only shows the 0 won action to the invited member while an issuer is ready',async()=>{
+  const h=fixture();
+  expect((await h.route(request('availability','two')))?.status).toBe(404);
+  expect(await (await h.route(request('availability','one')))?.json()).toEqual({amountKrw:0});
+  h.issuerAvailable.mockResolvedValue(false);
+  expect((await h.route(request('availability','one')))?.status).toBe(404);
+ });
+ it('uses a hash, the current revision, a real job and a server-owned 0 won amount',async()=>{
+  const h=fixture();
+  const r=await h.route(request('redeem','one',{inviteCode:code}));
+  expect(r?.status).toBe(202);expect(await r?.json()).toEqual({...job,amountKrw:0});
+  expect(h.redeem).toHaveBeenCalledWith({subjectId:owner,birthRevisionId:birth,inviteHash:expect.stringMatching(/^[a-f0-9]{64}$/)});
+  expect(JSON.stringify(h.redeem.mock.calls)).not.toContain(code);
+ });
+ it('won’t accept a claim before a live issuer is connected',async()=>{
+  const h=fixture();h.issuerAvailable.mockResolvedValue(false);
+  expect((await h.route(request('redeem','one',{inviteCode:code})))?.status).toBe(503);
+  expect(h.redeem).not.toHaveBeenCalled();
+ });
+ it('reopens an already-issued report only for the same member, and never caches it',async()=>{
+  const h=fixture();const a=await h.route(request('readings/'+id,'two'));
+  expect(a?.status).toBe(404);expect(h.readArtifact).not.toHaveBeenCalled();
+  for(let i=0;i<2;i++){const r=await h.route(request('readings/'+id,'one'));expect(r?.headers.get('cache-control')).toContain('no-store');expect((await r?.json()).sections).toHaveLength(8);}
+  h.readArtifact.mockResolvedValue({subjectId:other,readingId:id,productId:'wealth.base',sections:[]});
+  expect((await h.route(request('readings/'+id,'one')))?.status).toBe(503);
+ });
+ it('leaves the original paid routes untouched',async()=>{
+  const h=fixture();expect(await h.route(new Request('https://example.invalid/api/saju/narrative/checkout',{method:'POST'}))).toBeUndefined();
+ });
+});
