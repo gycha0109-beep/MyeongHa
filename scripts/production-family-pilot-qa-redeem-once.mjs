@@ -34,7 +34,7 @@ async function main(){
  end $qa$;
  insert into saju_family_pilot_private.invites(invite_hash,subject_id,product_id,redeem_until,release_ref)
  values ('${hash}','${qaId}'::uuid,'wealth.base',statement_timestamp()+interval '35 minutes','${pinnedRelease}');
- set local role myeongha_api_executor;
+ -- Pinned one-shot QA runs as protected database operator. Invoke the real scoped RPCs without any role grant.
  do $qa$ declare resolved uuid; revision uuid; result record;
  begin
  select subject_id into strict resolved from public.begin_member_subject_context_v1('${authId}'::uuid) where subject_kind='member';
@@ -44,11 +44,13 @@ async function main(){
  if result.phase is distinct from 'queued' or result.product_id is distinct from 'wealth.base' or result.reading_id is null then raise exception 'QA_REDEEM'; end if;
  end $qa$;
  commit;`;
- const run=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:17000,
+ const run=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'],{input:sql,encoding:'utf8',timeout:17000,
   env:{...process.env,PGUSER:'postgres.cnsfpcdiyofqvhpcegfc',PGDATABASE:'postgres',PGPORT:'5432',PGSSLMODE:'verify-full',PGCONNECT_TIMEOUT:'7'}});
  if(run.status!==0){
   // Allow only this fixed diagnostic code, never SQL text, service output, or IDs.
   const code=(run.stderr??'').match(/\b(QA_NOT_EMPTY|QA_SCOPE|QA_TOKEN_SCOPE|QA_REDEEM)\b/u)?.[1]??'DB_TRANSACTION_REJECTED';
+  const sqlState=(run.stderr??'').match(/(?:ERROR|FATAL):\s+([0-9A-Z]{5}):/u)?.[1];
+  if(sqlState) console.error('QA_SQLSTATE:'+sqlState);
   throw Error(code);
  }
  console.log('QA_ONLY_0_KRW_REDEEM_COMMITTED_NO_MODEL_OR_PAYMENT');
