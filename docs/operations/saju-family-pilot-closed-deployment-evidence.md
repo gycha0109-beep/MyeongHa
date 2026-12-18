@@ -1,0 +1,8 @@
+# Family pilot staging evidence
+
+No member admission, invitation, Worker activation, or model call occurred.
+
+- Production PostgreSQL migration `20261218174330_saju_family_pilot_inert_schema_v1` applies the pinned inert candidate in bfb3a87f2713f71416f9ab4b87bd4dc932169923. Production read-back: 12 functions, RLS enabled, zero invitations, and zero EXECUTE grants to anon, authenticated, service_role or the existing API executor. The advisor's no-RLS-policy notice is expected; no role is meant to access the private table directly. Existing tables and rows were not edited.
+- First database backup fallback: governed encrypted artifact `myeongha-postgres-20261217T220144Z`, run 50168023631. Do not perform a broad restore to cancel a closed pilot. To keep it stopped leave admission and all pilot grants closed. Do not drop the pilot schema after any actual member issuance.
+- Registry run 50349176996 verified `family-pilot-worker:linux-lf-v1` manifest `sha256:909dfe8b05e4ede5700e6939fd857b57bedeac345021777bec86b88a8fc9f6c6` and `family-pilot-issuer:linux-lf-v1` manifest `sha256:9368df981cab60c6abb0ced9eb75acf109b62c2c45479a35e8ea16cdfd0f6f37`. These are private candidates, not deployed revisions. The worker intentionally cannot serve without approved independent signing fingerprints. A key-bound release requires a new immutable build and separate checks.
+- Do not reopen ordinary Supabase DB push for this entry or replay historical migrations. Record and reconcile this exact provider migration when promoting the release. Bind narrowly scoped new database principals only after their credential and deployment controls are verified.

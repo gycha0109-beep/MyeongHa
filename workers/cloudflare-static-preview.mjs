@@ -7,6 +7,7 @@ import {
 import { tryHandleCloudflareApprovedAuthV1 } from './cloudflare-auth-db-api.mjs';
 import { tryHandleCloudflareContactInquiryV1 } from './cloudflare-contact-inquiry.mjs';
 import { tryHandleCloudflareApprovedSajuCalculationV1 } from './cloudflare-saju-calculation.mjs';
+import { tryHandleCloudflareFamilyPilotV1 } from './cloudflare-saju-family-pilot.mjs';
 import { tryHandleCloudflareApprovedSajuPreviewReadingV1 } from './cloudflare-saju-preview-reading.mjs';
 import { tryHandleCloudflareApprovedRecordsV1 } from './cloudflare-records-api.mjs';
 import { tryHandleCloudflareApprovedTargetPersonReadV1 } from './cloudflare-target-person-read.mjs';
@@ -164,6 +165,8 @@ const cloudflareRuntime = {
       if (approvedAuthResponse !== null) return approvedAuthResponse;
       const approvedCalculationResponse = await tryHandleCloudflareApprovedSajuCalculationV1(request, bindings, route);
       if (approvedCalculationResponse !== null) return approvedCalculationResponse;
+      const familyPilotResponse = await tryHandleCloudflareFamilyPilotV1(request, bindings);
+      if (familyPilotResponse !== null) return familyPilotResponse;
       const approvedPreviewReadingResponse = await tryHandleCloudflareApprovedSajuPreviewReadingV1(request, bindings, route);
       if (approvedPreviewReadingResponse !== null) return approvedPreviewReadingResponse;
       const walletResponse = await tryHandleCloudflareChatCreditWalletV1(request, bindings, route);

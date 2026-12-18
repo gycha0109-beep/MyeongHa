@@ -55,6 +55,17 @@ export function normalizeEditorialProviderOutput(user:string,raw:unknown):unknow
  * hidden fallback, automatic retry, or credential logging. Budget is per dispatch. */
 export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config):CustomerEditorialProvider{
  ensure(process.env.NODE_ENV!=='production'&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EXPERT_V11_DB==='explicit-local-only','EDITORIAL_PROVIDER_ISOLATED_ONLY');
+ return createBoundedOpenRouterEditorialProvider(config);
+}
+/** Called only inside the private pilot job, after both release proofs passed.
+ * The separate production key is not the app's chat key or a CI credential. */
+export function createProductionFamilyPilotEditorialProviderV1(config:Config&{purpose:'family-pilot-live-v1'}):CustomerEditorialProvider{
+ ensure(config.purpose==='family-pilot-live-v1'&&process.env.NODE_ENV==='production'&&
+  process.env.MYEONGHA_FAMILY_PILOT_ISSUER_MODE==='private-single-claim-v1'&&config.budgetMicroUsd<=250000,
+  'FAMILY_PILOT_PROVIDER_NOT_APPROVED');
+ return createBoundedOpenRouterEditorialProvider(config);
+}
+function createBoundedOpenRouterEditorialProvider(config:Config):CustomerEditorialProvider{
  ensure(config.apiKey.trim()&&Number.isSafeInteger(config.budgetMicroUsd)&&config.budgetMicroUsd>0,'EDITORIAL_PROVIDER_CONFIG');
  const transport=config.transport??fetch;
  let dispatched=false;

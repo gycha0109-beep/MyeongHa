@@ -22,6 +22,15 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  const name=identity?.[0]??input.character,accent=identity?.[1][1]??'#8e6940';
  const [portrait,paper,dark]=await Promise.all([identity?artwork(identity[1][0]):Promise.resolve(undefined),artwork('ink-paper'),artwork('ink-dark')]);
  const doc=new PDFDocument({size:'A5',margin:0,bufferPages:true,autoFirstPage:false,info:{Title:input.title,Author:'MyeongHa',Subject:'Personal reading'}});
+ // Reuse PDF image objects within this document. Re-embedding page
+ // backgrounds multiplies output size and does not change the layout.
+ const imageCache=new Map<Buffer,Buffer>();
+ const openImage=(doc as unknown as {openImage(bytes:Buffer):Buffer}).openImage.bind(doc);
+ const embedded=(bytes:Buffer)=>{
+  let image=imageCache.get(bytes);
+  if(!image){image=openImage(bytes);imageCache.set(bytes,image);}
+  return image;
+ };
  const chunks:Buffer[]=[];
  const done=new Promise<Buffer>((resolve,reject)=>{doc.on('data',b=>chunks.push(Buffer.from(b)));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject)});
  doc.registerFont('reading',font).font('reading');
@@ -67,7 +76,7 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
   if(isDark)darkPages.add(page);
   const asset=cover&&portrait?portrait:isDark?dark:paper;
   doc.rect(0,0,W,H).fill(isDark?'#1d1d1e':'#f9f0e2');
-  if(asset)doc.image(asset,0,0,{width:W,height:H});
+  if(asset)doc.image(embedded(asset),0,0,{width:W,height:H});
   frame(isDark?gold:'#b69b76');y=47;
  };
  const logo=(top:number,color:string)=>{
@@ -85,7 +94,7 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  if(group.length)tocGroups.push(group);
  // 1. Illustrated cover, 2. colophon, 3+. dark contents pages.
  pageArt(true,true);logo(29,gold);
- if(dark){doc.save().rect(0,445,W,H-445).clip();doc.image(dark,0,0,{width:W,height:H});doc.restore()}
+ if(dark){doc.save().rect(0,445,W,H-445).clip();doc.image(embedded(dark),0,0,{width:W,height:H});doc.restore()}
  const shade=doc.linearGradient(0,335,0,480).stop(0,'#151416',0).stop(.60,'#151416',.87).stop(1,'#151416',.95);
  doc.save().rect(0,335,W,145).fill(shade).restore();
  frame(gold);
@@ -185,7 +194,7 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
    if(y+quoteH+91>B)startSummary();
    const h=quoteH+78;
    doc.save().roundedRect(L,y,C,h,3).clip().rect(L,y,C,h).fill('#252322');
-   if(dark)doc.image(dark,L,y,{width:C,height:h});
+   if(dark)doc.image(embedded(dark),L,y,{width:C,height:h});
    doc.restore();
    doc.save().lineWidth(.8).strokeColor(gold).roundedRect(L,y,C,h,3).stroke().roundedRect(L+4,y+4,C-8,h-8,2).stroke().restore();
    label(name+'\uC758 \uD575\uC2EC \uD574\uC11D',L+18,y+13,12,gold,C-36,'center',heading);

@@ -1,9 +1,11 @@
+import {FamilyPilotPanel,isFamilyPilotLocation} from '../reading/FamilyPilotPanel.js';
 import { SajuPurchasePanel } from '../reading/SajuPurchasePanel.js';
 import { readingProductReaderSelected } from '../reading/reading-product-routes.js';
 import { useEffect } from 'react';
 import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 
 export function ReadingDetailPage() {
+  if(typeof window!=='undefined'&&isFamilyPilotLocation(window.location.search))return <FamilyPilotPanel readerOnly/>;
   const paid = typeof window !== 'undefined' && readingProductReaderSelected(window.location.search);
   return paid ? <SajuPurchasePanel mode="reader" /> : <ExistingReadingDetailPage />;
 }

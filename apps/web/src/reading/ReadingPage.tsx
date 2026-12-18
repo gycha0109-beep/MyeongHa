@@ -1,3 +1,4 @@
+import {FamilyPilotPanel,isFamilyPilotLocation} from './FamilyPilotPanel.js';
 import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
 import { EditorialCatalog } from './EditorialCatalog.js';
@@ -176,6 +177,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
 
         <section className="saju-design-products" aria-labelledby="saju-design-products-title">
           <h2 id="saju-design-products-title">사주 해설 상품</h2>
+          {typeof window!=='undefined'&&isFamilyPilotLocation(window.location.search)&&<FamilyPilotPanel/>}
           {approvedCheckout === undefined ? <EditorialCatalog/> : <p>기존 상품의 비공개 테스트 결제 확인</p>}
           {approvedCheckout !== undefined && checkoutSelection !== null && (
             <ApprovedSajuCheckoutPanel ports={approvedCheckout} selection={checkoutSelection} />
