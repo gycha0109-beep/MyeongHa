@@ -70,3 +70,30 @@ export function createPostgresFamilyPilotIssuerQueueV1(execute:<T>(operation:(cl
   },
  };
 }
+
+/** This value stays within the purpose-scoped issuer, never the route payload or
+ * model request. An approved engine adapter has to convert it to its own input. */
+export type FamilyPilotLeasedBirthV1=Readonly<{
+ calendarType:'solar'|'lunar';birthDate:string;birthTime:string|null;
+ timeKnown:boolean;isLeapMonth:boolean|null;sex:'male'|'female'|'unspecified'|null;
+}>;
+const birthDay=/^\d{4}-\d\d-\d\d$/u;
+const birthClock=/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?$/u;
+export function createPostgresFamilyPilotIssuerBirthSourceV1(
+ execute:<T>(operation:(client:PostgresTransactionQueryV1)=>Promise<T>)=>Promise<T>
+){
+ return async(lease:FamilyPilotLease):Promise<FamilyPilotLeasedBirthV1|null>=>execute(async client=>{
+  const {rows}=await client.query<{
+   calendar_type:unknown;birth_date:unknown;birth_time:unknown;time_known:unknown;is_leap_month:unknown;sex:unknown;
+  }>('select * from public.internal_saju_family_pilot_birth_for_lease_v1($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text)',
+   [lease.readingId,lease.attemptId,lease.subjectId,lease.birthRevisionId,lease.productId]);
+  if(rows.length>1)throw Error('FAMILY_PILOT_SCOPE_INTEGRITY');
+  const row=rows[0];if(!row)return null;
+  const {calendar_type:c,birth_date:d,birth_time:t,time_known:k,is_leap_month:l,sex:s}=row;
+  if((c!=='solar'&&c!=='lunar')||typeof d!=='string'||!birthDay.test(d)||typeof k!=='boolean'||
+     (k?(typeof t!=='string'||!birthClock.test(t)):t!==null)||
+     (l!==null&&typeof l!=='boolean')||(c==='solar'&&l===true)||
+     (s!==null&&s!=='male'&&s!=='female'&&s!=='unspecified'))throw Error('FAMILY_PILOT_BIRTH_SHAPE');
+  return Object.freeze({calendarType:c,birthDate:d,birthTime:typeof t==='string'?t:null,timeKnown:k,isLeapMonth:l,sex:s});
+ });
+}
