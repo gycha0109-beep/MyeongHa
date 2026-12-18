@@ -6,7 +6,7 @@ const CONTEXT_LIMIT=1048576;
 function promptBound(input:{system:string;user:string}){return Buffer.byteLength(input.system,'utf8')+Buffer.byteLength(input.user,'utf8')+Buffer.byteLength(JSON.stringify(structuredFormat(input.user)),'utf8')+4096;}
 type Config={apiKey:string;budgetMicroUsd:number;transport?:typeof fetch;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
 function ensure(ok:unknown,code:string):asserts ok{if(!ok)throw Error(code)}
-function structuredFormat(user:string){
+export function structuredFormat(user:string){
  const p=JSON.parse(user);
  const string={type:'string'};
  const array=(items:unknown)=>({type:'array',items});
@@ -17,9 +17,39 @@ function structuredFormat(user:string){
  const evidenceIds=[...new Set(sections.flatMap((s:{evidenceIds:string[]})=>s.evidenceIds))];
  const citations=array(evidenceIds.length?{type:'string',enum:evidenceIds}:string);
  const isNotes=Array.isArray(p.fragments);
- const schema=isNotes?object({notes:array(object({evidenceIds:citations,text:string}))}):
-  object({sections:array(object({id:{type:'string',enum:sectionIds},summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),...(p.chapterBasis===true?{basis:string}:{}),evidenceIds:citations}))});
+ const keyed=p.chapterEvidenceWire===true&&!isNotes;
+ const prose={summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),...(p.chapterBasis===true?{basis:string}:{})};
+ const schema=isNotes?object({notes:array(object({evidenceIds:citations,text:string}))}):keyed
+  ?object({sectionsById:object(Object.fromEntries(sections.map((s:{id:string;evidenceIds:string[];monthOutline?:string[]})=>{
+    const monthly=s.monthOutline?.length?{monthlyReadings:object(Object.fromEntries(s.monthOutline.map(m=>[m,string])))}:{};
+    const ids=[...new Set(s.evidenceIds)];
+    return [s.id,object({...prose,...monthly,evidenceIds:ids.length?array({type:'string',enum:ids}):{...array(string),maxItems:0}})];
+   })))})
+  :object({sections:array(object({id:{type:'string',enum:sectionIds},...prose,evidenceIds:citations}))});
  return {type:'json_schema',json_schema:{name:isNotes?'editorial_notes':'customer_editorial_report',strict:true,schema}};
+}
+/** Translate the provider-only keyed wire into the existing manuscript gate input.
+ * Unknown or absent chapters are rejected; never reassign an evidence reference. */
+export function normalizeEditorialProviderOutput(user:string,raw:unknown):unknown{
+ const req=JSON.parse(user);
+ if(req.chapterEvidenceWire!==true||Array.isArray(req.fragments))return raw;
+ const o=raw as {sectionsById?:Record<string,unknown>}|null;
+ const keyed=o?.sectionsById;
+ const expected=req.sections as {id:string;monthOutline?:string[]}[];
+ const ids=expected.map(s=>s.id);
+ ensure(keyed&&typeof keyed==='object'&&!Array.isArray(keyed)&&Object.keys(keyed).length===ids.length&&ids.every(id=>Object.hasOwn(keyed,id)),'EDITORIAL_OUTPUT_OUTLINE');
+ return {sections:expected.map(({id,monthOutline})=>{
+  const section=keyed[id];
+  ensure(section&&typeof section==='object'&&!Array.isArray(section)&&!Object.hasOwn(section,'id'),'EDITORIAL_OUTPUT_OUTLINE');
+  const {monthlyReadings,...unchanged}=section as Record<string,unknown>;
+  if(!monthOutline?.length){ensure(monthlyReadings===undefined,'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');return {...unchanged,id};}
+  const monthMap=monthlyReadings as Record<string,unknown>|null;
+  ensure(monthMap&&typeof monthMap==='object'&&!Array.isArray(monthMap)&&Object.keys(monthMap).length===monthOutline.length&&monthOutline.every(m=>Object.hasOwn(monthMap,m)&&typeof monthMap[m]==='string')&&Array.isArray(unchanged.paragraphs),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+  return {...unchanged,id,paragraphs:[...unchanged.paragraphs,...monthOutline.map(month=>{
+   const body=(monthMap[month] as string).trim();
+   return body?month+' — '+body:month;
+  })]};
+ })};
 }
 /** Explicit local synthetic UI only; no real customer data, production composition,
  * hidden fallback, automatic retry, or credential logging. Budget is per dispatch. */
@@ -47,7 +77,7 @@ export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config)
   config.observe({model:CUSTOMER_EDITORIAL_MODEL,costMicroUsd,promptHash:input.promptHash});
   ensure(spent<=config.budgetMicroUsd,'EDITORIAL_PROVIDER_BUDGET_EXCEEDED');
   ensure(Array.isArray(result.choices)&&result.choices.length===1&&result.choices[0]?.finish_reason==='stop'&&typeof result.choices[0]?.message?.content==='string','EDITORIAL_PROVIDER_INCOMPLETE');
-  return JSON.parse(result.choices[0].message.content);
+  return normalizeEditorialProviderOutput(input.user,JSON.parse(result.choices[0].message.content));
  }
  return async input=>{
   ensure(!dispatched,'EDITORIAL_PROVIDER_ALREADY_DISPATCHED');
