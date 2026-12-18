@@ -43,6 +43,31 @@ async function readCode(request:Request):Promise<string|null>{
     return data.inviteCode;
   }catch{return null;}finally{reader.releaseLock();}
 }
+type PublicSection={
+  id:string;title:string;summary?:string;keyPoint?:string;reflectionQuestion?:string;
+  paragraphs:string[];basis?:string;
+};
+const nonempty=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0;
+/** Never expose the stored manuscript's internal evidence IDs or unknown fields.
+ * A basis is customer prose already admitted by the writer, not a raw calculation. */
+function projectPublicSections(productId:FamilyPilotProduct,sections:readonly unknown[]):PublicSection[]|null{
+ const expected=getEditorialProductV2(productId).sections;
+ if(sections.length!==expected.length)return null;
+ const projected:PublicSection[]=[];
+ for(const [i,item] of sections.entries()){
+  if(!item||typeof item!=='object'||Array.isArray(item))return null;
+  const row=item as Record<string,unknown>;
+  const section=expected[i];
+  if(!section||row.id!==section.id||row.title!==section.title||
+     !Array.isArray(row.paragraphs)||!row.paragraphs.length||!row.paragraphs.every(nonempty))return null;
+  projected.push({id:section.id,title:section.title,paragraphs:row.paragraphs,
+   ...(nonempty(row.summary)?{summary:row.summary}:{}),
+   ...(nonempty(row.keyPoint)?{keyPoint:row.keyPoint}:{}),
+   ...(nonempty(row.reflectionQuestion)?{reflectionQuestion:row.reflectionQuestion}:{}),
+   ...(nonempty(row.basis)?{basis:row.basis}:{})});
+ }
+ return projected;
+}
 function validJob(job:Job):boolean{
   return uuid.test(job.readingId)&&products.includes(job.productId)&&['queued','generating','ready','held'].includes(job.phase);
 }
@@ -81,9 +106,10 @@ export function createSajuFamilyPilotV1(ports:SajuFamilyPilotPortsV1){
    if(!job||job.readingId!==id||!validJob(job))return reply(404,{error:'FAMILY_PILOT_NOT_FOUND'});
    if(job.phase!=='ready')return reply(200,{readingId:id,productId:job.productId,phase:job.phase});
    const artifact=await ports.readArtifact({subjectId:actor.subjectId,readingId:id,productId:job.productId});
-   if(!artifact||artifact.subjectId!==actor.subjectId||artifact.readingId!==id||artifact.productId!==job.productId||
-      artifact.sections.length!==getEditorialProductV2(job.productId).sections.length)return reply(503,{error:'FAMILY_PILOT_ARTIFACT_UNAVAILABLE'});
-   return reply(200,{readingId:id,productId:job.productId,phase:'ready',sections:artifact.sections});
+   if(!artifact||artifact.subjectId!==actor.subjectId||artifact.readingId!==id||artifact.productId!==job.productId)return reply(503,{error:'FAMILY_PILOT_ARTIFACT_UNAVAILABLE'});
+   const sections=projectPublicSections(job.productId,artifact.sections);
+   if(!sections)return reply(503,{error:'FAMILY_PILOT_ARTIFACT_UNAVAILABLE'});
+   return reply(200,{readingId:id,productId:job.productId,phase:'ready',sections});
   }catch{return reply(503,{error:'FAMILY_PILOT_UNAVAILABLE'});}
  };
 }
