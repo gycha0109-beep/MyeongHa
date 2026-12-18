@@ -3,9 +3,9 @@ import {spawnSync} from 'node:child_process';
 import {acquireProductionMemberSmokeSession} from './production-member-smoke-session.mjs';
 
 const origin='https://myeongha.gycha0109.workers.dev';
-const sealed=String(process.env.MYEONGHA_FAMILY_QA_SCOPE_V1??'').trim().split('|');
-const [pinnedDigest,pinnedRelease]=sealed;
-const validPin=sealed.length===2&&/^[a-f0-9]{64}$/u.test(pinnedDigest)&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u.test(pinnedRelease);
+const sealed=String(process.env.MYEONGHA_FAMILY_QA_RETEST_SCOPE_V1??'').trim().split('|');
+const [pinnedDigest,pinnedRelease,pinnedPrevious]=sealed;
+const validPin=sealed.length===3&&/^[a-f0-9]{64}$/u.test(pinnedDigest)&&[pinnedRelease,pinnedPrevious].every(x=>/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u.test(x))&&pinnedRelease!==pinnedPrevious;
 const qaId=process.env.MYEONGHA_PRODUCTION_MEMBER_EXPECTED_SUBJECT_ID;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 const sha=x=>createHash('sha256').update(x,'utf8').digest('hex');
@@ -29,7 +29,7 @@ async function main(){
  set local lock_timeout='4s';
  lock table saju_family_pilot_private.invites in share row exclusive mode;
  do $qa$ begin
- if exists(select 1 from saju_family_pilot_private.invites) then raise exception 'QA_NOT_EMPTY'; end if;
+ if (select count(*) from saju_family_pilot_private.invites)<>1 or not exists(select 1 from saju_family_pilot_private.invites where subject_id='${qaId}'::uuid and release_ref='${pinnedPrevious}' and product_id='wealth.base' and phase='held' and attempt_id is not null and release_consumed_at is not null and ciphertext is null) then raise exception 'QA_NOT_EMPTY'; end if;
  if (select count(*) from public.subjects s join public.birth_profiles p on p.subject_id=s.id and p.profile_kind='self' and p.archived_at is null where s.id='${qaId}'::uuid and s.status='active' and s.kind='member' and p.current_revision_id is not null)<>1 then raise exception 'QA_SCOPE'; end if;
  end $qa$;
  insert into saju_family_pilot_private.invites(invite_hash,subject_id,product_id,redeem_until,release_ref)
