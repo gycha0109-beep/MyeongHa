@@ -21,6 +21,7 @@ jobs:
       MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE: explicit-local-only
       MYEONGHA_EXPERT_V11_DB: explicit-local-only
       MYEONGHA_EXPERT_V11_V3_VALIDATION: explicit-local-only
+      MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL: explicit-local-only
     steps:
       - name: Check one authorized dispatch
         env:
@@ -41,6 +42,7 @@ jobs:
           set -euo pipefail
           export MYEONGHA_EXPERT_V11_V3_ROOT="$RUNNER_TEMP/saju"
           echo "MYEONGHA_EXPERT_V11_V3_ROOT=$MYEONGHA_EXPERT_V11_V3_ROOT" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           git clone --no-checkout https://github.com/gycha0109-beep/Saju.git "$MYEONGHA_EXPERT_V11_V3_ROOT"
           git -C "$MYEONGHA_EXPERT_V11_V3_ROOT" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
           (cd "$MYEONGHA_EXPERT_V11_V3_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
