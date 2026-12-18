@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {normalizeEditorialProviderOutput,structuredFormat} from './saju-customer-editorial-openrouter-v1.js';
-import {hasCustomerEditorialJargon} from './saju-customer-editorial-plain-language.js';
+import {hasCustomerEditorialJargon,customerEditorialEvidenceView} from './saju-customer-editorial-plain-language.js';
 
 const prompt=JSON.stringify({chapterBasis:true,chapterEvidenceWire:true,sections:[
  {id:'business.01',evidenceIds:['E1','E2']},
@@ -31,6 +31,15 @@ describe('chapter-locked editorial writing',()=>{
   expect(result.sections[0]?.paragraphs.at(-1)).toBe('2027년 12월');
   const incomplete={...map};delete incomplete['2027년 3월'];
   expect(()=>normalizeEditorialProviderOutput(input,{sectionsById:{'business.time':{paragraphs:[],monthlyReadings:incomplete}}})).toThrow('EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+ });
+ it('gives the writer plain-language evidence without mutating dates, status or original source IDs',()=>{
+  const row={claimId:'verified-1',state:'conditional',from:'2027-06-05T05:00:00+09:00',pillar:'병오',paragraphs:['시주 천간의 갑 편재와 연주의 편인이 작용합니다.','세운에서 해당 국소 작용이 나타납니다.']};
+  const view=customerEditorialEvidenceView(row);
+  expect(row.paragraphs[0]).toContain('편재');
+  expect(view).toMatchObject({claimId:row.claimId,state:row.state,from:row.from,pillar:'달력 주기 3-7'});
+  expect(view.paragraphs).toHaveLength(2);
+  expect(view.paragraphs.every(s=>!hasCustomerEditorialJargon(s))).toBe(true);
+  expect(view.paragraphs[0]).toContain('외부 자원과 수입 기회');
  });
  it('allows ordinary Korean while still catching astrological labels',()=>{
   for(const text of ['어떤 사람일지 살펴보세요.','내가 맡을 일일지 먼저 생각해 보세요.','서로 지지해 주는 사람과 잘 맞습니다.','작업 일지를 작성해 보세요.'])expect(hasCustomerEditorialJargon(text)).toBe(false);
