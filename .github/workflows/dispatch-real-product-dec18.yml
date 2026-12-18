@@ -19,6 +19,6 @@ jobs:
       - run: |
           set -euo pipefail
           wf="repos/$GITHUB_REPOSITORY/actions/workflows/myeongha-real-product-dec18.yml"
-          existing="$(gh api "$wf/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          existing="$(gh api "$wf/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA" --jq '.total_count')"
           [[ "$existing" == "0" ]]
           gh api --method POST "$wf/dispatches" -f ref=main --silent
