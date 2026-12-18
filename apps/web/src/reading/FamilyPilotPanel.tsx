@@ -19,10 +19,12 @@ function parseReading(v:unknown):Reading|null{
 }
 export function FamilyPilotPanel({readerOnly=false}:{readerOnly?:boolean}){
  const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[report,setReport]=useState<Reading|null>(null),[available,setAvailable]=useState(false);
- const active=useRef(0);
- const run=useCallback(async(path:string,inviteCode?:string)=>{
+ const active=useRef(0),inFlight=useRef<number|null>(null);
+ const run=useCallback(async(path:string,inviteCode?:string,quiet=false)=>{
+  if(inFlight.current!==null)return;
   if(!readMemberSession()?.user?.id){setMessage('로그인한 뒤 다시 열어 주세요.');return;}
-  const owner=readMemberSession()?.user?.id;const n=++active.current;setBusy(true);setMessage('');
+  const owner=readMemberSession()?.user?.id;const n=++active.current;inFlight.current=n;
+  if(!quiet){setBusy(true);setMessage('');}
   const current=()=>active.current===n&&readMemberSession()?.user?.id===owner;
   try{
    const bearer=await getActiveBearer();
@@ -35,6 +37,8 @@ export function FamilyPilotPanel({readerOnly=false}:{readerOnly?:boolean}){
    const value:unknown=await response.json().catch(()=>null);
    if(!current())return;
    if(!response.ok){
+    if(response.status===401||response.status===404)setReport(null);
+    if(quiet&&response.status>=500)return;
     setMessage(response.status===409?'사주 화면에서 출생 정보를 먼저 저장해 주세요.':response.status===404?'이 계정에서 이용 가능한 해설이 없습니다.':'지금 해설을 열 수 없습니다. 결제된 금액은 없습니다.');
     return;
    }
@@ -45,18 +49,34 @@ export function FamilyPilotPanel({readerOnly=false}:{readerOnly?:boolean}){
    const parsed=parseReading(value);if(!parsed){setMessage('해설 상태를 확인하지 못했습니다.');return;}
    if(inviteCode){setCode('');window.location.assign('reading-detail.html?familyPilot=1&reading='+encodeURIComponent(parsed.readingId));return;}
    setReport(parsed);
-  }catch{if(current())setMessage('연결을 확인하고 다시 눌러 주세요.');}
-  finally{if(active.current===n)setBusy(false);}
+  }catch{if(current()&&!quiet)setMessage('연결을 확인하고 다시 눌러 주세요.');}
+  finally{if(inFlight.current===n)inFlight.current=null;if(active.current===n&&!quiet)setBusy(false);}
  },[]);
  const readingId=readerOnly?new URLSearchParams(window.location.search).get('reading'):null;
  useEffect(()=>{
   if(readingId&&uuid.test(readingId))void run('/readings/'+readingId);
   if(!readerOnly)void run('/availability');
   let owner=readMemberSession()?.user?.id;
-  const check=()=>{const next=readMemberSession()?.user?.id;if(next===owner)return;owner=next;active.current++;setReport(null);setAvailable(false);setCode('');setBusy(false);setMessage('로그인한 계정에서 다시 열어 주세요.');};
+  const check=()=>{const next=readMemberSession()?.user?.id;if(next===owner)return;owner=next;active.current++;inFlight.current=null;setReport(null);setAvailable(false);setCode('');setBusy(false);setMessage('로그인한 계정에서 다시 열어 주세요.');};
   window.addEventListener('storage',check);document.addEventListener('visibilitychange',check);
-  return()=>{active.current++;window.removeEventListener('storage',check);document.removeEventListener('visibilitychange',check);};
+  return()=>{active.current++;inFlight.current=null;window.removeEventListener('storage',check);document.removeEventListener('visibilitychange',check);};
  },[readingId,readerOnly,run]);
+ const phase=report?.phase;
+ useEffect(()=>{
+  if(!readerOnly||!readingId||!uuid.test(readingId)||!(phase==='queued'||phase==='generating'))return;
+  const owner=readMemberSession()?.user?.id;
+  if(!owner)return;
+  let stopped=false;
+  let timer:number;
+  const deadline=Date.now()+5*60*1000;
+  const poll=async()=>{
+   if(stopped||Date.now()>=deadline||readMemberSession()?.user?.id!==owner)return;
+   if(document.visibilityState==='visible')await run('/readings/'+readingId,undefined,true);
+   if(!stopped)timer=window.setTimeout(poll,5000);
+  };
+  timer=window.setTimeout(poll,5000);
+  return()=>{stopped=true;window.clearTimeout(timer);};
+ },[phase,readerOnly,readingId,run]);
  if(readerOnly&&report?.phase==='ready'&&report.sections){
   return <PremiumReportReader title={getEditorialProductV2(report.productId).title} productId={report.productId} status="ready" sections={report.sections} busy={busy}/>;
  }
