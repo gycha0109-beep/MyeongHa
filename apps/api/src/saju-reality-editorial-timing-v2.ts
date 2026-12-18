@@ -42,7 +42,8 @@ export function editorialRealityMonthlyPlan(value:unknown){
    const e=asEvent(t);
    if(!e||e.a>=b.hi||e.b<=b.lo||e.cycle!=='monthly')return [];
    const {a,b:until,...f}=e;
-   return [{...f,visibleStart:new Date(Math.max(a,b.lo)).toISOString(),visibleEndExclusive:new Date(Math.min(until,b.hi)).toISOString()}];
+   const calendarPhase=a>=b.lo?(until>b.hi?'opening':'within_month'):(until<=b.hi?'closing':'continuing');
+   return [{...f,calendarPhase,visibleStart:new Date(Math.max(a,b.lo)).toISOString(),visibleEndExclusive:new Date(Math.min(until,b.hi)).toISOString()}];
   });
   out.push({month:v.month,hi:b.hi,facts,highlight:v.highlight===true});
  }
@@ -57,7 +58,7 @@ export function editorialRealityHighlights(value:unknown){
 export const NO_MONTH_EVENT='이달만 따로 짚을 흐름은 없습니다.';
 export const SAJU_REALITY_FRESH_WRITING_V2=[
  '검증된 날짜와 해당 주제에서 실제로 연결된 간지·합충형파해·십신의 근거를 읽고, 무슨 일이 쟁점인지 평이하게 먼저 말한다. 날짜나 신호만 적지 말고 돈, 일, 연락, 약속처럼 독자가 알아듣는 대상으로 옮긴다.',
- '같은 운의 구간이 두 달에 걸치면 한 흐름을 그 날짜 범위로 설명한다. 달이 바뀌었다는 이유만으로 준비·점검·마무리·정산을 붙이거나 새 사건을 만들지 않는다. 달마다 차이가 있을 때만 근거에 맞춰 쓴다.',
+ '같은 관찰 근거가 양력 두 달에 걸치면 달마다 같은 문장을 복사하지 않는다. 앞달에는 시작과 확인할 일, 뒷달에는 이어지는 쟁점과 마무리할 일을 설명한다. calendarPhase와 실제 날짜를 읽어 같은 흐름인지 구분한다. 준비나 마무리는 현실적인 대응으로만 제안하고, 두 번째 사건이나 실제 정산을 만들어내지 않는다.',
  '월별 목차가 있으면 전체 달을 순서대로 두되, 그 달만의 실질 근거가 없으면 월 제목만 남기고 해설은 비운다. 없는 근거를 메우기 위해 앞달 조언을 옮기지 않는다.',
  '유보를 성립으로 바꾸지 않는다. 확인된 적용 범위와 충돌은 의미를 보존하고 내부 용어 대신 쉬운 말로 쓴다. 독립 연애 풀이는 본인 명식의 관계 흐름만 말하며 상대 마음이나 관계 상태를 단정하지 않는다.',
  '관계 접점은 합·충·형·파·해의 일치 기록이다. 실제 작용이 확인된 기록과 구분한다. 확인된 내용은 결론부터 간명하게 쓴다. “~하는 쪽입니다”, “~라는 예고는 아닙니다”, “~라는 의미는 아닙니다”를 문장마다 붙이지 않는다.',
