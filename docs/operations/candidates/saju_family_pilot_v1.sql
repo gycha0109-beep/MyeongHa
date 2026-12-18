@@ -158,3 +158,28 @@ end; $$;
 revoke all on function public.qry_saju_family_pilot_available_v1(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.qry_saju_family_pilot_available_v1(uuid) to myeongha_api_executor;
 commit;
+
+-- Review-only; queue-control role may receive this one function after approval.
+-- Retry after the short deadline only while the same request is still queued.
+alter table saju_family_pilot_private.invites add column wake_reserved_until timestamptz;
+create function public.internal_saju_family_pilot_reserve_wake_v1()
+returns boolean
+language sql security definer set search_path=pg_catalog
+as $$
+  with picked as (
+    select i.invite_hash
+    from saju_family_pilot_private.invites i
+    where i.phase='queued' and i.revoked_at is null
+      and (i.wake_reserved_until is null or i.wake_reserved_until<=statement_timestamp())
+    order by i.reading_id
+    for update skip locked limit 1
+  ),
+  marked as (
+    update saju_family_pilot_private.invites i
+    set wake_reserved_until=statement_timestamp()+interval '1 minute'
+    from picked p where p.invite_hash=i.invite_hash
+    returning true
+  ) select exists(select 1 from marked);
+$$;
+revoke all on function public.internal_saju_family_pilot_reserve_wake_v1()
+ from public,anon,authenticated,service_role,myeongha_api_executor;
