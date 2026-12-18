@@ -1,0 +1,61 @@
+name: MyeongHa existing editorial products
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: real-product-editorial-dec18
+  cancel-in-progress: false
+jobs:
+  editorial:
+    if: github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    environment:
+      name: production
+      deployment: false
+    env:
+      NODE_ENV: test
+      MYEONGHA_CUSTOMER_EDITORIAL_UI: explicit-local-only
+      MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE: explicit-local-only
+      MYEONGHA_EXPERT_V11_DB: explicit-local-only
+      MYEONGHA_EXPERT_V11_V3_VALIDATION: explicit-local-only
+    steps:
+      - name: Check one authorized dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/myeongha-real-product-dec18.yml/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          [[ "$count" == "1" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d06e814c5650eb28687fa7bb1fa493498ebd0f21
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Build the pinned engine and existing app writer
+        run: |
+          set -euo pipefail
+          export MYEONGHA_EXPERT_V11_V3_ROOT="$RUNNER_TEMP/saju"
+          echo "MYEONGHA_EXPERT_V11_V3_ROOT=$MYEONGHA_EXPERT_V11_V3_ROOT" >> "$GITHUB_ENV"
+          git clone --no-checkout https://github.com/gycha0109-beep/Saju.git "$MYEONGHA_EXPERT_V11_V3_ROOT"
+          git -C "$MYEONGHA_EXPERT_V11_V3_ROOT" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          (cd "$MYEONGHA_EXPERT_V11_V3_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npx vitest run apps/api/src/saju-customer-character-writing-v1.test.ts
+      - name: Generate the three full editorial products using their actual prompts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node scripts/local/product-probe/real-product.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: existing-editorial-product-encrypted
+          path: ${{ runner.temp }}/product-probe-*.json
+          if-no-files-found: ignore
+          retention-days: 2
