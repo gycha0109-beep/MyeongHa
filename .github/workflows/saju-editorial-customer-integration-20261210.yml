@@ -64,7 +64,7 @@ jobs:
         env:
           MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_OUTPUT: ${{ runner.temp }}/specialist-12m.json
         run: npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: specialist-12m-${{ matrix.domain }}
