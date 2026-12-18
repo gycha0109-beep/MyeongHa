@@ -1,4 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
+import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {createSajuFamilyPilotV1,type SajuFamilyPilotPortsV1} from './saju-family-pilot-v1.js';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222';
 const birth='33333333-3333-3333-3333-333333333333',id='44444444-4444-4444-4444-444444444444';
@@ -13,7 +14,7 @@ function fixture(){
  const redeem=vi.fn<SajuFamilyPilotPortsV1['store']['redeem']>(async({subjectId})=>subjectId===owner?job:null);
  const read=vi.fn<SajuFamilyPilotPortsV1['store']['read']>(async({subjectId})=>subjectId===owner?{...job,phase:'ready'}:null);
  const issuerAvailable=vi.fn(async()=>true);
- const readArtifact=vi.fn<SajuFamilyPilotPortsV1['readArtifact']>(async()=>({subjectId:owner,readingId:id,productId:'wealth.base',sections:Array.from({length:8},()=>({paragraphs:['stored']}))}));
+ const readArtifact=vi.fn<SajuFamilyPilotPortsV1['readArtifact']>(async()=>({subjectId:owner,readingId:id,productId:'wealth.base',sections:getEditorialProductV2('wealth.base').sections.map(s=>({id:s.id,title:s.title,paragraphs:['stored'],basis:'일을 마무리할 때 강점이 드러난다고 읽었습니다.',evidenceIds:['internal-only'],native:{chart:'do not expose'}}))}));
  const ports={issuerAvailable,store:{redeem,read,canRedeem:async (s:string)=>s===owner},readArtifact,verifiedMember:async(r:Request)=>r.headers.get('Authorization')==='Bearer one'?{subjectId:owner,birthRevisionId:birth}:r.headers.get('Authorization')==='Bearer two'?{subjectId:other,birthRevisionId:birth}:null};
  return {route:createSajuFamilyPilotV1(ports),ports,redeem,readArtifact,issuerAvailable};
 }
@@ -49,6 +50,18 @@ describe('family pilot: no-payment scoped customer path',()=>{
   expect(a?.status).toBe(404);expect(h.readArtifact).not.toHaveBeenCalled();
   for(let i=0;i<2;i++){const r=await h.route(request('readings/'+id,'one'));expect(r?.headers.get('cache-control')).toContain('no-store');expect((await r?.json()).sections).toHaveLength(8);}
   h.readArtifact.mockResolvedValue({subjectId:other,readingId:id,productId:'wealth.base',sections:[]});
+  expect((await h.route(request('readings/'+id,'one')))?.status).toBe(503);
+ });
+ it('returns only customer prose, including a plain basis, and rejects drifted section identity',async()=>{
+  const h=fixture();
+  const ok=await h.route(request('readings/'+id,'one'));
+  expect(ok?.status).toBe(200);
+  const view=await ok?.json();
+  const s=getEditorialProductV2('wealth.base').sections[0]!;
+  expect(view.sections[0]).toEqual({id:s.id,title:s.title,paragraphs:['stored'],basis:'일을 마무리할 때 강점이 드러난다고 읽었습니다.'});
+  expect(JSON.stringify(view)).not.toMatch(/evidenceIds|internal-only|do not expose/);
+  const original=await h.readArtifact({subjectId:owner,readingId:id,productId:'wealth.base'});
+  h.readArtifact.mockResolvedValue(original&&{...original,sections:[{id:'wrong',title:s.title,paragraphs:['stored']},...original.sections.slice(1)]});
   expect((await h.route(request('readings/'+id,'one')))?.status).toBe(503);
  });
  it('leaves the original paid routes untouched',async()=>{
