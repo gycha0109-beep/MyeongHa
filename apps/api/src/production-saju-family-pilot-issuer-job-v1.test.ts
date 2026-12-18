@@ -3,6 +3,7 @@ import {expect,it} from 'vitest';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {createProductionFamilyPilotIssuerJobV1,readProductionFamilyPilotPromptV1} from './production-saju-family-pilot-issuer-job-v1.js';
 import {FAMILY_PILOT_ENGINE_SIGNING_DOMAIN_V1,FAMILY_PILOT_RELEASE_SIGNING_DOMAIN_V1,familyPilotProofDigestV1} from './saju-family-pilot-prepared-proof-v1.js';
+import {openSajuFamilyPilotArtifactV1} from './saju-family-pilot-issuer-v1.js';
 import type {PostgresTransactionQueryV1} from './postgres-subject-execution.js';
 const engine=generateKeyPairSync('ed25519'),release=generateKeyPairSync('ed25519');
 const now=Date.UTC(2026,11,18,14);
@@ -21,7 +22,8 @@ function source(input:Uint8Array,changeAttempt=false){
  const r=envelope({...common,version:'saju-family-pilot-release-proof-v1',issuer:trust.release.issuer,keyId:trust.release.keyId,engineProofHash:familyPilotProofDigestV1({payloadDigest:familyPilotProofDigestV1(e.payload),signature:e.signature}),amountKrw:0,maxRecipients:1,maySell:false,mayPublish:false},FAMILY_PILOT_RELEASE_SIGNING_DOMAIN_V1,release.privateKey);
  return {preparedSourceBytes:sample,engineProof:e,releaseProof:r};
 }
-function setup(wrong=false){
+function setup(wrong=false,pdf?:Buffer){
+ const keys={getKey:async()=>({keyRef:'family-pilot-1',keyBytes:new Uint8Array(32).fill(2)})};
  let count=0, calls=0,held=0;let encrypted:Buffer|undefined;
  const query:PostgresTransactionQueryV1['query']=async<Row>(sql:string,params?:readonly unknown[])=>{
   const rows=sql.includes('_claim_')?(count++===0?[{subject_id:subjectId,reading_id:readingId,attempt_id:attemptId,birth_revision_id:birthRevisionId,product_id:productId}]:[]):
@@ -32,9 +34,9 @@ function setup(wrong=false){
  const job=createProductionFamilyPilotIssuerJobV1({
   executeIssuer:f=>f({query}),trust,now:()=>now,fetchApprovedSource:async(_,bytes)=>source(bytes,wrong),
   providerForAttempt:()=>async({user})=>{calls++;expect(user).not.toContain('1990-02-03');return {sections:product.sections.map(s=>({id:s.id,summary:'먼저 순서를 잡으세요.',keyPoint:'쓴 만큼을 먼저 정리하세요.',reflectionQuestion:'최근엔 어떤 선택을 하셨나요?',paragraphs:['들어온 돈과 남은 돈을 따로 보세요.'],evidenceIds:['E1']}))};},
-  keyProvider:{getKey:async()=>({keyRef:'family-pilot-1',keyBytes:new Uint8Array(32).fill(2)})},
+  keyProvider:keys,...(pdf?{renderPdf:async()=>pdf}:{}),
  });
- return {job,get stats(){return {calls,held,stored:encrypted?.toString('utf8')};}};
+ return {job,keys,get stats(){return {calls,held,stored:encrypted?.toString('utf8')};}};
 }
 it('issues one encrypted reading on two valid production proofs and never takes a second claim',async()=>{
  const x=setup();expect(await x.job()).toBe('ready');expect(await x.job()).toBe('idle');
@@ -47,4 +49,12 @@ it('does not call the model when an otherwise authentic proof is bound to anothe
 it('does not accept missing chapter evidence references or a different product',()=>{
  expect(()=>readProductionFamilyPilotPromptV1(Buffer.from(JSON.stringify({...wire,chapters:wire.chapters.slice(1)})),lease)).toThrow('FAMILY_PILOT_SOURCE_REJECTED');
  expect(()=>readProductionFamilyPilotPromptV1(Buffer.from(JSON.stringify({...wire,productId:'romance.base'})),lease)).toThrow('FAMILY_PILOT_SOURCE_REJECTED');
+});
+
+it('binds the PDF to the report ciphertext and refuses to issue invalid bytes',async()=>{
+ const pdf=Buffer.from('%PDF-1.7\nexample\n%%EOF\n');
+ const x=setup(false,pdf);expect(await x.job()).toBe('ready');
+ const opened=await openSajuFamilyPilotArtifactV1(lease,{sourceHash,encrypted:JSON.parse(x.stats.stored!)},x.keys);
+ expect(opened.pdf?.equals(pdf)).toBe(true);expect(x.stats.stored).not.toContain(pdf.toString('base64'));
+ const y=setup(false,Buffer.from('not pdf'));expect(await y.job()).toBe('held');expect(y.stats.stored).toBeUndefined();
 });

@@ -7,7 +7,7 @@ import {PremiumReportReader} from './PremiumReportReader.js';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const api='/api/saju/family-pilot';
 const titles=new Set(['business.base','romance.base','wealth.base']);
-type Reading={readingId:string;productId:string;phase:string;sections?:readonly NarrativeReaderSection[]};
+type Reading={readingId:string;productId:string;phase:string;pdfAvailable?:true;sections?:readonly NarrativeReaderSection[]};
 export function isFamilyPilotLocation(search:string){return new URLSearchParams(search).get('familyPilot')==='1';}
 function parseReading(v:unknown):Reading|null{
  if(!v||typeof v!=='object')return null;
@@ -61,6 +61,22 @@ export function FamilyPilotPanel({readerOnly=false}:{readerOnly?:boolean}){
   window.addEventListener('storage',check);document.addEventListener('visibilitychange',check);
   return()=>{active.current++;inFlight.current=null;window.removeEventListener('storage',check);document.removeEventListener('visibilitychange',check);};
  },[readingId,readerOnly,run]);
+ const download=async()=>{
+  const owner=readMemberSession()?.user?.id;
+  if(!owner||!readingId||!uuid.test(readingId)||busy)return;
+  const current=()=>readMemberSession()?.user?.id===owner;
+  setBusy(true);setMessage('');
+  try{
+   const member=await getActiveBearer();
+   if(member?.kind!=='member'||!current())return;
+   const r=await fetch(api+'/readings/'+readingId+'/pdf',{cache:'no-store',headers:{Authorization:'Bearer '+member.token}});
+   if(!r.ok||r.headers.get('content-type')!=='application/pdf')throw Error('FAMILY_PILOT_PDF_UNAVAILABLE');
+   const blob=await r.blob();if(!current())return;
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='myeongha-reading.pdf';a.click();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch{if(current())setMessage('PDF를 내려받지 못했습니다. 다시 시도해 주세요.');}
+  finally{if(current())setBusy(false);}
+ };
  const phase=report?.phase;
  useEffect(()=>{
   if(!readerOnly||!readingId||!uuid.test(readingId)||!(phase==='queued'||phase==='generating'))return;
@@ -78,7 +94,8 @@ export function FamilyPilotPanel({readerOnly=false}:{readerOnly?:boolean}){
   return()=>{stopped=true;window.clearTimeout(timer);};
  },[phase,readerOnly,readingId,run]);
  if(readerOnly&&report?.phase==='ready'&&report.sections){
-  return <PremiumReportReader title={getEditorialProductV2(report.productId).title} productId={report.productId} status="ready" sections={report.sections} busy={busy}/>;
+  return <PremiumReportReader title={getEditorialProductV2(report.productId).title} productId={report.productId} status="ready" sections={report.sections} busy={busy} notice={message||undefined}
+    actions={report.pdfAvailable===true?<button className="pr-pdf" data-testid="family-pilot-pdf-download" disabled={busy} onClick={()=>void download()}>PDF 다운로드</button>:null}/>;
  }
  return <section className="saju-design-products" aria-label="초대 해설">
   {!readerOnly&&available&&<form onSubmit={e=>{e.preventDefault();if(/^[A-Za-z0-9_-]{43}$/u.test(code)&&!busy)void run('/redeem',code);}}>

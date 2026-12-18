@@ -28,6 +28,12 @@ interface IssuerQueue {
   finish(lease:FamilyPilotLease,artifact:FamilyPilotSealedArtifact):Promise<boolean>;
   hold(lease:FamilyPilotLease):Promise<void>;
 }
+export const FAMILY_PILOT_PDF_MAX_BYTES=580_000;
+export function isFamilyPilotPdfV1(pdf:Uint8Array):boolean{
+ return pdf.length>=12&&pdf.length<=FAMILY_PILOT_PDF_MAX_BYTES&&
+ Buffer.from(pdf.subarray(0,5)).toString('ascii')==='%PDF-'&&
+ Buffer.from(pdf.subarray(-12)).toString('ascii').trimEnd().endsWith('%%EOF');
+}
 const sourceHashPattern=/^[a-f0-9]{64}$/u;
 function artifactIdentity(binding:Pick<FamilyPilotLease,'subjectId'|'readingId'|'productId'>,sourceHash:string){
  return {subjectId:binding.subjectId,readingId:binding.readingId,artifactId:binding.readingId,
@@ -62,9 +68,15 @@ export function createSajuFamilyPilotIssuerV1(deps:{
 export async function openSajuFamilyPilotArtifactV1(binding:Pick<FamilyPilotLease,'subjectId'|'readingId'|'productId'>,sealed:FamilyPilotSealedArtifact,keyProvider:SajuNarrativeArtifactKeyProviderV1){
  if(!sourceHashPattern.test(sealed.sourceHash))throw Error('FAMILY_PILOT_SOURCE_BINDING');
  const plaintext=await decryptSajuNarrativeArtifactBodyV1({identity:artifactIdentity(binding,sealed.sourceHash),encrypted:sealed.encrypted,keyProvider});
- const sections:unknown=JSON.parse(plaintext);
+ const contents:unknown=JSON.parse(plaintext);
+ const payload=contents&&typeof contents==='object'&&!Array.isArray(contents)?contents as Record<string,unknown>:null;
+ if(payload&&(Object.keys(payload).length!==3||payload.version!=='family-pilot-report-pdf-v1'||
+    typeof payload.pdfBase64!=='string'||payload.pdfBase64.length>4*Math.ceil(FAMILY_PILOT_PDF_MAX_BYTES/3)))throw Error('FAMILY_PILOT_REPORT_PDF');
+ const pdf=payload?Buffer.from(payload.pdfBase64 as string,'base64'):undefined;
+ if(pdf&&(!isFamilyPilotPdfV1(pdf)||pdf.toString('base64')!==payload?.pdfBase64))throw Error('FAMILY_PILOT_REPORT_PDF');
+ const sections:unknown=payload?payload.sections:contents;
  const expected=getEditorialProductV2(binding.productId).sections;
  if(!Array.isArray(sections)||sections.length!==expected.length||
     !sections.every((r,i)=>r&&typeof r==='object'&&r.id===expected[i]?.id&&Array.isArray(r.paragraphs)&&r.paragraphs.every((s:unknown)=>typeof s==='string')))throw Error('FAMILY_PILOT_REPORT_OUTLINE');
- return {...binding,sections};
+ return {...binding,sections,...(pdf?{pdf}:{})};
 }

@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {encryptSajuNarrativeArtifactBodyV1,type SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 import {admitCustomerEditorialOutput,type CustomerEditorialProvider,type prepareCustomerEditorialPrompt} from './saju-customer-editorial-writer-v1.js';
 import {createPostgresFamilyPilotIssuerBirthSourceV1,createPostgresFamilyPilotIssuerQueueV1,type FamilyPilotLeasedBirthV1} from './saju-family-pilot-postgres-v1.js';
-import type {FamilyPilotLease} from './saju-family-pilot-issuer-v1.js';
+import {isFamilyPilotPdfV1,type FamilyPilotLease} from './saju-family-pilot-issuer-v1.js';
 import type {PostgresTransactionQueryV1} from './postgres-subject-execution.js';
 import {verifyFamilyPilotPreparedSourceV1,type FamilyPilotSourceTrustV1} from './saju-family-pilot-prepared-proof-v1.js';
 import {expertV11Digest} from './saju-expert-v11-service-adapter.js';
@@ -46,6 +46,7 @@ export function createProductionFamilyPilotIssuerJobV1(input:{
  /** Construct a dedicated, production-authorized provider for this one attempt. */
  providerForAttempt(lease:FamilyPilotLease):CustomerEditorialProvider;
  keyProvider:SajuNarrativeArtifactKeyProviderV1;
+ renderPdf?:(report:ReturnType<typeof admitCustomerEditorialOutput>,timing:{issuedAt:string;referenceAt:string;period:ScopedSourceRequest['period']})=>Promise<Uint8Array>;
  now:()=>number;
 }){
  const queue=createPostgresFamilyPilotIssuerQueueV1(input.executeIssuer);
@@ -68,8 +69,12 @@ export function createProductionFamilyPilotIssuerJobV1(input:{
    const raw=await input.providerForAttempt(lease)({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
    const sourceHash=authority.nativeSourceHash;
    const report=admitCustomerEditorialOutput({productId:lease.productId,source:{sourceHash}},prompt,raw);
+   const issuedAt=new Date(input.now()).toISOString();
+   const pdf=input.renderPdf?await input.renderPdf(report,{issuedAt,referenceAt:request.referenceAt,period:request.period}):undefined;
+   requireValue(!pdf||isFamilyPilotPdfV1(pdf));
    requireValue(input.now()<authority.expiresAtMs);
-   const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity:{subjectId:lease.subjectId,readingId:lease.readingId,artifactId:lease.readingId,originatingGrantId:lease.readingId,target:{kind:'base'},sourcePayloadHash:sourceHash,editionRef:'family-pilot-v1:'+lease.productId},plaintext:JSON.stringify(report.sections),keyProvider:input.keyProvider});
+   const contents=pdf?{version:'family-pilot-report-pdf-v1',sections:report.sections,pdfBase64:Buffer.from(pdf).toString('base64')}:report.sections;
+   const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity:{subjectId:lease.subjectId,readingId:lease.readingId,artifactId:lease.readingId,originatingGrantId:lease.readingId,target:{kind:'base'},sourcePayloadHash:sourceHash,editionRef:'family-pilot-v1:'+lease.productId},plaintext:JSON.stringify(contents),keyProvider:input.keyProvider});
    if(!await queue.finish(lease,{sourceHash,encrypted}))throw Error('FAMILY_PILOT_ATTEMPT_FENCE');
    return 'ready';
   }catch{

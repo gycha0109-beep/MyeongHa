@@ -64,6 +64,19 @@ describe('family pilot: no-payment scoped customer path',()=>{
   h.readArtifact.mockResolvedValue(original&&{...original,sections:[{id:'wrong',title:s.title,paragraphs:['stored']},...original.sections.slice(1)]});
   expect((await h.route(request('readings/'+id,'one')))?.status).toBe(503);
  });
+ it('downloads only the original same-owner PDF with no caching',async()=>{
+  const h=fixture(),bytes=Buffer.from('%PDF-1.7\nexample\n%%EOF\n');
+  const bound=await h.readArtifact({subjectId:owner,readingId:id,productId:'wealth.base'});
+  expect(bound).not.toBeNull();h.readArtifact.mockResolvedValue({...bound!,pdf:bytes});
+  expect((await h.route(request('readings/'+id+'/pdf','two')))?.status).toBe(404);
+  expect((await h.route(request('readings/'+id+'/pdf',null)))?.status).toBe(401);
+  const view=await (await h.route(request('readings/'+id,'one')))?.json();
+  expect(view.pdfAvailable).toBe(true);expect(view.pdf).toBeUndefined();
+  const pdf=await h.route(request('readings/'+id+'/pdf','one'));
+  expect(pdf?.status).toBe(200);expect(pdf?.headers.get('cache-control')).toContain('no-store');
+  expect(pdf?.headers.get('content-type')).toBe('application/pdf');
+  expect(Buffer.from(await pdf!.arrayBuffer()).equals(bytes)).toBe(true);
+ });
  it('leaves the original paid routes untouched',async()=>{
   const h=fixture();expect(await h.route(new Request('https://example.invalid/api/saju/narrative/checkout',{method:'POST'}))).toBeUndefined();
  });

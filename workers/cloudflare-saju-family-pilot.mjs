@@ -46,7 +46,7 @@ function parseKeyring(text){
 export async function tryHandleCloudflareFamilyPilotV1(request,bindings){
  const url=new URL(request.url);
  if(!url.pathname.startsWith(PREFIX))return null;
- if(!/^\/api\/saju\/family-pilot\/(?:availability|redeem|readings\/[0-9a-f-]{36})$/u.test(url.pathname)||url.search)return off();
+ if(!/^\/api\/saju\/family-pilot\/(?:availability|redeem|readings\/[0-9a-f-]{36}(?:\/pdf)?)$/u.test(url.pathname)||url.search)return off();
  const mode=bindings?.MYEONGHA_CLOUDFLARE_FAMILY_PILOT_MODE;
  if(isCloudflareSajuKilledV1(bindings)||!['approved-family-pilot-v1','read-only-family-pilot-v1'].includes(mode))return off();
  const origin=approvedCloudflareAuthOriginV1(request,bindings);

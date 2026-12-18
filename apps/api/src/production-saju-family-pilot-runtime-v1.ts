@@ -20,7 +20,7 @@ export function createProductionSajuFamilyPilotRuntimeV1(input:{
  const verifier=createProductionRequestIdentityVerifierV1({config});
  return async function handleFamilyPilotRequest(request:Request):Promise<Response|undefined>{
   const u=new URL(request.url);
-  if(!input.pilotEnabled||!/^\/api\/saju\/family-pilot\/(?:availability|redeem|readings\/[^/]+)$/u.test(u.pathname))return undefined;
+  if(!input.pilotEnabled||!/^\/api\/saju\/family-pilot\/(?:availability|redeem|readings\/[^/]+(?:\/pdf)?)$/u.test(u.pathname))return undefined;
   try{
    const evidence=await verifier.verifyRequestIdentity(request);
    if(evidence?.kind!=='member')return Response.json({error:'AUTHENTICATION_REQUIRED'},{status:401,headers:{'Cache-Control':'private, no-store'}});

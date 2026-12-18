@@ -8,7 +8,7 @@ export type FamilyPilotProduct=(typeof products)[number];
 type Phase='queued'|'generating'|'ready'|'held';
 type Member={subjectId:string;birthRevisionId:string|null};
 type Job={readingId:string;productId:FamilyPilotProduct;phase:Phase};
-type BoundArtifact={subjectId:string;readingId:string;productId:FamilyPilotProduct;sections:readonly unknown[]};
+type BoundArtifact={subjectId:string;readingId:string;productId:FamilyPilotProduct;sections:readonly unknown[];pdf?:Uint8Array};
 
 export interface SajuFamilyPilotStoreV1 {
   canRedeem(subjectId:string):Promise<boolean>;
@@ -80,7 +80,7 @@ export function createSajuFamilyPilotV1(ports:SajuFamilyPilotPortsV1){
   const url=new URL(request.url);
   const redeem=url.pathname==='/api/saju/family-pilot/redeem';
   const available=url.pathname==='/api/saju/family-pilot/availability';
-  const read=/^\/api\/saju\/family-pilot\/readings\/([^/]+)$/u.exec(url.pathname);
+  const read=/^\/api\/saju\/family-pilot\/readings\/([^/]+)(\/pdf)?$/u.exec(url.pathname);
   if(!redeem&&!read&&!available)return undefined;
   if(request.method!==(redeem?'POST':'GET'))return reply(405,{error:'METHOD_NOT_ALLOWED'});
   if(url.search)return reply(400,{error:'INVALID_REQUEST'});
@@ -107,12 +107,19 @@ export function createSajuFamilyPilotV1(ports:SajuFamilyPilotPortsV1){
    if(!uuid.test(id))return reply(404,{error:'FAMILY_PILOT_NOT_FOUND'});
    const job=await ports.store.read({subjectId:actor.subjectId,readingId:id});
    if(!job||job.readingId!==id||!validJob(job))return reply(404,{error:'FAMILY_PILOT_NOT_FOUND'});
-   if(job.phase!=='ready')return reply(200,{readingId:id,productId:job.productId,phase:job.phase});
+   const pdfDownload=read?.[2]!==undefined;
+   if(job.phase!=='ready')return pdfDownload?reply(404,{error:'FAMILY_PILOT_NOT_FOUND'}):reply(200,{readingId:id,productId:job.productId,phase:job.phase});
    const artifact=await ports.readArtifact({subjectId:actor.subjectId,readingId:id,productId:job.productId});
    if(!artifact||artifact.subjectId!==actor.subjectId||artifact.readingId!==id||artifact.productId!==job.productId)return reply(503,{error:'FAMILY_PILOT_ARTIFACT_UNAVAILABLE'});
    const sections=projectPublicSections(job.productId,artifact.sections);
    if(!sections)return reply(503,{error:'FAMILY_PILOT_ARTIFACT_UNAVAILABLE'});
-   return reply(200,{readingId:id,productId:job.productId,phase:'ready',sections});
+   if(pdfDownload){
+    if(!artifact.pdf)return reply(404,{error:'FAMILY_PILOT_NOT_FOUND'});
+    return new Response(Uint8Array.from(artifact.pdf),{headers:{'Content-Type':'application/pdf',
+     'Content-Disposition':'attachment; filename="myeongha-reading.pdf"','Cache-Control':'private, no-store, max-age=0',
+     'X-Content-Type-Options':'nosniff','Vary':'Authorization'}});
+   }
+   return reply(200,{readingId:id,productId:job.productId,phase:'ready',sections,...(artifact.pdf?{pdfAvailable:true}:{})});
   }catch{return reply(503,{error:'FAMILY_PILOT_UNAVAILABLE'});}
  };
 }
