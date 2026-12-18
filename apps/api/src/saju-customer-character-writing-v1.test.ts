@@ -93,6 +93,26 @@ describe('customer manuscript writer',()=>{
   }
   expect(sections).toBe(253);
  });
+ it('rejects astrological jargon in every visible manuscript field without changing the layout or evidence',()=>{
+  const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
+  const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
+  expect(prompt.system).toContain('명리 전문 용어와 한자 표기');
+  expect(prompt.system).toContain('한 번도 쓰지 않는다');
+  expect(prompt.system).not.toContain('명리 용어는 처음 등장할 때');
+  for(const [field,term] of [['summary','기근'],['keyPoint','편재가'],['reflectionQuestion','원국'],['paragraphs','편 재가'],['paragraphs','偏財'],['paragraphs','미오합'],['paragraphs','세운'],['paragraphs','무오월']] as const){
+   const output=modelOutput(prompt.user);
+   const row=output.sections[0]!;
+   if(field==='paragraphs')row.paragraphs=[term+'를 확인했습니다.'];
+   else row[field]=term+'를 확인했습니다.';
+   expect(()=>admitCustomerEditorialOutput(preview,prompt,output)).toThrow('EDITORIAL_OUTPUT_SECTION');
+  }
+  const natural=modelOutput(prompt.user);
+  natural.sections[0]!.paragraphs=['다른 사람의 평가와 상관없이, 들어오는 돈과 손에 남는 돈을 나눠 보세요.'];
+  const accepted=admitCustomerEditorialOutput(preview,prompt,natural);
+  expect(accepted.sections[0]?.paragraphs).toEqual(natural.sections[0]!.paragraphs);
+  expect(accepted.sections[0]?.evidenceIds).toEqual(preview.source.sections[0]?.evidenceIds);
+  expect(accepted.sections.map(s=>s.title)).toEqual(preview.source.sections.map(s=>s.title));
+ });
  it('preserves prompt bytes, section permissions and evidence identity with repeated row reuse',async()=>{
   const source=fixture('wealth.base');
   const shared=source.chapters[0]!.evidenceIds[0]!;

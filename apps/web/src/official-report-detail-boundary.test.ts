@@ -144,15 +144,15 @@ describe('Records long-form official report boundary', () => {
   it('preserves every official scope limitation and hides missing structural evidence', () => {
     expect(runtime).toContain("notices.filter((text) => typeof text === 'string' && text.trim()).join('\\n\\n')");
     expect(runtime).not.toContain("notices.find((text)");
-    expect(runtime).toContain("structureBlock.hidden = isStoredRecord && structureParts.length === 0;");
-    expect(runtime).toContain("isStoredRecord ? '' : '원국에서 확인된 해석 축을 바탕으로 읽는 항목입니다.'");
+    expect(runtime).toContain('structureBlock.open = false;');
+    expect(runtime).toContain('structureBlock.hidden = structureParts.length === 0;');
   });
 
   it('separates stored supplementary interpretation from provenance evidence in step mode', () => {
     expect(jsx).toContain('data-reading-supporting hidden');
     expect(jsx).toContain('data-reading-supporting-title');
     expect(jsx).toContain('data-reading-supporting-body');
-    expect(runtime).toContain('readingStepSourceCategoriesV1(step, isStoredRecord)');
+    expect(runtime).toContain('readingStepSourceCategoriesV1(step)');
     expect(runtime).toContain('const structureParts = sourceCategories.structure;');
     expect(runtime).toContain('supportingBlock.hidden = sourceCategories.supporting.length === 0');
     expect(runtime).toContain('sourceCategories.supporting.join');

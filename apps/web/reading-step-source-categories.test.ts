@@ -8,7 +8,7 @@ describe('Saju official Reading source category projection', () => {
   });
 
   it('keeps official supplementary interpretation out of the evidence block', () => {
-    const shown = readingStepSourceCategoriesV1(readingStep, true);
+    const shown = readingStepSourceCategoriesV1(readingStep);
     expect(shown.structure).toEqual(['발행된 근거 A', '발행된 근거 B']);
     expect(shown.supporting).toEqual(['추가 해석 A', '추가 해석 B']);
     expect(shown.structure).not.toContain('추가 해석 A');
@@ -17,21 +17,19 @@ describe('Saju official Reading source category projection', () => {
   it('withholds empty official evidence instead of promoting supplementary prose', () => {
     const shown = readingStepSourceCategoriesV1({
       structure: [], supporting: ['보조 해석'],
-    }, true);
+    });
     expect(shown.structure).toEqual([]);
     expect(shown.supporting).toEqual(['보조 해석']);
   });
 
-  it('preserves the current Preview secondary display separately from official records', () => {
-    const shown = readingStepSourceCategoriesV1(readingStep, false);
-    expect(shown.structure).toEqual([
-      '발행된 근거 A', '발행된 근거 B', '추가 해석 A', '추가 해석 B',
-    ]);
-    expect(shown.supporting).toEqual([]);
+  it('does not move preview interpretation into the evidence foldout', () => {
+    const shown = readingStepSourceCategoriesV1(readingStep);
+    expect(shown.structure).toEqual(['발행된 근거 A', '발행된 근거 B']);
+    expect(shown.supporting).toEqual(['추가 해석 A', '추가 해석 B']);
   });
 
   it('does not mutate the source or allow a projected category to be rewritten', () => {
-    const shown = readingStepSourceCategoriesV1(readingStep, true);
+    const shown = readingStepSourceCategoriesV1(readingStep);
     expect(Object.isFrozen(shown)).toBe(true);
     expect(Object.isFrozen(shown.structure)).toBe(true);
     expect(Object.isFrozen(shown.supporting)).toBe(true);

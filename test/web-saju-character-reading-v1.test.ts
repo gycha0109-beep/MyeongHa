@@ -37,8 +37,10 @@ describe('MyeongHa character-led Saju Reading v1', () => {
     const character = html.indexOf('reading-character-block');
 
     expect(flow).toBeGreaterThan(-1);
-    expect(structure).toBeGreaterThan(flow);
-    expect(character).toBeGreaterThan(structure);
+    expect(character).toBeGreaterThan(flow);
+    expect(structure).toBeGreaterThan(character);
+    expect(html).toContain('<details className="reading-chapter-evidence" data-reading-chapter-evidence hidden>');
+    expect(html).toContain('이 사주의 근거 보기');
     expect(html).toContain('data-reader-comment');
     expect(html).toContain('data-reading-authority-note');
     expect(html).not.toContain('캐릭터는 검증된 Reading의 표현과 후속 질문만 담당합니다.');
