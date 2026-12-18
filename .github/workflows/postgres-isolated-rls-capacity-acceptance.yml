@@ -41,7 +41,7 @@ jobs:
           [[ "$(cat .github/ops/phase11-workerd-db-failover-20261108.once)" == 'PHASE11-ISOLATED-WORKERD-DB-FAILOVER-20261108-V2' ]]
           echo 'isolated_workerd_db_failover=one_shot_main_only'
       - name: Install pinned Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Install application dependencies without lifecycle scripts
