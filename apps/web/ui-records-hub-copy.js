@@ -146,6 +146,10 @@ export const RECORDS_HUB_STATIC_UI_COPY_V1 = new Map([
     'ja-JP': 'レポート一覧に戻る', 'zh-TW': '返回八字報告列表',
     'en-US': 'Back to Saju reports', 'zh-CN': '返回八字报告列表',
   }],
+  ['이 사주의 근거 보기', {
+    'ja-JP': 'この鑑定の根拠を見る', 'zh-TW': '查看此八字解讀的依據',
+    'en-US': 'View the basis for this reading', 'zh-CN': '查看此八字解读的依据',
+  }],
   ['이 해석의 구조 보기', {
     'ja-JP': 'この鑑定の構造を見る', 'zh-TW': '查看此解讀的結構',
     'en-US': 'View the reading structure', 'zh-CN': '查看此解读的结构',

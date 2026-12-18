@@ -253,6 +253,8 @@ function clearPersistedReadingPresentation() {
   document.querySelector('[data-official-report-gods]')?.replaceChildren();
   document.querySelector('[data-official-report-elements-group]')?.setAttribute('hidden', '');
   document.querySelector('[data-official-report-gods-group]')?.setAttribute('hidden', '');
+  const evidence = document.querySelector('[data-reading-chapter-evidence]');
+  if (evidence) { evidence.open = false; evidence.hidden = true; }
   const facts = document.querySelector('[data-official-report-facts]');
   if (facts) facts.hidden = true;
   const first = document.querySelector('[data-official-report-first]');
@@ -666,7 +668,7 @@ function renderAuthorizedStoredReport(preview, record) {
     if (step.structure.length > 0) {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
-      summary.textContent = '이 해석의 구조 보기';
+      summary.textContent = translateStaticUi('이 사주의 근거 보기', getUiLocale());
       details.append(summary);
       for (const text of step.structure) {
         const ground = document.createElement('p');
@@ -736,7 +738,7 @@ function activatePreviewReading(preview) {
   const primaryBlock = stepBody?.closest('.reading-block');
   const structureTitle = document.querySelector('[data-reading-structure-title]');
   const structureBody = document.querySelector('[data-reading-structure-body]');
-  const structureBlock = structureBody?.closest('.reading-block');
+  const structureBlock = document.querySelector('[data-reading-chapter-evidence]');
   const supportingBlock = document.querySelector('[data-reading-supporting]');
   const supportingTitle = document.querySelector('[data-reading-supporting-title]');
   const supportingBody = document.querySelector('[data-reading-supporting-body]');
@@ -801,7 +803,7 @@ function activatePreviewReading(preview) {
     if (!step) return;
     // Keep saved supplementary interpretation distinct from structural evidence.
     // Preview retains the existing combined secondary stage.
-    const sourceCategories = readingStepSourceCategoriesV1(step, isStoredRecord);
+    const sourceCategories = readingStepSourceCategoriesV1(step);
     const structureParts = sourceCategories.structure;
 
     const ui = readingSceneProgressV1(activeIndex, steps.length, {
@@ -812,7 +814,8 @@ function activatePreviewReading(preview) {
     if (stepTitle) stepTitle.textContent = step.title;
     if (stepBody) stepBody.textContent = step.primary;
     if (primaryBlock) primaryBlock.hidden = isStoredRecord && step.primary.length === 0;
-    if (structureTitle) structureTitle.textContent = ui.structureTitle;
+    if (structureTitle) structureTitle.textContent =
+      translateStaticUi('이 사주의 근거 보기', getUiLocale());
     if (supportingTitle) supportingTitle.textContent = ui.supportingTitle;
     if (supportingBlock) supportingBlock.hidden = sourceCategories.supporting.length === 0;
     if (supportingBody) supportingBody.textContent =
@@ -826,14 +829,12 @@ function activatePreviewReading(preview) {
     if (scopeNoticeHeading) scopeNoticeHeading.textContent =
       translateStaticUi('해석의 적용 범위', getUiLocale());
     if (scopeNoticeText) scopeNoticeText.textContent = visibleScopeNotice;
-    // The archived official report must not invent structural evidence when
-    // the stored response does not contain any. Preserve Preview UI separately.
-    if (structureBlock) structureBlock.hidden = isStoredRecord && structureParts.length === 0;
-    if (structureBody) {
-      structureBody.textContent = structureParts.length > 0
-        ? structureParts.join('\n\n')
-        : isStoredRecord ? '' : '원국에서 확인된 해석 축을 바탕으로 읽는 항목입니다.';
+    // Only the actual source for this chapter goes in its foldout.
+    if (structureBlock) {
+      structureBlock.open = false;
+      structureBlock.hidden = structureParts.length === 0;
     }
+    if (structureBody) structureBody.textContent = structureParts.join('\n\n');
     if (readerLine) readerLine.textContent = `${step.title} 항목을 확인합니다.`;
     if (readerComment) readerComment.textContent = previewCommentForStep();
     if (authorityNote) {

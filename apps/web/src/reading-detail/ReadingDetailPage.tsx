@@ -151,14 +151,6 @@ function ExistingReadingDetailPage() {
               </div>
             </section>
 
-            <section className="reading-block">
-              <span className="reading-block-icon" aria-hidden="true">✿</span>
-              <div>
-                <h2 data-reading-structure-title>이 흐름을 만드는 구조</h2>
-                <p data-reading-structure-body>확정된 구조적 근거와 적용 범위만 표시합니다.</p>
-              </div>
-            </section>
-
             <aside className="reading-block" data-reading-step-notice hidden aria-labelledby="reading-step-scope-heading">
               <span className="reading-block-icon" aria-hidden="true">※</span>
               <div>
@@ -175,6 +167,11 @@ function ExistingReadingDetailPage() {
                 <span className="reading-authority-note" data-reading-authority-note>Preview · 현재 검증 중인 원국 해석입니다.</span>
               </div>
             </section>
+
+            <details className="reading-chapter-evidence" data-reading-chapter-evidence hidden>
+              <summary data-reading-structure-title>이 사주의 근거 보기</summary>
+              <p data-reading-structure-body />
+            </details>
           </div>
 
           <footer className="reading-sheet-actions">

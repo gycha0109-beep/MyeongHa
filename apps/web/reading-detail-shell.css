@@ -252,3 +252,7 @@
   word-break: keep-all;
   white-space: pre-line;
 }
+
+.reading-chapter-evidence:not([hidden]){margin:14px 0 0;padding:13px 15px;border:1px solid var(--mh-brass-faint);border-radius:9px;color:var(--mh-ink-muted);font-size:13px}
+.reading-chapter-evidence summary{cursor:pointer;color:var(--mh-ink-strong);font-weight:650}
+.reading-chapter-evidence p{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}

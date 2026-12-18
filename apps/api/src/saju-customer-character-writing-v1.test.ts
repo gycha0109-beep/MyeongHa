@@ -97,6 +97,8 @@ describe('customer manuscript writer',()=>{
   const preview=buildCustomerCharacterFirstPreviewV1(fixture('wealth.base'));
   const prompt=prepareCustomerEditorialPrompt(preview,loadCustomerEditorialQuestions().get('wealth.base')!);
   expect(prompt.system).toContain('명리 전문 용어와 한자 표기');
+  expect(prompt.system).toContain('한 번도 쓰지 않는다');
+  expect(prompt.system).not.toContain('명리 용어는 처음 등장할 때');
   for(const [field,term] of [['summary','기근'],['keyPoint','편재가'],['reflectionQuestion','원국'],['paragraphs','편 재가'],['paragraphs','偏財'],['paragraphs','미오합'],['paragraphs','세운'],['paragraphs','무오월']] as const){
    const output=modelOutput(prompt.user);
    const row=output.sections[0]!;
