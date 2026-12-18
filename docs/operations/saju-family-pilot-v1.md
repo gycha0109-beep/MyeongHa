@@ -25,3 +25,11 @@
 - 실행자 DB 역할은 pilot 작업 claim/finish/hold와 현재 작업의 고정된 본인 출생정보 조회만 갖는다. 아티팩트 읽기와 암호화 키는 pilot 범위로 한정한다. 기존 채팅용 모델 키나 광역 DB 권한, 운영 데이터나 비밀을 저장소·워크플로우 산출물에 전달하지 않는다.
 - 준비됐다는 응답은 브라우저·웹 필드의 설정값이 아니라 실제 실행자 접근과 기한 있는 준비 상태를 서버에서 확인한 뒤 반환한다. 초대 종료 시에는 새 신청을 차단하되 기존 발행본을 읽는 소유자 확인 경로까지 제거하지 않는다.
 - 준비 중인 화면은 본인 로그인과 탭 표시 상태를 유지할 때 한정하여 갱신한다. 5분이 지나면 기존의 수동 확인으로 전환된다. 탈퇴·철회·타계정 열람, 세션 교체를 확인하고 받아올 공개 본문에는 내부 근거 ID와 검수 정보가 없어야 한다.
+
+## Activation wiring
+
+The member route is now composed on the main Worker behind `MYEONGHA_CLOUDFLARE_FAMILY_PILOT_MODE=approved-family-pilot-v1`. Before enabling it, configure the approved Postgres path, `MYEONGHA_FAMILY_PILOT_ARTIFACT_KEYRING` (a pilot-only active key plus retained older keys) and dedicated private `MYEONGHA_FAMILY_PILOT_ISSUER_CONTROL` binding. No public fallback, price change or card authorization is performed. The control binding only receives `GET /ready` and `POST /wake`, with no browser credential, personal record or invite code; it must report a short authenticated readiness window, and dispatch the configured private single-claim job without forwarding user data.
+
+Use `assembleProductionFamilyPilotJobV1` in the private job entrypoint. Its connections are: dedicated DB callable permissions → one scoped pending grant → same-account lease-specific birth read → authenticated request to the pinned Saju producer → engine and independent zero-KRW release signatures → one dedicated model request (up to USD 0.25) → encrypt → finish guarded by attempt ownership. Keep the independent source/release signing keys off of the app and the model provider. A signer or issuer that cannot verify the authority must not claim readiness. The route can be switched to `read-only-family-pilot-v1` to stop redeeming while preserving previously issued reports.
+
+Deployment prerequisites not present in this review: an approved live Saju source signer for these three full report products, independent single-member release approval, proof-generating private producer URI and job identity, a pilot-only provider key and artifact encryption key, the queue executor grants and enabled private readiness/dispatch binding. Do not set test environment flags or report a live invite before the full signup → 0 KRW grant → real signed generation → same-owner reopen check passes.

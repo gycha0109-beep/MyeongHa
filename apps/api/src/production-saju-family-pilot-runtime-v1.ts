@@ -12,6 +12,7 @@ export function createProductionSajuFamilyPilotRuntimeV1(input:{
  env:ProductionUserDataRuntimeEnvV1;
  pool:PostgresSubjectPoolV1;
  issuerAvailable:()=>Promise<boolean>;
+ wakeIssuer?:()=>Promise<boolean>;
  keyProvider:SajuNarrativeArtifactKeyProviderV1;
  pilotEnabled:boolean;
 }){
@@ -30,6 +31,7 @@ export function createProductionSajuFamilyPilotRuntimeV1(input:{
     return {subjectId:resolvedSubject.subjectId,birthRevisionId:rows[0]?.current_revision_id??null};
    }});
    const handle=createSajuFamilyPilotV1({verifiedMember:getMember,issuerAvailable:input.issuerAvailable,
+    ...(input.wakeIssuer?{wakeIssuer:input.wakeIssuer}:{}),
     store:createPostgresSajuFamilyPilotStoreV1(input.pool,evidence),
     readArtifact:createPostgresSajuFamilyPilotReaderV1(input.pool,evidence,input.keyProvider)});
    return handle(request);

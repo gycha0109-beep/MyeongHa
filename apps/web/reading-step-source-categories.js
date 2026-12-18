@@ -1,11 +1,8 @@
-// The archive's source-owned supporting interpretation is not evidence.
-// Preview keeps its existing combined secondary presentation until its
-// independent, non-persisted source model is migrated.
-export function readingStepSourceCategoriesV1(step, isStoredRecord) {
-  const structure = step.structure;
-  const supporting = step.supporting;
+// Supporting interpretation stays in the chapter text; only signed or
+// preview-supplied structural evidence belongs in the separate foldout.
+export function readingStepSourceCategoriesV1(step) {
   return Object.freeze({
-    structure: Object.freeze(isStoredRecord ? [...structure] : [...structure, ...supporting]),
-    supporting: Object.freeze(isStoredRecord ? [...supporting] : []),
+    structure: Object.freeze([...step.structure]),
+    supporting: Object.freeze([...step.supporting]),
   });
 }

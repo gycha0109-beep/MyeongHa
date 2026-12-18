@@ -82,11 +82,11 @@ export function PremiumReportReader({title,productId,characterKey,characterName,
    {ready&&!rows&&<p className="pr-loading" role="status">해설서를 불러오는 중입니다.</p>}
    {rows&&<div className="pr-chapters">{rows.map((s,i)=><section className="pr-chapter" key={s.id} id={'report-section-'+i} data-premium-chapter>
     <header className="pr-chapter-head"><span className="pr-chapter-num">{number(i)}</span><h2>{s.title??s.id}</h2><span className="pr-chapter-brand">MYEONGHA · {title}</span></header>
-    {s.state&&<p className="pr-source-state" data-source-state={s.state}>근거 상태: {s.state} · {s.evidenceCount}</p>}
     {s.summary&&<p className="pr-summary">{s.summary}</p>}
     {s.keyPoint&&<aside className="pr-keypoint"><span className="pr-box-label"><span aria-hidden="true">✿</span> 핵심 해석</span><blockquote>{s.keyPoint}</blockquote></aside>}
     <div className="pr-prose">{s.paragraphs.map((p,j)=><p key={j}>{p}</p>)}</div>
     {s.reflectionQuestion&&<aside className="pr-question"><span className="pr-question-label"><span aria-hidden="true">✧</span> 스스로에게<br/>묻는 질문</span><p>{s.reflectionQuestion}</p></aside>}
+    {s.basis&&<details className="pr-chapter-evidence"><summary>이 사주의 근거 보기</summary><p>{s.basis}</p></details>}
     <div className="pr-divider" aria-hidden="true"><span>✿</span></div>
    </section>)}</div>}
    {notice}{children}

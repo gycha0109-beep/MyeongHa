@@ -53,7 +53,9 @@ body.product-page .pr-chapter h2{font:700 clamp(23px,2.8vw,35px)/1.45 var(--pr-s
 .pr-summary,.pr-prose p,.pr-question p{font:400 clamp(15px,1.3vw,17px)/1.95 var(--pr-serif);color:var(--pr-ink);overflow-wrap:anywhere;word-break:keep-all}
 .pr-summary{margin:0 0 19px;color:#ded4c4}
 .pr-prose p{margin:0 0 14px}
-.pr-source-state{font-size:12px;color:var(--pr-muted)}
+.pr-chapter-evidence{margin-top:16px;border-top:1px solid rgba(147,119,75,.26);padding-top:12px;color:var(--pr-ink);font-size:14px}
+.pr-chapter-evidence summary{cursor:pointer}
+.pr-chapter-evidence p{margin:10px 0;line-height:1.8;overflow-wrap:anywhere}
 .pr-keypoint{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--pr-accent);outline:1px solid var(--pr-line);outline-offset:-5px;padding:21px 27px 25px;margin:22px 0;background:linear-gradient(110deg,#bda17319,#1b2228 62%);border-radius:3px}
 .pr-keypoint:before{content:"";position:absolute;inset:0;background:url("/assets/saju/premium-landscape.svg") right bottom/auto 100% no-repeat;opacity:.55;z-index:-1}
 .pr-keypoint:after{content:"";position:absolute;inset:3px;background:linear-gradient(var(--pr-accent),var(--pr-accent)) top left/15px 1px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) top left/1px 15px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) bottom right/15px 1px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) bottom right/1px 15px no-repeat;pointer-events:none}

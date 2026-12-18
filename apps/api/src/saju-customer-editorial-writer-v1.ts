@@ -1,3 +1,4 @@
+import {CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,customerEditorialEvidenceView,hasCustomerEditorialJargon} from './saju-customer-editorial-plain-language.js';
 import {SAJU_REALITY_FRESH_WRITING_V2,validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
 import {SAJU_REALITY_READING_LANGUAGE_V1} from './saju-reality-reading-language-v1.js';
 import { readFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ type Row=Record<string,unknown>;
 const record=(x:unknown):x is Row=>!!x&&typeof x==='object'&&!Array.isArray(x);
 function ensure(ok:unknown,code:string):asserts ok{if(!ok)throw Error(code)}
 export const CUSTOMER_EDITORIAL_WRITER_VERSION='customer-editorial-writer-v1' as const;
-export type EditorialManuscriptSection={id:string;title:string;summary:string;keyPoint:string;reflectionQuestion:string;paragraphs:string[];evidenceIds:string[]};
+export type EditorialManuscriptSection={id:string;title:string;summary:string;keyPoint:string;reflectionQuestion:string;paragraphs:string[];basis?:string;evidenceIds:string[]};
 export type CustomerEditorialManuscript={version:typeof CUSTOMER_EDITORIAL_WRITER_VERSION;productId:string;character:string;sourceHash:string;promptHash:string;sections:EditorialManuscriptSection[];previewOnly:true;maySell:false};
 type QuestionSection={sectionId:string;title:string;mode:string;engineTopics:string[];sourceGroups:string[];questions:string[];season?:string};
 type Design={productId:string;title:string;character:string;sections:QuestionSection[]};
@@ -153,7 +154,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
     // The identity of a selected field and its actual condition/state are preserved.
     // Native text, pair findings and temporal records are not reduced to generic scores.
     let prepared=preparedRows.get(row);
-    if(!prepared){const writingRow=!contentOnly&&(p.route==='pair'||p.route==='seasonal'||p.route==='specialist'&&preview.source.scope==='pair')?{...row,...(Array.isArray(row.paragraphs)&&row.paragraphs.every(x=>typeof x==='string')?{paragraphs:editorialProseExcerpts(row.paragraphs as string[])}:{}),...(p.route==='seasonal'&&typeof row.text==='string'?{text:editorialProseExcerpts([row.text]).join(' ')}:{})}:row;const data=dictionary?dictionary.encode(writingRow):compact(writingRow);prepared={data,hash:dictionary?JSON.stringify(data):expertV11Digest(data)};preparedRows.set(row,prepared);}
+    if(!prepared){const writingRow=!contentOnly&&(p.route==='pair'||p.route==='seasonal'||p.route==='specialist'&&preview.source.scope==='pair')?{...row,...(Array.isArray(row.paragraphs)&&row.paragraphs.every(x=>typeof x==='string')?{paragraphs:editorialProseExcerpts(row.paragraphs as string[])}:{}),...(p.route==='seasonal'&&typeof row.text==='string'?{text:editorialProseExcerpts([row.text]).join(' ')}:{})}:row;const safe=customerEditorialEvidenceView(writingRow);const data=dictionary?dictionary.encode(safe):compact(safe);prepared={data,hash:expertV11Digest(dictionary?writingRow:compact(writingRow))};preparedRows.set(row,prepared);}
     const {data,hash}=prepared;
     let e=unique.get(hash);
     if(!e){e={id:'E'+(unique.size+1),data};unique.set(hash,e);}
@@ -164,14 +165,14 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
   }
   allowed.set(s.id,ids);references.set(s.id,refs);
   return {id:s.id,title:s.title,mode:s.mode,
-   ...(s.season?{season:s.season}:{}),questions:q.questions,evidenceIds:ids,...(s.title.includes('12개월')&&preview.source.period.monthCount===12?{monthOutline:Array.from({length:12},(_,i)=>{const d=new Date(Date.UTC(preview.source.period.startMonth.year,preview.source.period.startMonth.month-1+i,1));return d.getUTCFullYear()+'년 '+(d.getUTCMonth()+1)+'월'})}:{}),
-   ...('seasonalSelection' in s?{seasonalSelection:compact(s.seasonalSelection)}:{}),
-   ...('natalContext' in s?{natalContext:compact(s.natalContext)}:{})};
+   ...(s.season?{season:s.season}:{}),questions:customerEditorialEvidenceView(q.questions),evidenceIds:ids,...(s.title.includes('12개월')&&preview.source.period.monthCount===12?{monthOutline:Array.from({length:12},(_,i)=>{const d=new Date(Date.UTC(preview.source.period.startMonth.year,preview.source.period.startMonth.month-1+i,1));return d.getUTCFullYear()+'년 '+(d.getUTCMonth()+1)+'월'})}:{}),
+   ...('seasonalSelection' in s?{seasonalSelection:compact(customerEditorialEvidenceView(s.seasonalSelection))}:{}),
+   ...('natalContext' in s?{natalContext:compact(customerEditorialEvidenceView(s.natalContext))}:{})};
  });
  const items=[...unique.values()];
  const packed=dictionary?.finish(items.map(x=>x.data as EvidenceLink));
  const modelEvidence=packed?items.map((x,i)=>({id:x.id,data:packed.data[i]})):items;
- const system=[preview.system,SAJU_REALITY_READING_LANGUAGE_V1,SAJU_REALITY_FRESH_WRITING_V2,
+ const system=[preview.system,SAJU_REALITY_READING_LANGUAGE_V1,SAJU_REALITY_FRESH_WRITING_V2,CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,
 
  ...(packed?.sharedCount?['자료의 $sharedEvidence 값은 sharedEvidence 사전의 같은 이름 항목 전체를 뜻한다. 사전의 참조도 같은 방식으로 읽는다. 각 목차의 E 식별자에 연결된 내용을 활용한다.']:[]),
 
@@ -179,13 +180,13 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
 
 
 
- '출력 JSON: {"sections":[{"id":"목차 ID","summary":"캐릭터가 전하는 1~2문장의 장별 요약","keyPoint":"캐릭터가 전하는 핵심 한 문장","reflectionQuestion":"독자에게 건네는 질문 한 문장","paragraphs":["본문"],"evidenceIds":["E1"]}]}. 정확한 목차 순서와 ID를 유지하고 모든 글 항목을 자연스러운 한국어로 채운다. evidenceIds에는 해당 목차에서 활용한 허용 ID를 기록한다.'
+ '출력 JSON: {"sectionsById":{"목차 ID":{"summary":"캐릭터가 전하는 1~2문장의 장별 요약","keyPoint":"캐릭터가 전하는 핵심 한 문장","reflectionQuestion":"독자에게 건네는 질문 한 문장","paragraphs":["본문"],"basis":"실제로 이 결론을 뒷받침한 사주 근거를 쉬운 말 한 문장으로 설명","evidenceIds":["E1"]}}}. 목차 ID를 sectionsById의 키로 쓰고 정확한 목차 순서와 ID를 유지하며 모든 글 항목을 자연스러운 한국어로 채운다. 각 장의 evidenceIds에는 사용자 입력에서 해당 장에 열거된 ID만 쓴다. 다른 장의 번호는 근거 사전에 있더라도 선택하지 않는다. monthOutline이 있는 장은 요구된 월을 monthlyReadings의 키로 각각 한 번만 쓰고, 값에는 날짜 제목을 반복하지 말고 해당 월의 풀이만 쓴다. 별도 근거가 없는 달의 값은 빈 문자열로 두고, paragraphs에는 월 제목이나 월별 문장을 중복해서 쓰지 않는다. basis는 본문과 별도로 감춘 근거 칸이다. 본문의 결론을 반복하거나 일반적인 조언을 붙이지 말고, 선택한 근거에서 어떤 특징을 보아 결론을 냈는지 쓴다. 근거에 없는 일이면 쓰지 않는다. 이 장에 짚을 근거가 없다면 basis는 빈 문자열로 둔다. evidenceIds에는 이 근거와 본문에 사용한 허용 ID만 기록한다.'
  ].join('\n\n');
- const user=JSON.stringify({product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(preview.source.context),evidence:modelEvidence,...(packed?.sharedCount?{sharedEvidence:packed.dictionary}:{})});
+ const user=JSON.stringify({chapterBasis:true,chapterEvidenceWire:true,product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(customerEditorialEvidenceView(preview.source.context)),evidence:modelEvidence,...(packed?.sharedCount?{sharedEvidence:packed.dictionary}:{})});
  return {system,user,allowed,references,promptHash:expertV11Digest({system,user}),evidenceMetrics:packed?{expandedEvidenceBytes:packed.expandedBytes,sharedEvidenceCount:packed.sharedCount}:undefined};
 }
 const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|불성립|유보 상태|유보로 남|발생 위치가 관찰되지|시간 출처 종료|약 후보 경로|산출·표현|수용·준비|역할·규범|이 자료는.{0,50}판정하지|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
-function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)}
+function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)&&!hasCustomerEditorialJargon(x)}
 export type CustomerEditorialIdentity=Pick<Preview,'productId'>&{source:Pick<Preview['source'],'sourceHash'>};
 export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,output:unknown):CustomerEditorialManuscript{
  const p=getEditorialProductV2(preview.productId);
@@ -203,13 +204,15 @@ export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,p
   const invalid=['summary','keyPoint','reflectionQuestion'].filter(k=>!prose(x[k]));
   if(!Array.isArray(x.paragraphs)||!x.paragraphs.length||!x.paragraphs.every(prose))invalid.push('paragraphs');
   if(!Array.isArray(x.evidenceIds))invalid.push('evidenceIds');
-  if(invalid.length)console.error('EDITORIAL_OUTPUT_VALIDATION_DETAIL '+JSON.stringify({productId:p.id,sectionId:s.id,invalidFields:invalid,internalTerms:invalid.filter(k=>{const v=x[k];return typeof v==='string'?internal.test(v):Array.isArray(v)&&v.some(z=>typeof z==='string'&&internal.test(z));})}));
+  if(x.basis!==undefined&&(typeof x.basis!=='string'||x.basis.length>500||x.basis.trim()&&!prose(x.basis)))invalid.push('basis');
+  if(invalid.length)console.error('EDITORIAL_OUTPUT_VALIDATION_DETAIL '+JSON.stringify({productId:p.id,sectionId:s.id,invalidFields:invalid,internalTerms:invalid.filter(k=>{const v=x[k];return typeof v==='string'?(internal.test(v)||hasCustomerEditorialJargon(v)):Array.isArray(v)&&v.some(z=>typeof z==='string'&&(internal.test(z)||hasCustomerEditorialJargon(z)));})}));
   ensure(prose(x.summary)&&prose(x.keyPoint)&&prose(x.reflectionQuestion)&&Array.isArray(x.paragraphs)&&x.paragraphs.length>0&&x.paragraphs.every(prose)&&Array.isArray(x.evidenceIds),'EDITORIAL_OUTPUT_SECTION');
    const months=requested.find(y=>y.id===s.id)?.monthOutline;
    if(months)ensure(validateDistinctRealityMonths(x.paragraphs as string[],months),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
   const permitted=prompt.allowed.get(s.id)??[];
   ensure(x.evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(x.evidenceIds).size===x.evidenceIds.length&&(permitted.length===0||x.evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
-  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],evidenceIds:[...new Set((x.evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
+  ensure(prose(s.title)&&!invalid.includes('basis'),'EDITORIAL_OUTPUT_SECTION');
+  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],...(typeof x.basis==='string'&&x.basis.trim()&&x.evidenceIds.length?{basis:x.basis.trim()}:{}),evidenceIds:[...new Set((x.evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
  });
  return {version:CUSTOMER_EDITORIAL_WRITER_VERSION,productId:p.id,character:p.character,sourceHash:preview.source.sourceHash,promptHash:prompt.promptHash,sections,previewOnly:true,maySell:false};
 }

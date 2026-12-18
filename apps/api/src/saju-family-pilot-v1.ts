@@ -22,6 +22,8 @@ export interface SajuFamilyPilotPortsV1 {
   /** Must consult a separately configured live issuer. A missing issuer must not
    * give an entitlement the appearance of eventual fulfillment. */
   issuerAvailable():Promise<boolean>;
+  /** Signal a private single-claim processor after the grant transaction commits. */
+  wakeIssuer?():Promise<boolean>;
   /** Resolve the authenticated member and CURRENT stored birth revision server-side. */
   verifiedMember(request:Request):Promise<Member|null>;
   store:SajuFamilyPilotStoreV1;
@@ -98,6 +100,7 @@ export function createSajuFamilyPilotV1(ports:SajuFamilyPilotPortsV1){
     const job=await ports.store.redeem({subjectId:actor.subjectId,birthRevisionId:actor.birthRevisionId,inviteHash});
     if(!job)return reply(404,{error:'FAMILY_PILOT_NOT_FOUND'});
     if(!validJob(job))return reply(503,{error:'FAMILY_PILOT_UNAVAILABLE'});
+    if(job.phase==='queued'&&ports.wakeIssuer){try{await ports.wakeIssuer();}catch{/* retain queued and allow the same authorized request to resend the wake */}}
     return reply(job.phase==='queued'?202:200,{readingId:job.readingId,productId:job.productId,phase:job.phase,amountKrw:0});
    }
    const id=read![1]!;
