@@ -24,7 +24,7 @@ export function memberZeroRouteV1(url){
  return url.pathname==='/api/saju/narrative/catalog'?'catalog':url.pathname==='/api/saju/narrative/checkout'?'checkout':null;
 }
 export function createMemberZeroIssuerControlV1(service,now=Date.now){
- const call=(path,method)=>service.fetch(new Request('https://member-zero-issuer.internal'+path,{method,signal:AbortSignal.timeout(2500)}));
+ const call=(path,method)=>service.fetch(new Request('https://member-zero-issuer.internal'+path,{method,signal:AbortSignal.timeout(path==='/wake'?6000:2500)}));
  async function list(){
   const r=await call('/offers','GET'),t=Date.parse(r.headers.get('X-Myeongha-Ready-Until')??'');
   if(r.status!==200||r.headers.get('X-Myeongha-Issuer-Contract')!==contract||!(t>now()&&t<=now()+300000))return [];

@@ -39,10 +39,10 @@ revoke all on all tables in schema saju_zero_checkout_private from public, anon,
 
 -- Read only product availability, never budget, subject IDs, or order metadata.
 create function public.qry_saju_member_zero_offers_v1()
-returns table(product_id text)
+returns table(product_id text,ready_until timestamptz)
 language sql stable security definer set search_path = ''
 as $$
- select o.product_id
+ select o.product_id,least(c.issuer_ready_until,c.ends_at)
  from saju_zero_checkout_private.campaign c join saju_zero_checkout_private.offer o on o.campaign_id=c.id
  where c.enabled and c.starts_at<=statement_timestamp() and c.ends_at>statement_timestamp()
  and c.issuer_ready_until>statement_timestamp() and c.issuer_ready_until<=statement_timestamp()+interval '5 minutes'
@@ -164,6 +164,27 @@ as $$
   and q.attempt_at>=statement_timestamp()-interval '10 minutes' and q.release_ref='member-zero-v1:'||q.reading_id::text
 $$;
 revoke all on function public.internal_saju_member_zero_authority_v1(uuid,uuid,uuid,uuid,text)
+ from public, anon, authenticated, service_role, myeongha_api_executor;
+
+-- Control Worker identity has only the aggregate quote and this reservation.
+-- Never returns order/subject details or asks Cloud Run to target a supplied ID.
+create function public.internal_saju_member_zero_reserve_wake_v1()
+returns text language sql security definer set search_path = ''
+as $$
+ with next as (
+  select i.invite_hash from saju_family_pilot_private.invites i
+  join saju_zero_checkout_private.orders o on o.reading_id=i.reading_id and o.subject_id=i.subject_id
+  where i.phase='queued' and i.revoked_at is null and i.redeem_until>statement_timestamp()
+   and i.release_ref='member-zero-v1:'||i.reading_id::text
+   and i.wake_reserved_until is null
+  order by i.claimed_at,i.invite_hash for update of i skip locked limit 1
+ ), reserved as (
+  update saju_family_pilot_private.invites i set wake_reserved_until=i.redeem_until
+  from next where i.invite_hash=next.invite_hash returning 1
+ )
+ select case when exists(select 1 from reserved) then 'reserved' else 'empty' end
+$$;
+revoke all on function public.internal_saju_member_zero_reserve_wake_v1()
  from public, anon, authenticated, service_role, myeongha_api_executor;
 
 -- After a campaign ends this reads only the existing owner's retained order.
