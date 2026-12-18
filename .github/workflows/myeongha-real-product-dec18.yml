@@ -28,11 +28,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/myeongha-real-product-dec18.yml/runs?branch=main&event=workflow_dispatch" --jq '.total_count')"
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/myeongha-real-product-dec18.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA" --jq '.total_count')"
           [[ "$count" == "1" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d06e814c5650eb28687fa7bb1fa493498ebd0f21
+          ref: 32aec6700d4b7c0c8cde6fd6c0d625794f07965f
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -48,7 +48,7 @@ jobs:
           (cd "$MYEONGHA_EXPERT_V11_V3_ROOT" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
-          npx vitest run apps/api/src/saju-customer-character-writing-v1.test.ts
+          npx vitest run apps/api/src/saju-customer-character-writing-v1.test.ts apps/api/src/saju-customer-editorial-content-v1.test.ts
       - name: Generate the three full editorial products using their actual prompts
         env:
           GH_TOKEN: ${{ github.token }}
