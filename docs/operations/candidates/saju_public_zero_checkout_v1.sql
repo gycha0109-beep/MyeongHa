@@ -145,6 +145,42 @@ as $$
  from next where i.invite_hash=next.invite_hash
  returning i.subject_id,i.reading_id,i.birth_revision_id,i.product_id,i.attempt_id,i.release_ref,next.reserved_micro_usd
 $$;
+-- Private Saju workers must bind release scope to this exact leased order,
+-- not to values asserted in the request. Authorize at entry and before signing.
+create function public.internal_saju_member_zero_authority_v1(
+ p_subject uuid,p_reading uuid,p_attempt uuid,p_birth uuid,p_product text)
+returns table(release_ref text,provider_budget_micro_usd integer)
+language sql stable security definer set search_path = ''
+as $$
+ select q.release_ref,o.reserved_micro_usd
+ from saju_zero_checkout_private.orders o
+ join saju_family_pilot_private.invites q on q.reading_id=o.reading_id and q.subject_id=o.subject_id
+  and q.birth_revision_id=o.birth_revision_id and q.product_id=o.product_id
+ join public.subjects s on s.id=o.subject_id and s.kind='member' and s.status='active' and s.merged_into_subject_id is null
+ join public.birth_profiles b on b.subject_id=o.subject_id and b.current_revision_id=o.birth_revision_id
+  and b.profile_kind='self' and b.archived_at is null
+ where o.subject_id=p_subject and o.reading_id=p_reading and o.birth_revision_id=p_birth and o.product_id=p_product
+  and q.attempt_id=p_attempt and q.phase='generating' and q.revoked_at is null and q.redeem_until>statement_timestamp()
+  and q.attempt_at>=statement_timestamp()-interval '10 minutes' and q.release_ref='member-zero-v1:'||q.reading_id::text
+$$;
+revoke all on function public.internal_saju_member_zero_authority_v1(uuid,uuid,uuid,uuid,text)
+ from public, anon, authenticated, service_role, myeongha_api_executor;
+
+-- After a campaign ends this reads only the existing owner's retained order.
+create function public.qry_saju_member_zero_reading_v1(p_subject uuid,p_reading uuid)
+returns table(product_id text,phase text,source_hash text,ciphertext bytea)
+language plpgsql security definer set search_path = ''
+as $$
+begin
+ perform public.assert_myeongha_subject_context_v1(p_subject);
+ return query select i.product_id,i.phase,i.source_hash,i.ciphertext
+ from saju_zero_checkout_private.orders o
+ join saju_family_pilot_private.invites i on i.reading_id=o.reading_id and i.subject_id=o.subject_id
+ join public.subjects s on s.id=o.subject_id and s.kind='member' and s.status='active' and s.merged_into_subject_id is null
+ where o.subject_id=p_subject and o.reading_id=p_reading and i.revoked_at is null;
+end $$;
+revoke all on function public.qry_saju_member_zero_reading_v1(uuid,uuid) from public, anon, authenticated, service_role, myeongha_api_executor;
+
 revoke all on function public.internal_saju_member_zero_claim_v1() from public, anon, authenticated, service_role, myeongha_api_executor;
 
 revoke all on function public.cmd_saju_member_zero_checkout_v1(uuid,uuid,text) from public, anon, authenticated, service_role, myeongha_api_executor;

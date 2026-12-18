@@ -126,8 +126,9 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true)await startConfirmedReading([owned],()=>true,()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));
      if(n===epoch.current&&readMemberSession()?.user?.id===owner)window.location.assign(ownedDeepReaderHref(owned));return;
    }
-   await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
+   const receipt=await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
+    if(zero&&receipt){window.location.assign('reading-detail.html?memberOrder='+encodeURIComponent(receipt.readingId));return;}
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true){const rows=await readNarrativeLibrary(api,bearer.token);await startConfirmedReading(rows,x=>x.editorialProductId===productId&&(!reading||x.readingId===reading),()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));}
    if(n===epoch.current)void reloadPersonal();
   }catch{if(n===epoch.current){if(confirmed){await reloadPersonal();if(readMemberSession()?.user?.id===owner)setNotice('결제가 완료되었습니다. 자동 생성 요청을 확인하지 못한 경우 보관함에서 다시 요청할 수 있습니다.');}else setNotice('구매 요청을 처리하지 못했습니다. 구매 내역을 확인해 주세요.');}}

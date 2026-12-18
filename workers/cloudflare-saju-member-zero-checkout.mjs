@@ -1,3 +1,5 @@
+import {createSajuMemberZeroReaderV1} from '../apps/api/src/saju-member-zero-reader-v1.ts';
+import {createSajuNarrativeEnvironmentKeyProviderV1} from '../apps/api/src/saju-narrative-keyring-v1.ts';
 import {createCloudflareSubjectPoolV1} from './cloudflare-hyperdrive-subject-pool.mjs';
 import {isCloudflareSajuKilledV1} from './cloudflare-saju-kill-switch.mjs';
 import {approvedCloudflareAuthOriginV1,approvedCloudflareStage5HandoffV1,approvedCloudflarePostgresTargetV1,approvedCloudflareSameOriginPostV1} from './cloudflare-auth-db-api.mjs';
@@ -46,25 +48,33 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now){
 }
 
 export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
- const url=new URL(request.url),route=memberZeroRouteV1(url);
+ const url=new URL(request.url),order=url.search===''&&/^\/api\/saju\/narrative\/member-order\/([a-f0-9-]{36})(\/pdf)?$/u.exec(url.pathname);
+ const route=order?'read':memberZeroRouteV1(url);
  // Default and kill-switch leave the existing site's routing as it was.
  if(route===null||bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract||isCloudflareSajuKilledV1(bindings))return null;
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
  if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
  if(route==='checkout'&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
  const service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
- if(typeof service?.fetch!=='function')return unavailable();
+ if(route!=='read'&&typeof service?.fetch!=='function')return unavailable();
  let pool;
  try{
   const config=parseProductionUserDataRuntimeConfigV1(bindings);
   if(!approvedCloudflarePostgresTargetV1(config,bindings))return unavailable();
   const identityVerifier=createProductionRequestIdentityVerifierV1({config});
-  const ctl=createMemberZeroIssuerControlV1(service);
-  const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   const delegatedPool={connect:()=>{
    pool??=createCloudflareSubjectPoolV1(config,bindings,CLOUDFLARE_DIRECT_POSTGRES_CANDIDATE_LIMITS_V1);
    return pool.connect();
   }};
+  if(order){
+   const keyProvider=createSajuNarrativeEnvironmentKeyProviderV1({
+    MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_ACTIVE_KEY_REF,
+    MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_KEYRING_JSON,
+   });
+   return await createSajuMemberZeroReaderV1({pool:delegatedPool,identityVerifier,keyProvider})(request,order[1],!!order[2]);
+  }
+  const ctl=createMemberZeroIssuerControlV1(service);
+  const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   return await handleSajuNarrativeServiceHttpV1(rewritten,{
    identityVerifier,
    zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake}),

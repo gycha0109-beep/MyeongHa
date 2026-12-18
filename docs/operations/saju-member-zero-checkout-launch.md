@@ -15,9 +15,13 @@ unchanged.
   browser. The reviewed SQL books model-cost budget and a single queue row
   atomically and preserves the order on repeats and after closing.
 - Ordinary orders have a distinct claim operation. The older QA worker cannot
-  claim them. Keys and evidence follow the same owner-bound scope.
+  claim them. The distinct runner verifies both signed proofs, reserves an exact
+  provider ceiling, and produces the owner-bound PDF and web artifact.
 - The Worker and checkout are closed by default; the SQL file is not an
   automatically applied migration and adds no execution grants or enrollment.
+
+Reviewed locally: 47 focused tests, isolated database admission checks, and a web build.
+These tests use fixture credentials/content and are not a live launch.
 
 ## Gates before making this live
 
@@ -30,9 +34,8 @@ unchanged.
    calls may run only the production checkout job. Its offer quote reads the
    live allowlist with short expiry. The job access principal must not hold
    reader encryption keys or additional service/project-level privileges.
-3. Wire ordinary-member archived reading/PDF and test with ownership and
-   other-account rejection. The normal library is not yet connected to these
-   queue rows. No product is advertised until its genuine source, complete
+3. Deploy ordinary-member archived reading/PDF and test with ownership and
+   other-account rejection. The checkout links to the standard reading-detail page, and the account library still needs the live order projection. No product is advertised until its genuine source, complete
    issuance and archive have passed this gate.
 4. Approve and configure the temporary activation end and aggregate AI cap.
    Apply the reviewed SQL/ACL, mount the production control, and confirm an
