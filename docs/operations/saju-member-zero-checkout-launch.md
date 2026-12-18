@@ -1,0 +1,45 @@
+# Temporary 0 KRW checkout for ordinary members
+
+This changes the existing product checkout, not an invitation flow.
+Customers see the original product, existing copy and list price. A separate
+checkout amount is 0 KRW when the exact product has a live quote. A stale
+zero-price quote fails closed and never falls back to a card charge.
+Existing paid orders, catalog prices, test accounts and stored reports remain
+unchanged.
+
+## What is ready in this branch
+
+- Ordinary member session and current self birth are required at checkout.
+- No invite code, test-account allowlist, fake PG receipt, or payment call.
+- Offer availability and execution budget belong to the server, not the
+  browser. The reviewed SQL books model-cost budget and a single queue row
+  atomically and preserves the order on repeats and after closing.
+- Ordinary orders have a distinct claim operation. The older QA worker cannot
+  claim them. Keys and evidence follow the same owner-bound scope.
+- The Worker and checkout are closed by default; the SQL file is not an
+  automatically applied migration and adds no execution grants or enrollment.
+
+## Gates before making this live
+
+1. Wire and test the ordinary-member Cloud Run issuer, source and release
+   roles against the exact claimed checkout. The previous production family QA
+   role pins a single subject and does not qualify. The issuer must enforce
+   the reservation and retain the same report contents, signed evidence and
+   validation; do not repurpose the isolated provider or fake a charge.
+2. Connect the private Cloudflare issuer-control binding. Its body-free wake
+   calls may run only the production checkout job. Its offer quote reads the
+   live allowlist with short expiry. The job access principal must not hold
+   reader encryption keys or additional service/project-level privileges.
+3. Wire ordinary-member archived reading/PDF and test with ownership and
+   other-account rejection. The normal library is not yet connected to these
+   queue rows. No product is advertised until its genuine source, complete
+   issuance and archive have passed this gate.
+4. Approve and configure the temporary activation end and aggregate AI cap.
+   Apply the reviewed SQL/ACL, mount the production control, and confirm an
+   ordinary member can get a 0 KRW receipt, signed report and PDF without
+   payment-provider traffic. Turn off *new admission* if necessary; owner
+   access to previously issued reports must remain.
+
+The available quote is expressly limited to products with an approved live
+issuer, not the entire research catalog. This branch does not authorize
+additional model spending or an unconditional launch.

@@ -1,0 +1,74 @@
+import {createCloudflareSubjectPoolV1} from './cloudflare-hyperdrive-subject-pool.mjs';
+import {isCloudflareSajuKilledV1} from './cloudflare-saju-kill-switch.mjs';
+import {approvedCloudflareAuthOriginV1,approvedCloudflareStage5HandoffV1,approvedCloudflarePostgresTargetV1,approvedCloudflareSameOriginPostV1} from './cloudflare-auth-db-api.mjs';
+import {CLOUDFLARE_DIRECT_POSTGRES_CANDIDATE_LIMITS_V1} from '../apps/api/src/cloudflare-direct-postgres-candidate.ts';
+import {parseProductionUserDataRuntimeConfigV1} from '../apps/api/src/production-user-data-runtime-config.ts';
+import {createProductionRequestIdentityVerifierV1} from '../apps/api/src/production-request-identity-verifier.ts';
+import {createSajuMemberZeroCheckoutV1} from '../apps/api/src/saju-member-zero-checkout-v1.ts';
+import {handleSajuNarrativeServiceHttpV1} from '../apps/api/src/saju-narrative-service-http-v1.ts';
+
+const contract='myeongha-member-zero-issuer-v1';
+const off=()=>new Response(null,{status:404,headers:{'Cache-Control':'private, no-store'}});
+const unavailable=()=>Response.json({error:'SAJU_CHECKOUT_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'private, no-store'}});
+const products=new Set(['wealth.base','business.base','romance.base']);
+
+export function memberZeroRouteV1(url){
+ if(url.pathname==='/api/me'){
+  if(url.search==='?__myeongha_narrative_route=catalog')return 'catalog';
+  if(url.search==='?__myeongha_narrative_route=checkout')return 'checkout';
+  return null;
+ }
+ if(url.search!=='')return null;
+ return url.pathname==='/api/saju/narrative/catalog'?'catalog':url.pathname==='/api/saju/narrative/checkout'?'checkout':null;
+}
+export function createMemberZeroIssuerControlV1(service,now=Date.now){
+ const call=(path,method)=>service.fetch(new Request('https://member-zero-issuer.internal'+path,{method,signal:AbortSignal.timeout(2500)}));
+ async function list(){
+  const r=await call('/offers','GET'),t=Date.parse(r.headers.get('X-Myeongha-Ready-Until')??'');
+  if(r.status!==200||r.headers.get('X-Myeongha-Issuer-Contract')!==contract||!(t>now()&&t<=now()+300000))return [];
+  const reader=r.body?.getReader();if(!reader)return [];
+  let payload='',size=0;
+  try{
+   for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    size+=value.byteLength;if(size>512){await reader.cancel();return [];}
+    // The exact protocol accepts ASCII product identifiers and JSON only.
+    if(value.some(byte=>byte>127))return [];
+    payload+=new TextDecoder('ascii').decode(value);
+   }
+  }finally{reader.releaseLock();}
+  const ids=JSON.parse(payload);
+  return Array.isArray(ids)&&ids.length>0&&ids.length<=products.size&&ids.every(id=>products.has(id))?[...new Set(ids)]:[];
+ }
+ return {list,ready:async()=> (await list()).length>0,wake:async()=>{
+  const r=await call('/wake','POST');return r.status===202&&r.headers.get('X-Myeongha-Issuer-Contract')===contract;
+ }};
+}
+
+export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
+ const url=new URL(request.url),route=memberZeroRouteV1(url);
+ // Default and kill-switch leave the existing site's routing as it was.
+ if(route===null||bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract||isCloudflareSajuKilledV1(bindings))return null;
+ const origin=approvedCloudflareAuthOriginV1(request,bindings);
+ if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
+ if(route==='checkout'&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
+ const service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
+ if(typeof service?.fetch!=='function')return unavailable();
+ let pool;
+ try{
+  const config=parseProductionUserDataRuntimeConfigV1(bindings);
+  if(!approvedCloudflarePostgresTargetV1(config,bindings))return unavailable();
+  const identityVerifier=createProductionRequestIdentityVerifierV1({config});
+  const ctl=createMemberZeroIssuerControlV1(service);
+  const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
+  const delegatedPool={connect:()=>{
+   pool??=createCloudflareSubjectPoolV1(config,bindings,CLOUDFLARE_DIRECT_POSTGRES_CANDIDATE_LIMITS_V1);
+   return pool.connect();
+  }};
+  return await handleSajuNarrativeServiceHttpV1(rewritten,{
+   identityVerifier,
+   zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake}),
+   zeroCheckoutProducts:ctl.list,
+  });
+ }catch{return unavailable();}finally{try{await pool?.close();}catch{/* transaction already decided */}}
+}

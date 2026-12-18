@@ -13,6 +13,7 @@ const ROUTE = '/api/me?__myeongha_narrative_route=';
 
 export interface SajuNarrativeCatalogV1 {
   readonly policyVersion: string;
+  readonly temporaryCheckout?: Readonly<{chargeKrw:0;productIds:readonly string[]}>;
   readonly release: Readonly<{
     salesEnabled: boolean;
     officialIssuanceEnabled: boolean;
@@ -29,7 +30,7 @@ export interface SajuNarrativeCatalogV1 {
 }
 
 /** Customer product selection, not a client-side payment confirmation. */
-export async function purchaseNarrativeProductV1(client:MyeongHaApiClientV1,bearer:string,selection:Readonly<{productId:string;readingId?:string;consentId?:string}>):Promise<void>{
+export async function purchaseNarrativeProductV1(client:MyeongHaApiClientV1,bearer:string,selection:Readonly<{productId:string;readingId?:string;consentId?:string;chargeMode?:'zero-krw'}>):Promise<void>{
   await client.requestData({method:'POST',path:ROUTE+'checkout',bearer,body:selection});
 }
 export interface SajuNarrativeGenerationRequestV1 {
@@ -96,6 +97,10 @@ export async function readSajuNarrativeCatalogV1(
     path: `${ROUTE}catalog`,
   }), 'Narrative catalog');
   const release = requireRecord(value.release, 'Narrative catalog release');
+  const temporary=value.temporaryCheckout;
+  const quote=isRecord(temporary)&&temporary.chargeKrw===0&&Array.isArray(temporary.productIds)&&
+    temporary.productIds.length>0&&temporary.productIds.length<=64&&temporary.productIds.every(x=>typeof x==='string'&&/^[a-z][a-z0-9_.-]{0,80}$/u.test(x))
+    ? Object.freeze({chargeKrw:0 as const,productIds:Object.freeze([...temporary.productIds] as string[])}) : undefined;
   if (typeof release.salesEnabled !== 'boolean' ||
     typeof release.officialIssuanceEnabled !== 'boolean' ||
     (release.state !== 'held' && release.state !== 'enabled')) {
@@ -112,6 +117,7 @@ export async function readSajuNarrativeCatalogV1(
   }
   return Object.freeze({
     policyVersion: requireString(value.policyVersion, 'Narrative policy version'),
+    ...(quote?{temporaryCheckout:quote}:{}),
     release: Object.freeze({
       salesEnabled: release.salesEnabled,
       officialIssuanceEnabled: release.officialIssuanceEnabled,
