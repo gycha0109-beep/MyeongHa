@@ -85,6 +85,31 @@ as $$
  from next where i.invite_hash=next.invite_hash
  returning i.subject_id,i.reading_id,i.birth_revision_id,i.product_id,i.attempt_id;
 $$;
+-- The private issuer may read exactly the current leased self revision. It
+-- cannot browse profiles, select a subject, or supply arbitrary birth input.
+-- Deploy only after an approved production source and purpose-scoped role exist.
+create function public.internal_saju_family_pilot_birth_for_lease_v1(
+ p_reading uuid,p_attempt uuid,p_subject uuid,p_birth uuid,p_product text
+)
+returns table(calendar_type text,birth_date text,birth_time text,time_known boolean,is_leap_month boolean,sex text)
+language sql stable security definer set search_path = ''
+as $$
+ select r.calendar_type,
+        pg_catalog.to_char(r.birth_date::timestamp,'YYYY-MM-DD'),
+        r.birth_time::text,r.time_known,r.is_leap_month,r.sex
+ from saju_family_pilot_private.invites i
+ join public.subjects s on s.id=i.subject_id and s.kind='member' and s.status='active' and s.merged_into_subject_id is null
+ join public.birth_profile_revisions r on r.id=i.birth_revision_id and r.subject_id=i.subject_id
+ join public.birth_profiles b on b.id=r.birth_profile_id and b.subject_id=r.subject_id
+                           and b.profile_kind='self' and b.archived_at is null and b.current_revision_id=r.id
+ where i.reading_id=p_reading and i.attempt_id=p_attempt and i.subject_id=p_subject
+   and i.birth_revision_id=p_birth and i.product_id=p_product
+   and i.phase='generating' and i.revoked_at is null
+   and i.attempt_at>=statement_timestamp()-interval '10 minutes';
+$$;
+revoke all on function public.internal_saju_family_pilot_birth_for_lease_v1(uuid,uuid,uuid,uuid,text)
+ from public,anon,authenticated,service_role,myeongha_api_executor;
+
 create function public.internal_saju_family_pilot_finish_v1(p_reading uuid,p_attempt uuid,p_hash text,p_ciphertext bytea)
 returns boolean language plpgsql security definer set search_path = ''
 as $$
