@@ -42,7 +42,7 @@ describe('chapter-locked editorial writing',()=>{
   expect(view.paragraphs[0]).toContain('외부 자원과 수입 기회');
  });
  it('allows ordinary Korean while still catching astrological labels',()=>{
-  for(const text of ['어떤 사람일지 살펴보세요.','내가 맡을 일일지 먼저 생각해 보세요.','서로 지지해 주는 사람과 잘 맞습니다.','작업 일지를 작성해 보세요.'])expect(hasCustomerEditorialJargon(text)).toBe(false);
-  for(const text of ['일지의 작용을 살핍니다.','지지 합을 확인합니다.','편재와 기근','편 재'])expect(hasCustomerEditorialJargon(text)).toBe(true);
+  for(const text of ['어떤 사람일지 살펴보세요.','내가 맡을 일일지 먼저 생각해 보세요.','서로 지지해 주는 사람과 잘 맞습니다.','작업 일지를 작성해 보세요.','처음 세운 계획을 다시 읽어 보세요.','그때 세운 기준은 지금도 맞나요?'])expect(hasCustomerEditorialJargon(text)).toBe(false);
+  for(const text of ['일지의 작용을 살핍니다.','지지 합을 확인합니다.','편재와 기근','편 재','올해 세운에서는 수입을 살핍니다.'])expect(hasCustomerEditorialJargon(text)).toBe(true);
  });
 });
