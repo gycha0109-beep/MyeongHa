@@ -99,10 +99,9 @@ const engineRequest = route.valid ? resolveSajuButtonEngineRequest(route) : null
 const currentYear = new Date().getFullYear();
 const SAJU_PREVIEW_READING_ENDPOINT = '/api/me/saju/preview-reading';
 const OFFICIAL_READING_RECORD_ENDPOINT = '/api/readings';
-const PREVIEW_READING_TEXTS = new Set(['전체 사주', '직업운', '재물운', '연애운', '사업운']);
 const PREVIEW_NOTICE_SECTION_TITLE = '프리뷰 안내';
 const STRUCTURE_PREFIX = '근거 구조:';
-const previewEligible = persistedReadingHandoff.state === 'none' && engineRequest?.state === 'ready' && PREVIEW_READING_TEXTS.has(engineRequest.readingText);
+const previewEligible = false;
 
 const root = document.body;
 const routeState = document.querySelector('[data-reading-route-state]');
