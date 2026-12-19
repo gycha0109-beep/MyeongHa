@@ -7,6 +7,11 @@ import type {FamilyPilotSourceTrustV1} from './saju-family-pilot-prepared-proof-
 import type {SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 
 const role='myeongha_family_pilot_issuer_v1';
+const approvedPooler='aws-0-ap-southeast-1.pooler.supabase.com';
+export function memberZeroIssuerDbLoginV1(host:string){
+ if(host.endsWith('.pooler.supabase.com')&&host!==approvedPooler)throw Error('FAMILY_PILOT_JOB_CONFIGURATION');
+ return host===approvedPooler?role+'.cnsfpcdiyofqvhpcegfc':role;
+}
 const meta='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity';
 const token=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u;
 const arn=/^member-zero-[a-z0-9-]{1,56}$/u;
@@ -57,7 +62,7 @@ export async function executeProductionMemberZeroJobMainV1(){
  const c=productionMemberZeroJobSettingsV1(process.env);
  const font=await readFile('/app/pilot-font/NotoSansCJKkr-Regular.otf');
  const ca=await readFile('/var/run/secrets/myeongha-db-ca/ca.pem','utf8');
- const pool=new pg.Pool({host:c.host,database:c.database,user:role,password:c.password,
+ const pool=new pg.Pool({host:c.host,database:c.database,user:memberZeroIssuerDbLoginV1(c.host),password:c.password,port:5432,
   ssl:{ca,rejectUnauthorized:true},max:1,idleTimeoutMillis:1000,connectionTimeoutMillis:5000,statement_timeout:10000});
  const executeIssuer=async <T>(f:(db:PostgresTransactionQueryV1)=>Promise<T>)=>{
   const session=await pool.connect();
