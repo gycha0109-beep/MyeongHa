@@ -1,4 +1,4 @@
-# Temporary 0 KRW checkout for ordinary members
+# 0 KRW checkout for ordinary members
 
 This changes the existing product checkout, not an invitation flow.
 Customers see the original product, existing copy and list price. A separate
@@ -11,8 +11,8 @@ unchanged.
 
 - Ordinary member session and current self birth are required at checkout.
 - No invite code, test-account allowlist, fake PG receipt, or payment call.
-- Offer availability and execution budget belong to the server, not the
-  browser. The reviewed SQL books model-cost budget and a single queue row
+- Offer availability belongs to the server, not the browser. The reviewed
+  SQL records the per-order model allowance and a single queue row
   atomically and preserves the order on repeats and after closing.
 - Ordinary orders have a distinct claim operation. The older QA worker cannot
   claim them. The distinct runner verifies both signed proofs, reserves an exact
@@ -37,7 +37,8 @@ These tests use fixture credentials/content and are not a live launch.
 3. Deploy ordinary-member archived reading/PDF and test with ownership and
    other-account rejection. The checkout links to the standard reading-detail page, and the account library still needs the live order projection. No product is advertised until its genuine source, complete
    issuance and archive have passed this gate.
-4. Approve and configure the temporary activation end and aggregate AI cap.
+4. No campaign expiry, named-account gate or aggregate order/spend quota is
+   set by this change. Keep the operator switch and issuer readiness guard.
    Apply the reviewed SQL/ACL, mount the production control, and confirm an
    ordinary member can get a 0 KRW receipt, signed report and PDF without
    payment-provider traffic. Turn off *new admission* if necessary; owner
@@ -45,4 +46,27 @@ These tests use fixture credentials/content and are not a live launch.
 
 The available quote is expressly limited to products with an approved live
 issuer, not the entire research catalog. This branch does not authorize
-additional model spending or an unconditional launch.
+a new paid subscription or an unconditional launch.
+
+## Deployment split
+
+The image under `ops/member-zero-issuer` runs the ordinary-member job only:
+one claim, no platform retries, Cloud Run workload identity token for the
+private Saju source, dedicated SQL login with TLS verification, release proof
+and receipt fencing, Korean PDF, and GLM 5.3 Flash with no model fallback.
+[OpenRouter model parameters](https://openrouter.ai/z-ai/glm-5.3-flash)
+
+- The issuer SQL role gets the exact member claim, birth, finish and hold
+  functions only. The separate Saju source/native/release principals may
+  query member authority according to their reviewed mode. No regular HTTP
+  role may run those operations.
+- Give the authenticated application executor only the owner-context
+  checkout, reading and library routines. Give control only the aggregate
+  offers and queue-wake routines. Verify default denials by role before
+  publishing. Do not grant either private schema or generic QA procedures to
+  the ordinary Cloud Run issuer.
+- The ready heartbeat is a technical health check, not a promotion timer.
+  Verify production service and key health before refreshing it. No set
+  program end or aggregate campaign budget is stored.
+- The reviewed deployment does not promise unsupported research products.
+  It must use an official live source for each product exposed to customers.

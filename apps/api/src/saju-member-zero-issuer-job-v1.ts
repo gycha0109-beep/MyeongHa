@@ -7,8 +7,8 @@ import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial
 
 type FamilyPilotLease=Omit<FamilyPilotExactLeaseV1,'sourceRequestHash'>;
 type Prompt=ReturnType<typeof prepareCustomerEditorialPrompt>;
-type Birth=Readonly<{calendarType:'solar'|'lunar';birthDate:string;birthTime:string|null;timeKnown:boolean;isLeapMonth:boolean|null;sex:'male'|'female'|'unspecified'|null}>;
-type JobLease=FamilyPilotLease&Readonly<{releaseRef:string;providerBudgetMicroUsd:number}>;
+export type Birth=Readonly<{calendarType:'solar'|'lunar';birthDate:string;birthTime:string|null;timeKnown:boolean;isLeapMonth:boolean|null;sex:'male'|'female'|'unspecified'|null}>;
+export type JobLease=FamilyPilotLease&Readonly<{releaseRef:string;providerBudgetMicroUsd:number}>;
 type SourceRequest=Readonly<{version:'family-pilot-source-request-v1';lease:FamilyPilotLease;birth:Birth;referenceAt:string;period:Readonly<{startMonth:Readonly<{year:number;month:number}>;monthCount:12}>}>;
 type SourceProof=Readonly<{preparedSourceBytes:Uint8Array;engineProof:unknown;releaseProof:unknown}>;
 const idPattern=/^E[1-9]\d*$/u;

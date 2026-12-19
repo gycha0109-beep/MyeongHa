@@ -6,12 +6,8 @@ revoke all on schema saju_zero_checkout_private from public, anon, authenticated
 create table saju_zero_checkout_private.campaign (
  id uuid primary key,
  starts_at timestamptz not null,
- ends_at timestamptz not null,
  issuer_ready_until timestamptz not null,
- budget_micro_usd bigint not null check (budget_micro_usd between 1 and 100000000),
- reserved_micro_usd bigint not null default 0 check (reserved_micro_usd between 0 and budget_micro_usd),
- enabled boolean not null default false,
- check (ends_at > starts_at and ends_at <= starts_at + interval '48 hours')
+ enabled boolean not null default false
 );
 create unique index zero_checkout_one_enabled on saju_zero_checkout_private.campaign(enabled) where enabled;
 create table saju_zero_checkout_private.offer (
@@ -42,11 +38,11 @@ create function public.qry_saju_member_zero_offers_v1()
 returns table(product_id text,ready_until timestamptz)
 language sql stable security definer set search_path = ''
 as $$
- select o.product_id,least(c.issuer_ready_until,c.ends_at)
+ select o.product_id,c.issuer_ready_until
  from saju_zero_checkout_private.campaign c join saju_zero_checkout_private.offer o on o.campaign_id=c.id
- where c.enabled and c.starts_at<=statement_timestamp() and c.ends_at>statement_timestamp()
+ where c.enabled and c.starts_at<=statement_timestamp()
  and c.issuer_ready_until>statement_timestamp() and c.issuer_ready_until<=statement_timestamp()+interval '5 minutes'
- and o.max_cost_micro_usd <= c.budget_micro_usd-c.reserved_micro_usd
+
  order by o.product_id
 $$;
 revoke all on function public.qry_saju_member_zero_offers_v1() from public, anon, authenticated, service_role, myeongha_api_executor;
@@ -68,7 +64,7 @@ begin
     and s.status='active' and s.merged_into_subject_id is null for share) then return; end if;
  if not exists(select 1 from public.birth_profiles p where p.subject_id=p_subject and p.profile_kind='self'
     and p.current_revision_id=p_birth and p.archived_at is null for share) then return; end if;
- -- Replay remains read-only even if the campaign expires. Never creates a
+ -- Replay remains read-only even if the operator closes checkout. Never creates a
  -- card-payment fallback or returns any other member's purchase.
  return query
   select i.reading_id,i.product_id,i.phase,o.amount_krw
@@ -77,10 +73,10 @@ begin
     and i.subject_id=p_subject and i.revoked_at is null order by o.ordered_at desc limit 1;
  if found then return; end if;
 
- -- Serializes the quota, and the second read closes concurrent same-member
+ -- Serializes admission, and the second read closes concurrent same-member
  -- replays that were not visible before the campaign lock.
  select * into c from saju_zero_checkout_private.campaign w
- where w.enabled and w.starts_at<=t and t<w.ends_at and t<w.issuer_ready_until
+ where w.enabled and w.starts_at<=t and t<w.issuer_ready_until
  and w.issuer_ready_until <= t+interval '5 minutes' for update;
  if not found then return; end if;
  return query
@@ -94,9 +90,8 @@ begin
 
  select o.max_cost_micro_usd into cost from saju_zero_checkout_private.offer o
   where o.campaign_id=c.id and o.product_id=p_product for share;
- if not found or cost > c.budget_micro_usd-c.reserved_micro_usd then return; end if;
+ if not found then return; end if;
  next_reading := pg_catalog.gen_random_uuid();
- update saju_zero_checkout_private.campaign w set reserved_micro_usd=w.reserved_micro_usd+cost where w.id=c.id;
  insert into saju_family_pilot_private.invites(invite_hash,subject_id,product_id,created_at,redeem_until,claimed_at,
    reading_id,birth_revision_id,phase,release_ref)
  values (pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(next_reading::text,'UTF8')),'hex'),
@@ -187,7 +182,7 @@ $$;
 revoke all on function public.internal_saju_member_zero_reserve_wake_v1()
  from public, anon, authenticated, service_role, myeongha_api_executor;
 
--- After a campaign ends this reads only the existing owner's retained order.
+-- After the operator closes checkout this reads only the existing owner's retained order.
 create function public.qry_saju_member_zero_reading_v1(p_subject uuid,p_reading uuid)
 returns table(product_id text,phase text,source_hash text,ciphertext bytea)
 language plpgsql security definer set search_path = ''
@@ -200,12 +195,79 @@ begin
  join public.subjects s on s.id=o.subject_id and s.kind='member' and s.status='active' and s.merged_into_subject_id is null
  where o.subject_id=p_subject and o.reading_id=p_reading and i.revoked_at is null;
 end $$;
+create function public.qry_saju_member_zero_library_v1(p_subject uuid)
+returns table(reading_id uuid,product_id text,phase text,ordered_at timestamptz)
+language plpgsql security definer set search_path = ''
+as $$
+begin
+ perform public.assert_myeongha_subject_context_v1(p_subject);
+ return query select o.reading_id,o.product_id,i.phase,o.ordered_at
+ from saju_zero_checkout_private.orders o
+ join saju_family_pilot_private.invites i on i.reading_id=o.reading_id and i.subject_id=o.subject_id
+ join public.subjects s on s.id=o.subject_id and s.kind='member' and s.status='active'
+  and s.merged_into_subject_id is null
+ where o.subject_id=p_subject and i.revoked_at is null order by o.ordered_at desc,o.reading_id;
+end $$;
+revoke all on function public.qry_saju_member_zero_library_v1(uuid) from public, anon, authenticated, service_role, myeongha_api_executor;
 revoke all on function public.qry_saju_member_zero_reading_v1(uuid,uuid) from public, anon, authenticated, service_role, myeongha_api_executor;
 
 revoke all on function public.internal_saju_member_zero_claim_v1() from public, anon, authenticated, service_role, myeongha_api_executor;
 
 revoke all on function public.cmd_saju_member_zero_checkout_v1(uuid,uuid,text) from public, anon, authenticated, service_role, myeongha_api_executor;
+
+-- Bind issuer birth and writes to an exact, current ordinary checkout. Do not
+-- expose the generic QA routines to any ordinary issuer service principal.
+create function public.internal_saju_member_zero_birth_v1(
+ p_subject uuid,p_reading uuid,p_attempt uuid,p_birth uuid,p_product text)
+returns table(calendar_type text,birth_date text,birth_time text,time_known boolean,is_leap_month boolean,sex text)
+language sql stable security definer set search_path = ''
+as $$
+ select r.calendar_type,pg_catalog.to_char(r.birth_date::timestamp,'YYYY-MM-DD'),
+        r.birth_time::text,r.time_known,r.is_leap_month,r.sex
+ from public.internal_saju_member_zero_authority_v1(p_subject,p_reading,p_attempt,p_birth,p_product) a
+ join public.birth_profile_revisions r on r.id=p_birth and r.subject_id=p_subject
+ join public.birth_profiles b on b.id=r.birth_profile_id and b.subject_id=r.subject_id
+  and b.current_revision_id=r.id and b.profile_kind='self' and b.archived_at is null
+$$;
+
+create function public.internal_saju_member_zero_finish_v1(
+ p_subject uuid,p_reading uuid,p_attempt uuid,p_birth uuid,p_product text,p_hash text,p_ciphertext bytea)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+ if p_hash is null or p_ciphertext is null or p_hash !~ '^[a-f0-9]{64}$' or octet_length(p_ciphertext) not between 1 and 1400000 then return false; end if;
+ perform 1 from public.subjects s where s.id=p_subject and s.kind='member' and s.status='active'
+   and s.merged_into_subject_id is null for share;
+ if not found then return false; end if;
+ perform 1 from public.birth_profiles b where b.subject_id=p_subject and b.current_revision_id=p_birth
+   and b.profile_kind='self' and b.archived_at is null for share;
+ if not found then return false; end if;
+ update saju_family_pilot_private.invites q set phase='ready',source_hash=p_hash,ciphertext=p_ciphertext
+ where q.reading_id=p_reading and q.attempt_id=p_attempt and q.subject_id=p_subject
+  and q.phase='generating' and q.revoked_at is null
+  and exists(select 1 from public.internal_saju_member_zero_authority_v1(p_subject,p_reading,p_attempt,p_birth,p_product));
+ return found;
+end $$;
+
+create function public.internal_saju_member_zero_hold_v1(
+ p_subject uuid,p_reading uuid,p_attempt uuid,p_birth uuid,p_product text)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+ update saju_family_pilot_private.invites q set phase='held'
+ where q.reading_id=p_reading and q.attempt_id=p_attempt and q.subject_id=p_subject
+  and q.birth_revision_id=p_birth and q.product_id=p_product and q.phase='generating' and q.revoked_at is null
+  and q.release_ref='member-zero-v1:'||p_reading::text
+  and exists(select 1 from saju_zero_checkout_private.orders o where o.reading_id=p_reading
+    and o.subject_id=p_subject and o.birth_revision_id=p_birth and o.product_id=p_product);
+ return found;
+end $$;
+revoke all on function public.internal_saju_member_zero_birth_v1(uuid,uuid,uuid,uuid,text),
+ public.internal_saju_member_zero_finish_v1(uuid,uuid,uuid,uuid,text,text,bytea),
+ public.internal_saju_member_zero_hold_v1(uuid,uuid,uuid,uuid,text)
+ from public, anon, authenticated, service_role, myeongha_api_executor;
+
 -- No EXECUTE grant or campaign record in this file. The activation change must
 -- first prove official signed generation, the owner-only reader and PDF, and
--- the same job's quota enforcement. The old QA-only worker is not an activator.
+-- the same job's exact-order scope. The old QA-only worker is not an activator.
 commit;

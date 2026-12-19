@@ -49,7 +49,8 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now){
 
 export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
  const url=new URL(request.url),order=url.search===''&&/^\/api\/saju\/narrative\/member-order\/([a-f0-9-]{36})(\/pdf)?$/u.exec(url.pathname);
- const route=order?'read':memberZeroRouteV1(url);
+ const library=url.search===''&&url.pathname==='/api/saju/narrative/member-orders';
+ const route=order||library?'read':memberZeroRouteV1(url);
  // Default and kill-switch leave the existing site's routing as it was.
  if(route===null||bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract||isCloudflareSajuKilledV1(bindings))return null;
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
@@ -66,12 +67,12 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
    pool??=createCloudflareSubjectPoolV1(config,bindings,CLOUDFLARE_DIRECT_POSTGRES_CANDIDATE_LIMITS_V1);
    return pool.connect();
   }};
-  if(order){
+  if(order||library){
    const keyProvider=createSajuNarrativeEnvironmentKeyProviderV1({
     MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_ACTIVE_KEY_REF,
     MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_KEYRING_JSON,
    });
-   return await createSajuMemberZeroReaderV1({pool:delegatedPool,identityVerifier,keyProvider})(request,order[1],!!order[2]);
+   return await createSajuMemberZeroReaderV1({pool:delegatedPool,identityVerifier,keyProvider})(request,order?.[1]??null,!!order?.[2]);
   }
   const ctl=createMemberZeroIssuerControlV1(service);
   const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);

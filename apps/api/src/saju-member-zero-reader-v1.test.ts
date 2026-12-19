@@ -16,16 +16,26 @@ async function setup(actor=owner, rowVisible=true){
  keyProvider.getKey.mockClear();
  const query=vi.fn(async(sql:string)=>{
   if(sql.includes('begin_member_subject_context'))return {rows:[{subjectId:actor,subjectKind:'member'}]};
+  if(sql.includes('qry_saju_member_zero_library'))return {rows:rowVisible?
+   [{reading_id:reading,product_id:product,phase:'ready',ordered_at:new Date('2026-12-19T07:35:00.000Z'),ciphertext:'never returned'}]:[]};
   if(sql.includes('qry_saju_member_zero_reading'))return {rows:rowVisible?[{phase:'ready',product_id:product,
    source_hash:source,ciphertext:Buffer.from(JSON.stringify(artifact))}]:[]};
   return {rows:[]};
  });
  const reader=createSajuMemberZeroReaderV1({pool:{connect:async()=>({query,release(){}}) as never},keyProvider,
   identityVerifier:{verifyRequestIdentity:async r=>r.headers.get('Authorization')?{kind:'member',verifiedAuthUserId:ids(1)}:null}});
- return {query,read:(wantPdf=false,signed=true)=>reader(new Request('https://example.invalid/read',
+ return {query,list:(signed=true)=>reader(new Request('https://example.invalid/list',{headers:signed?{Authorization:'Bearer fixture'}:{}}),null,false),read:(wantPdf=false,signed=true)=>reader(new Request('https://example.invalid/read',
   {headers:signed?{Authorization:'Bearer fixture'}:{}}),reading,wantPdf)};
 }
 describe('ordinary 0 KRW order reopens the original report and PDF only for its owner',()=>{
+ it('lists only the authenticated owner’s available orders without revealing ciphertext',async()=>{
+  const f=await setup();expect((await f.list(false)).status).toBe(401);
+  const reply=await f.list();expect(reply.status).toBe(200);
+  expect(await reply.json()).toEqual({items:[{readingId:reading,productId:product,phase:'ready',orderedAt:'2026-12-19T07:35:00.000Z'}]});
+  expect(f.query).toHaveBeenCalledWith(expect.stringContaining('qry_saju_member_zero_library'),[owner]);
+  expect(keyProvider.getKey).not.toHaveBeenCalled();
+  const unrelated=await setup(ids(3),false);expect(await (await unrelated.list()).json()).toEqual({items:[]});
+ });
  it('renders the stored owner report and PDF from the same sealed artifact',async()=>{
   const f=await setup();const a=await f.read();expect(a.status).toBe(200);const v=await a.json();
   expect(v.pdfAvailable).toBe(true);expect(v.sections.length).toBe(8);expect(v.sections[0].evidenceIds).toBeUndefined();

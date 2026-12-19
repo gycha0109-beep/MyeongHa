@@ -11,7 +11,7 @@ test('ready products must have short recorded readiness and supported offers',as
  const c=createMemberZeroControlCoreV1({now:()=>time,readOfferWindow:async()=>({until:time+60000,productIds:['wealth.base']})});
  assert.deepEqual(await c.offers(),{contract:'myeongha-member-zero-issuer-v1',until:time+60000,productIds:['wealth.base']});
 });
-test('a wake reserves once even if the last order exhausted the checkout budget; ambiguous dispatch is not retried',async()=>{
+test('a wake reserves once even without a current offer; ambiguous dispatch is not retried',async()=>{
  let pending=true,dispatches=0;
  const c=createMemberZeroControlCoreV1({now:()=>time,readOfferWindow:async()=>null,
   reserveWake:async()=>{if(!pending)return 'empty';pending=false;return 'reserved';},executeJob:async()=>{dispatches++;throw Error();}});

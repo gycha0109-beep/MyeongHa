@@ -13,14 +13,28 @@ export function createSajuMemberZeroReaderV1(ctx:{
  identityVerifier:SajuNarrativeServiceIdentityVerifierV1;
  keyProvider:SajuNarrativeArtifactKeyProviderV1;
 }){
- return async function read(request:Request,readingId:string,pdfOnly:boolean){
+ return async function read(request:Request,readingId:string|null,pdfOnly:boolean){
   if(request.method!=='GET')return reply(405,{error:'METHOD_NOT_ALLOWED'});
-  if(!id.test(readingId))return reply(404,{error:'READING_NOT_FOUND'});
+  if(readingId!==null&&!id.test(readingId))return reply(404,{error:'READING_NOT_FOUND'});
   try{
    const evidence=await ctx.identityVerifier.verifyRequestIdentity(request);
    if(!evidence||typeof evidence!=='object'||!('kind' in evidence)||evidence.kind!=='member'||
     !('verifiedAuthUserId' in evidence)||typeof evidence.verifiedAuthUserId!=='string'||!id.test(evidence.verifiedAuthUserId))
     return reply(401,{error:'AUTHENTICATION_REQUIRED'});
+   if(readingId===null){
+    const items=await executePostgresSubjectTransactionV1({pool:ctx.pool,
+     verifiedEvidence:{kind:'member',verifiedAuthUserId:evidence.verifiedAuthUserId},execute:async({client,resolvedSubject})=>{
+      if(resolvedSubject.subjectKind!=='member')return [];
+      const {rows}=await client.query<{reading_id:string;product_id:string;phase:string;ordered_at:Date|string}>(
+       'select * from public.qry_saju_member_zero_library_v1($1::uuid)',[resolvedSubject.subjectId]);
+      return rows.map(row=>{
+       if(!id.test(row.reading_id)||!products.has(row.product_id)||!(row.phase==='ready'||pending.has(row.phase)))
+        throw Error('SAJU_MEMBER_ZERO_LIBRARY_INTEGRITY');
+       return {readingId:row.reading_id,productId:row.product_id,phase:row.phase,orderedAt:new Date(row.ordered_at).toISOString()};
+      });
+     }});
+    return reply(200,{items});
+   }
    const result=await executePostgresSubjectTransactionV1({pool:ctx.pool,
     verifiedEvidence:{kind:'member',verifiedAuthUserId:evidence.verifiedAuthUserId},execute:async({client,resolvedSubject})=>{
      if(resolvedSubject.subjectKind!=='member')return null;
