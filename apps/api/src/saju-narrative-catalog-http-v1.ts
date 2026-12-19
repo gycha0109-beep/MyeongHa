@@ -1,3 +1,4 @@
+import {SAJU_EDITORIAL_PRODUCTS_V2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {SAJU_EXPERT_V11_COMMIT,SAJU_EXPERT_V11_PRODUCTS} from '../../../packages/domain/src/saju-expert-v11-product-registry.generated.js';
 import {
   SAJU_NARRATIVE_BASE_SECTIONS_V1,
@@ -12,7 +13,9 @@ import {
   SAJU_NARRATIVE_COMPATIBILITY_AUTHORITY_V1,
 } from '../../../packages/domain/src/index.js';
 
-export function buildSajuNarrativeCatalogResponseV1() {
+export function buildSajuNarrativeCatalogResponseV1(zeroCheckoutProducts:readonly string[] = []) {
+  const supported = new Set(SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base').map(p=>p.id));
+  const zero = [...new Set(zeroCheckoutProducts.filter(id=>supported.has(id)))];
   return Object.freeze({
     policyVersion: 'myeongha-specialist-narrative-product-policy-v1',
     release: Object.freeze({
@@ -20,6 +23,7 @@ export function buildSajuNarrativeCatalogResponseV1() {
       officialIssuanceEnabled: false,
       state: 'held',
     }),
+    ...(zero.length ? {temporaryCheckout:Object.freeze({chargeKrw:0,productIds:Object.freeze(zero)})}:{}),
     specialties: Object.freeze(SAJU_NARRATIVE_SPECIALTY_PRODUCTS_V1.map((product) => ({
       productId: product.productId,
       specialtyId: product.specialtyId,
@@ -82,11 +86,11 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-export function handleSajuNarrativeCatalogHttpV1(request: Request): Response {
+export function handleSajuNarrativeCatalogHttpV1(request: Request, zeroCheckoutProducts:readonly string[] = []): Response {
   if (request.method !== 'GET') return jsonResponse(405, { error: 'METHOD_NOT_ALLOWED' });
   const url = new URL(request.url);
   if (url.pathname !== '/api/saju/narrative/catalog') {
     return jsonResponse(404, { error: 'NOT_FOUND' });
   }
-  return jsonResponse(200, buildSajuNarrativeCatalogResponseV1());
+  return jsonResponse(200, buildSajuNarrativeCatalogResponseV1(zeroCheckoutProducts));
 }

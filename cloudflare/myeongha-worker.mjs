@@ -1,3 +1,4 @@
+import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
 import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
 // Single myeongha Worker: static assets, existing web Member Auth and
 // separately governed subject-scoped Auth/DB/Saju API adapters.
@@ -167,6 +168,8 @@ export default {
       return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
     }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const memberZero=await tryHandleCloudflareSajuMemberZeroV1(request,env);
+      if(memberZero!==null)return withWorkerVersion(memberZero,env);
       // Preserve native Member Auth/Rate Limiter priority and single event
       // coverage before governed Ops API fallthrough.
       const route = matchCloudflareApiRoute(url.pathname);
