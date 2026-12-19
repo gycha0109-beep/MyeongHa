@@ -33,6 +33,8 @@ export function createProductionSajuNarrativeApiRuntimeV1(input: Readonly<{
   pool: PostgresSubjectPoolV1 | (() => PostgresSubjectPoolV1);
   generation?: SajuNarrativeServiceGenerationPortV1;
   checkout?: import('./saju-narrative-service-http-v1.js').NarrativeCheckoutPortV1;
+  zeroCheckout?: import('./saju-narrative-service-http-v1.js').NarrativeCheckoutPortV1;
+  zeroCheckoutProducts?: () => Promise<readonly string[]>;
   keyProvider?: SajuNarrativeArtifactKeyProviderV1;
 }>) {
   const getPool = () => typeof input.pool === 'function' ? input.pool() : input.pool;
@@ -157,6 +159,7 @@ export function createProductionSajuNarrativeApiRuntimeV1(input: Readonly<{
       return handleSajuNarrativeServiceHttpV1(request, {
         identityVerifier,
         ...(SAJU_NARRATIVE_RELEASE_GATE_V1.salesEnabled&&input.checkout?{checkout:input.checkout}:{}),
+        ...(input.zeroCheckout&&input.zeroCheckoutProducts?{zeroCheckout:input.zeroCheckout,zeroCheckoutProducts:input.zeroCheckoutProducts}:{}),
         reader,
         jobs,
         library: { async read(identityEvidence) {

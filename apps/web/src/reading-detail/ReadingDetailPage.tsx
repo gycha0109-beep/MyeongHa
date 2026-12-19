@@ -1,9 +1,12 @@
+import {MemberZeroReadingPanel} from '../reading/MemberZeroReadingPanel.js';
 import { SajuPurchasePanel } from '../reading/SajuPurchasePanel.js';
 import { readingProductReaderSelected } from '../reading/reading-product-routes.js';
 import { useEffect } from 'react';
 import { READING_RETENTION_DISCLOSURE } from '../../../../packages/api-client/src/saju-narrative-surface.js';
 
 export function ReadingDetailPage() {
+  const order=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('memberOrder');
+  if(order&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(order))return <MemberZeroReadingPanel readingId={order}/>;
   const paid = typeof window !== 'undefined' && readingProductReaderSelected(window.location.search);
   return paid ? <SajuPurchasePanel mode="reader" /> : <ExistingReadingDetailPage />;
 }

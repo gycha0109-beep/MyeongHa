@@ -17,6 +17,13 @@ export function assertMainWebCdEnvironment({ workersCi, branch, sha, checkoutSha
   }
 }
 
+function isExactLiveServiceBinding(services) {
+  return services === undefined || (Array.isArray(services) && services.length === 1 &&
+    Object.keys(services[0] ?? {}).length === 3 &&
+    services[0].binding === 'MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL' &&
+    services[0].service === 'myeongha-member-zero-control' &&
+    services[0].entrypoint === 'MemberZeroControl');
+}
 export function assertMainWebConfig(config) {
   if (config?.name !== WEB_CD.worker ||
       !Array.isArray(config?.compatibility_flags) ||
@@ -30,9 +37,9 @@ export function assertMainWebConfig(config) {
       config?.assets?.run_worker_first !== true ||
       config?.assets?.html_handling !== 'none' ||
       config?.assets?.not_found_handling !== 'none' ||
-      config?.services !== undefined ||
+      !isExactLiveServiceBinding(config?.services) ||
       config?.route !== undefined || config?.routes !== undefined) {
-    throw new Error('Single Worker must serve web assets and sealed API routes without a second Worker binding.');
+    throw new Error('Single Worker must serve web assets and sealed API routes with only the pinned private issuer-control binding when configured.');
   }
 }
 
