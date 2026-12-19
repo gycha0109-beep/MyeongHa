@@ -8,6 +8,8 @@ COPY packages/ packages/
 COPY scripts/ scripts/
 COPY test/ test/
 COPY docs/ docs/
+COPY cloudflare/ cloudflare/
+COPY workers/ workers/
 RUN npm ci --no-audit --no-fund && npm run build && npm prune --omit=dev --no-audit --no-fund
 FROM node:24-bookworm-slim AS fonts
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk python3-fonttools \
