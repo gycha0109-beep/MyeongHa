@@ -21,6 +21,7 @@ export function memberZeroRouteV1(url){
   return null;
  }
  if(url.search!=='')return null;
+ if(url.pathname==='/api/saju/narrative/access')return 'access';
  return url.pathname==='/api/saju/narrative/catalog'?'catalog':url.pathname==='/api/saju/narrative/checkout'?'checkout':null;
 }
 export function createMemberZeroIssuerControlV1(service,now=Date.now){
@@ -55,7 +56,7 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
  if(route===null||bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract||isCloudflareSajuKilledV1(bindings))return null;
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
  if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
- if(route==='checkout'&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
+ if((route==='access'||route==='checkout')&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
  const service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
  if(route!=='read'&&typeof service?.fetch!=='function')return unavailable();
  let pool;

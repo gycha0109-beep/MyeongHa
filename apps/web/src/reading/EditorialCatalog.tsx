@@ -4,7 +4,9 @@ import { SajuPurchasePanel } from './SajuPurchasePanel.js';
 import type { CSSProperties } from 'react';
 import { SAJU_EDITORIAL_PRODUCTS_V2, type EditorialProductV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
+import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import './editorial-catalog.css';
+const orderUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 
 const price=(p:EditorialProductV2)=>p.id==='year'?5900:p.id==='month'?1900:p.kind==='base'||p.route==='pair'?9900:4900;
 const won=(p:EditorialProductV2)=>price(p).toLocaleString('ko-KR')+'원';
@@ -29,10 +31,31 @@ const standalone:Record<string,{color:string;copy:string;glyph:string}>={
 function Outline({product:p}:{product:EditorialProductV2}){
  return <ol className="editorial-outline">{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
 }
-function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[]}){
+function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[];direct?:boolean}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [active,setActive]=useState<string|null>(null);
  const localReview=narrativeRehearsal.manualReview===true;
+ const posting=useRef(false);
+ const [opening,setOpening]=useState(false);
+ const [entryMessage,setEntryMessage]=useState('');
+ async function enter(){
+   if(!direct||localReview||posting.current)return;
+   const owner=readMemberSession()?.user?.id;
+   if(!owner){window.location.assign('auth.html');return;}
+   posting.current=true;setOpening(true);setEntryMessage('');
+   try{
+    const bearer=await getActiveBearer();
+    if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)return;
+    const response=await fetch('/api/saju/narrative/access',{method:'POST',credentials:'omit',cache:'no-store',
+      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json'},body:JSON.stringify({productId:p.id})});
+    const body=await response.json();
+    if(readMemberSession()?.user?.id!==owner)return;
+    if(response.status===409&&body?.error==='BIRTH_PROFILE_REQUIRED'){window.location.assign('birth.html');return;}
+    if(!response.ok||body?.ok!==true||body.data?.productId!==p.id||body.data.amountKrw!==0||!orderUuid.test(body.data.readingId))throw Error('SAJU_ACCESS');
+    window.location.assign('reading-detail.html?memberOrder='+encodeURIComponent(body.data.readingId));
+   }catch{if(readMemberSession()?.user?.id===owner)setEntryMessage('해설을 불러오지 못했습니다.');}
+   finally{posting.current=false;setOpening(false);}
+ }
  const additions=useRef<HTMLDetailsElement>(null);
  const outline=useRef<HTMLDetailsElement>(null);
  const reader=findReaderPresentation(p.character);
@@ -59,6 +82,8 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
     <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
    </button>
    <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
+   {direct&&!localReview&&<><button type="button" className="editorial-card-action" disabled={opening} onClick={()=>void enter()}>해설 읽기</button>
+    {entryMessage&&<p role="alert">{entryMessage}</p>}</>}
    <dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
@@ -78,11 +103,26 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
  </article>;
 }
 export function EditorialCatalog(){
+ const [direct,setDirect]=useState<readonly string[]>([]);
+ useEffect(()=>{
+  if(narrativeRehearsal.manualReview)return;
+  const ctrl=new AbortController();
+  void (async()=>{
+   try{
+    const r=await fetch('/api/saju/narrative/catalog',{cache:'no-store',credentials:'omit',signal:ctrl.signal});
+    if(!r.ok)return;
+    const q=(await r.json())?.temporaryCheckout;
+    if(!ctrl.signal.aborted&&q?.chargeKrw===0&&Array.isArray(q.productIds)&&q.productIds.every((id:unknown)=>typeof id==='string'))
+      setDirect(q.productIds);
+   }catch{/* The current catalog stays unchanged if official issuance is not ready. */}
+  })();
+  return()=>ctrl.abort();
+ },[]);
  const base=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base'), deep=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='deep'), separate=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='separate');
  return <div className="editorial-catalog" data-local-catalog-review={narrativeRehearsal.manualReview?true:undefined}>
   <div className="editorial-catalog-intro"><p>당신의 삶을 더 깊이, 더 구체적으로 해석하는 전문 해설서입니다.</p><span className="editorial-sale-badge">{narrativeRehearsal.manualReview?"ⓘ 테스트 결제 가능":"ⓘ 지금은 판매 준비 중입니다."}</span></div>
-  <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
-  <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)}/>)}</div></section>
   <p className="editorial-retention-note">표시 가격은 판매 예정가입니다. 신규 해설서는 발급 완료일부터 1년간 온라인 보관되며 PDF를 무료로 다운로드할 수 있습니다.</p>
  </div>;
 }
