@@ -16,16 +16,16 @@ const PREVIEW = [
 ] as const;
 
 describe('Web Saju Product discovery: honest route availability', () => {
-  it('labels only already admitted General Natal/topic Preview routes', async () => {
+  it('retires public previews while preserving parsing for historical topic URLs', async () => {
     const runtime = await load('reading-character.js');
-    expect(runtime).toContain("const PREVIEW_READING_TEXTS = new Set(['전체 사주', '직업운', '재물운', '연애운', '사업운']);");
+    expect(runtime).toContain("const previewEligible = false;");
     for (const [href, readingText] of PREVIEW) {
       const route = resolveReadingDetailRoute(href.slice(href.indexOf('?')));
       expect(route).toMatchObject({ valid: true });
       const request = resolveSajuButtonEngineRequest(route);
       expect(request).toMatchObject({ state: 'ready', readingText });
       expect(resolveReadingAvailabilityV1(href)).toMatchObject({
-        kind: 'preview', label: '프리뷰 확인',
+        kind: 'unavailable', label: '정식 읽기 준비 중',
       });
     }
   });
@@ -55,12 +55,13 @@ describe('Web Saju Product discovery: honest route availability', () => {
     }
   });
 
-  it('sends the Home month feature to an existing preview, never unsupported monthly advice', async () => {
+  it('sends the Home month feature to the catalog, never unsupported monthly advice', async () => {
     const home = await load('src/home/HomePage.tsx');
     expect(home).toContain('이번 달 사주 읽기');
     expect(home).toContain('월간 해석은 준비 중입니다.');
     expect(home).toContain('내 명식과 다른 주제를 먼저 살펴보세요.');
     expect(home).toContain('href="reading.html"');
+    expect(home).not.toContain("사주 프리뷰 보기");
     expect(home).not.toContain('전체 사주');
     expect(home).not.toContain('href="reading-detail.html?scope=month"');
     expect(home).not.toContain('이번 달 운세를 확인했습니다');

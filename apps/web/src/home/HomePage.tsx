@@ -58,7 +58,7 @@ export function HomePage() {
           <p className="mhx-hero-subtitle">궁금한 주제를 선택하면, 명하가 당신의 이야기를 시작합니다.</p>
           <div className="mhx-topics" aria-label="사주 관심 주제">
             {readingTopics.map((topic) => (
-              <a key={topic.motif} className="mhx-topic" data-motif={topic.motif} href={topic.href}>
+              <a key={topic.motif} className="mhx-topic" data-motif={topic.motif} href="reading.html#saju-design-products-title">
                 <span className="mhx-topic-icon" aria-hidden="true">{topic.glyph}</span>
                 <span className="mhx-topic-copy">
                   <strong>{topic.title}</strong>
@@ -71,7 +71,7 @@ export function HomePage() {
           </div>
           <div className="mhx-hero-actions">
             <a className="mhx-primary-link" href="reading.html">
-              사주 프리뷰 보기 <span aria-hidden="true">→</span>
+              사주 해설 상품 <span aria-hidden="true">→</span>
             </a>
             <p>간단한 정보로 지금, 당신의 사주를 미리 만나보세요.<small>정식 읽기 제공 여부는 상세 화면에서 확인할 수 있습니다.</small></p>
           </div>
