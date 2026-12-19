@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState } from 'react';
 import { narrativeRehearsal } from '../../../../packages/api-client/src/narrative-rehearsal.js';
 import { SajuPurchasePanel } from './SajuPurchasePanel.js';
+import { resolveReadingAvailabilityV1 } from './reading-availability.js';
 import type { CSSProperties } from 'react';
 import { SAJU_EDITORIAL_PRODUCTS_V2, type EditorialProductV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
@@ -26,6 +27,12 @@ const standalone:Record<string,{color:string;copy:string;glyph:string}>={
  year:{color:'#c5a36a',copy:'올해의 전체 흐름과 주요 시기',glyph:'歲'},
  month:{color:'#a99bc8',copy:'이달의 흐름과 생활 방향',glyph:'月'},
 };
+const directPreview: Readonly<Record<string,string>> = Object.freeze({
+  'wealth.base':'reading-detail.html?topic=money',
+  'business.base':'reading-detail.html?topic=business',
+  'career.base':'reading-detail.html?topic=career',
+  'romance.base':'reading-detail.html?topic=love',
+});
 function Outline({product:p}:{product:EditorialProductV2}){
  return <ol className="editorial-outline">{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
 }
@@ -33,6 +40,9 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
  const dialog=useRef<HTMLDialogElement>(null);
  const [active,setActive]=useState<string|null>(null);
  const localReview=narrativeRehearsal.manualReview===true;
+ const href=localReview?undefined:directPreview[p.id];
+ const direct=href===undefined?null:resolveReadingAvailabilityV1(href);
+ const entry=href&&direct?.kind==='preview'?{href,label:direct.label}:null;
  const additions=useRef<HTMLDetailsElement>(null);
  const outline=useRef<HTMLDetailsElement>(null);
  const reader=findReaderPresentation(p.character);
@@ -59,6 +69,7 @@ function Card({product:p,additional=[]}:{product:EditorialProductV2;additional?:
     <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
    </button>
    <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
+   {entry&&<a className="editorial-card-action" href={entry.href} aria-label={p.title+" "+entry.label}>{entry.label} <span aria-hidden="true">›</span></a>}
    <dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
