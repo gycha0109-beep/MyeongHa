@@ -23,7 +23,7 @@ export class MemberZeroControl extends WorkerEntrypoint{
    try{
     await c.connect();
     const {rows}=await c.query("select current_user as name, (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) as elevated from pg_roles where rolname=current_user");
-    if(rows.length!==1||rows[0].name!=='myeongha_member_zero_wake_v1'||rows[0].elevated!==false)throw Error();
+    if(rows.length!==1||rows[0].name!=='myeongha_family_pilot_control_v1'||rows[0].elevated!==false)throw Error();
     return (await c.query(sql)).rows;
    }finally{try{await c.end();}catch{/* no credential diagnostics */}}
   };
@@ -40,7 +40,7 @@ export class MemberZeroControl extends WorkerEntrypoint{
     executeJob:createExactGoogleWakeTransportV1({project:e.GOOGLE_PROJECT,projectNumericId:e.GOOGLE_PROJECT_NUMBER,
      pool:e.GOOGLE_WIF_POOL,provider:e.GOOGLE_WIF_PROVIDER,controlServiceAccount:e.GOOGLE_WAKE_SERVICE_ACCOUNT,
      issuer:e.GOOGLE_WIF_ISSUER,keyId:e.GOOGLE_WIF_KEY_ID,oidcPrivateJwk:e.MEMBER_ZERO_OIDC_SIGNING_JWK,
-     region:'asia-southeast1',job:'myeongha-member-zero-issuer'}),
+     region:'asia-southeast1',job:'myeongha-family-pilot-issuer'}),
    });
    if(u.pathname==='/wake')return new Response(null,{status:await control.wake(),headers:{...noStore,'X-Myeongha-Issuer-Contract':contract}});
    const offers=await control.offers();

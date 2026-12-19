@@ -14,8 +14,8 @@ unchanged.
 - Offer availability belongs to the server, not the browser. The reviewed
   SQL records the per-order model allowance and a single queue row
   atomically and preserves the order on repeats and after closing.
-- Ordinary orders have a distinct claim operation. The older QA worker cannot
-  claim them. The distinct runner verifies both signed proofs, reserves an exact
+- The existing issuer job uses the order-specific claim in the updated runtime.
+  The runner verifies both signed proofs, reserves an exact
   provider ceiling, and produces the owner-bound PDF and web artifact.
 - The Worker and checkout are closed by default; the SQL file is not an
   automatically applied migration and adds no execution grants or enrollment.
@@ -25,13 +25,14 @@ These tests use fixture credentials/content and are not a live launch.
 
 ## Gates before making this live
 
-1. Wire and test the ordinary-member Cloud Run issuer, source and release
-   roles against the exact claimed checkout. The previous production family QA
-   role pins a single subject and does not qualify. The issuer must enforce
+1. Update the existing `myeongha-family-pilot-issuer` and its existing source,
+   native and release Cloud Run services in place with the ordinary-order entry
+   points. Reuse the current workload and database identities; create no new
+   accounts. Authorize generation by the verified order, not a fixed QA user. The issuer must enforce
    the reservation and retain the same report contents, signed evidence and
    validation; do not repurpose the isolated provider or fake a charge.
 2. Connect the private Cloudflare issuer-control binding. Its body-free wake
-   calls may run only the production checkout job. Its offer quote reads the
+   calls may run only the existing issuer job. Its offer quote reads the
    live allowlist with short expiry. The job access principal must not hold
    reader encryption keys or additional service/project-level privileges.
 3. Deploy ordinary-member archived reading/PDF and test with ownership and
@@ -39,7 +40,7 @@ These tests use fixture credentials/content and are not a live launch.
    issuance and archive have passed this gate.
 4. No campaign expiry, named-account gate or aggregate order/spend quota is
    set by this change. Keep the operator switch and issuer readiness guard.
-   Apply the reviewed SQL/ACL, mount the production control, and confirm an
+   Use the existing control identity and the reviewed routine grants, then confirm an
    ordinary member can get a 0 KRW receipt, signed report and PDF without
    payment-provider traffic. Turn off *new admission* if necessary; owner
    access to previously issued reports must remain.
@@ -52,12 +53,12 @@ a new paid subscription or an unconditional launch.
 
 The image under `ops/member-zero-issuer` runs the ordinary-member job only:
 one claim, no platform retries, Cloud Run workload identity token for the
-private Saju source, dedicated SQL login with TLS verification, release proof
+private Saju source, existing issuer SQL login with TLS verification, release proof
 and receipt fencing, Korean PDF, and GLM 5.3 Flash with no model fallback.
 [OpenRouter model parameters](https://openrouter.ai/z-ai/glm-5.3-flash)
 
 - The issuer SQL role gets the exact member claim, birth, finish and hold
-  functions only. The separate Saju source/native/release principals may
+  functions only. The existing source/native/release principals may
   query member authority according to their reviewed mode. No regular HTTP
   role may run those operations.
 - Give the authenticated application executor only the owner-context

@@ -60,7 +60,7 @@ export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config)
 /** Private ordinary-order job only. No provider or model fallback. */
 export function createProductionMemberZeroEditorialProviderV1(config:Config):CustomerEditorialProvider{
  ensure(process.env.NODE_ENV==='production'&&process.env.MYEONGHA_MEMBER_ZERO_ISSUER_MODE==='private-ordinary-checkout-v1'&&
-   process.env.CLOUD_RUN_JOB==='myeongha-member-zero-issuer'&&config.budgetMicroUsd<=250000,
+   process.env.CLOUD_RUN_JOB==='myeongha-family-pilot-issuer'&&config.budgetMicroUsd<=250000,
   'MEMBER_ZERO_PROVIDER_NOT_APPROVED');
  return createBoundedOpenRouterEditorialProvider(config,true);
 }

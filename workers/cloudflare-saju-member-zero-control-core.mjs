@@ -31,7 +31,7 @@ async function postJson(transport,url,data,auth){
 export function createExactGoogleWakeTransportV1(cfg,transport=fetch,now=Date.now){
  const {project,projectNumericId,pool,provider,controlServiceAccount,issuer,keyId,oidcPrivateJwk,region,job}=cfg;
  req([project,pool,provider].every(x=>typeof x==='string'&&id.test(x))&&projectNumber.test(projectNumericId)&&
-    region==='asia-southeast1'&&job==='myeongha-member-zero-issuer'&&
+    region==='asia-southeast1'&&job==='myeongha-family-pilot-issuer'&&
     controlServiceAccount==='myeongha-member-zero-wake@'+project+'.iam.gserviceaccount.com'&&
     /^https:\/\/[a-z0-9.-]+\.workers\.dev$/u.test(issuer)&&/^[A-Za-z0-9._-]{1,64}$/u.test(keyId));
  const providerPath='//iam.googleapis.com/projects/'+projectNumericId+'/locations/global/workloadIdentityPools/'+pool+'/providers/'+provider;

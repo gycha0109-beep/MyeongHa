@@ -6,7 +6,7 @@ import type {PostgresTransactionQueryV1} from './postgres-subject-execution.js';
 import type {FamilyPilotSourceTrustV1} from './saju-family-pilot-prepared-proof-v1.js';
 import type {SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 
-const role='myeongha_member_zero_issuer_v1';
+const role='myeongha_family_pilot_issuer_v1';
 const meta='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity';
 const token=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u;
 const arn=/^member-zero-[a-z0-9-]{1,56}$/u;
@@ -23,7 +23,7 @@ function key(s:string):KeyObject{
 }
 export function productionMemberZeroJobSettingsV1(e:NodeJS.ProcessEnv){
  need(e.NODE_ENV==='production'&&e.MYEONGHA_MEMBER_ZERO_ISSUER_MODE==='private-ordinary-checkout-v1');
- need(e.CLOUD_RUN_JOB==='myeongha-member-zero-issuer'&&e.CLOUD_RUN_TASK_INDEX==='0'&&
+ need(e.CLOUD_RUN_JOB==='myeongha-family-pilot-issuer'&&e.CLOUD_RUN_TASK_INDEX==='0'&&
     e.CLOUD_RUN_TASK_COUNT==='1'&&e.CLOUD_RUN_TASK_ATTEMPT==='0');
  const sourceUrl=env(e,'MYEONGHA_MEMBER_ZERO_SOURCE_URL'),url=new URL(sourceUrl);
  need(url.protocol==='https:'&&url.hostname.endsWith('.run.app')&&url.pathname==='/internal/family-pilot/source/v1'&&!url.port&&!url.search&&!url.hash&&!url.password&&!url.username);

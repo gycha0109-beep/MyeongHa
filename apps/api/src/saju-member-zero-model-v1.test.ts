@@ -2,11 +2,11 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {createProductionMemberZeroEditorialProviderV1} from './saju-customer-editorial-openrouter-v1.js';
 const config=()=>({apiKey:'synthetic-only-key',budgetMicroUsd:20000,observe:vi.fn(),transport:vi.fn<typeof fetch>()});
 const payload={system:'synthetic system',user:JSON.stringify({sections:[{id:'x',evidenceIds:['E1']}]}),promptHash:'synthetic'};
-function runtime(){vi.stubEnv('NODE_ENV','production');vi.stubEnv('MYEONGHA_MEMBER_ZERO_ISSUER_MODE','private-ordinary-checkout-v1');vi.stubEnv('CLOUD_RUN_JOB','myeongha-member-zero-issuer');}
+function runtime(){vi.stubEnv('NODE_ENV','production');vi.stubEnv('MYEONGHA_MEMBER_ZERO_ISSUER_MODE','private-ordinary-checkout-v1');vi.stubEnv('CLOUD_RUN_JOB','myeongha-family-pilot-issuer');}
 afterEach(()=>vi.unstubAllEnvs());
 describe('ordinary-member live editorial transport fence',()=>{
  it('will not use the QA or web runtime for an ordinary order',()=>{
-  runtime();vi.stubEnv('CLOUD_RUN_JOB','myeongha-family-pilot-issuer');
+  runtime();vi.stubEnv('MYEONGHA_MEMBER_ZERO_ISSUER_MODE','qa-only');
   const c=config();expect(()=>createProductionMemberZeroEditorialProviderV1(c)).toThrow();expect(c.transport).not.toHaveBeenCalled();
  });
  it('requests only pinned GLM with no fallback and never dispatches the same provider twice',async()=>{

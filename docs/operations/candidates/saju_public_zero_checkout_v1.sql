@@ -100,25 +100,9 @@ begin
  return query select next_reading,p_product,'queued'::text,0::integer;
 end $$;
 
--- The existing QA job must never pick up a normal order. The public issuer,
--- which has a separate login and must verify this exact order, is not granted here.
-create or replace function public.internal_saju_family_pilot_claim_v1()
-returns table(subject_id uuid,reading_id uuid,birth_revision_id uuid,product_id text,attempt_id uuid)
-language sql security definer set search_path = ''
-as $$
- with next as (
-  select i.invite_hash from saju_family_pilot_private.invites i
-   join public.subjects s on s.id=i.subject_id and s.kind='member' and s.status='active'
-   where i.phase='queued' and i.revoked_at is null and i.claimed_at>=statement_timestamp()-interval '1 hour'
-    and (i.release_ref is null or i.release_ref not like 'member-zero-v1:%')
-   order by i.claimed_at,i.invite_hash for update of i skip locked limit 1
- )
- update saju_family_pilot_private.invites i
- set phase='generating', attempt_id=pg_catalog.gen_random_uuid(),attempt_at=statement_timestamp()
- from next where i.invite_hash=next.invite_hash
- returning i.subject_id,i.reading_id,i.birth_revision_id,i.product_id,i.attempt_id
-$$;
-
+-- Keep the existing QA routine untouched during schema installation.
+-- The updated existing Cloud Run job dispatches member orders through
+-- this checked lease. Admission stays off until the updated job is active.
 create function public.internal_saju_member_zero_claim_v1()
 returns table(subject_id uuid,reading_id uuid,birth_revision_id uuid,product_id text,attempt_id uuid,
  release_ref text,provider_budget_micro_usd integer)
@@ -267,7 +251,6 @@ revoke all on function public.internal_saju_member_zero_birth_v1(uuid,uuid,uuid,
  public.internal_saju_member_zero_hold_v1(uuid,uuid,uuid,uuid,text)
  from public, anon, authenticated, service_role, myeongha_api_executor;
 
--- No EXECUTE grant or campaign record in this file. The activation change must
--- first prove official signed generation, the owner-only reader and PDF, and
--- the same job's exact-order scope. The old QA-only worker is not an activator.
+-- Initialization only: no EXECUTE grants or enabled offers. Activate only after
+-- the upgraded existing issuer has verified an exact member order and owner PDF.
 commit;

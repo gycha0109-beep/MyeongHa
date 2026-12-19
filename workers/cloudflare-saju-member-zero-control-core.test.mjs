@@ -22,7 +22,7 @@ test('federates, impersonates the dedicated control identity and runs exactly on
  const key={...await crypto.subtle.exportKey('jwk',pair.privateKey),kid:'one'};
  const calls=[];
  const cfg={project:'myeongha',projectNumericId:'12345678910',pool:'member-zero-wake',provider:'worker-oidc',
-  region:'asia-southeast1',job:'myeongha-member-zero-issuer',issuer:'https://member-control.test.workers.dev',
+  region:'asia-southeast1',job:'myeongha-family-pilot-issuer',issuer:'https://member-control.test.workers.dev',
   controlServiceAccount:'myeongha-member-zero-wake@myeongha.iam.gserviceaccount.com',keyId:'one',oidcPrivateJwk:key};
  const transport=async(url,opt)=>{
   calls.push({url,method:opt.method,body:JSON.parse(opt.body),auth:opt.headers.authorization,redirect:opt.redirect});
@@ -35,7 +35,7 @@ test('federates, impersonates the dedicated control identity and runs exactly on
  assert.equal(calls[0].auth,undefined);
  assert.equal(calls[1].auth,'Bearer '+'federated-token-'.repeat(3));
  assert.equal(calls[2].auth,'Bearer '+'delegate-token-'.repeat(3));
- assert.equal(calls[2].url,'https://run.googleapis.com/v2/projects/myeongha/locations/asia-southeast1/jobs/myeongha-member-zero-issuer:run');
+ assert.equal(calls[2].url,'https://run.googleapis.com/v2/projects/myeongha/locations/asia-southeast1/jobs/myeongha-family-pilot-issuer:run');
  assert.deepEqual(calls[2].body,{});
  const [header,body,signature]=calls[0].body.subjectToken.split('.');
  const jwt=JSON.parse(Buffer.from(body,'base64url'));assert.equal(jwt.sub,'myeongha-member-zero-wake');assert.equal(jwt.exp-jwt.iat,90);
