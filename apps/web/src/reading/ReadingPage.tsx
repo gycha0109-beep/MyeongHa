@@ -1,4 +1,3 @@
-import { resumePreviewHrefV1 } from '../../reading-preview-continuation.js';
 import { useEffect, useState } from 'react';
 import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
@@ -20,11 +19,6 @@ const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts } = {}) {
-  const resumedPreview = typeof window === 'undefined' ? null : resumePreviewHrefV1(window.location.search);
-  // Preserve historic detail URLs in the route layer, but do not surface the
-  // retired general-natal product through the present Home/Saju catalogs.
-  const resumedVisibleTopic = resumedPreview && Object.values(hrefByOfferId).includes(resumedPreview)
-    ? resumedPreview : null;
   const [chartTab, setChartTab] = useState<'pillars' | 'elements'>('pillars');
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
   const [checkoutSelection, setCheckoutSelection] = useState<{ offerId: ApprovedSajuOfferV1['id']; sequence: number } | null>(null);
@@ -225,7 +219,6 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
           </div>
         </section>
 
-        <div className="saju-design-preview-link"><span>지금 확인할 수 있는 무료 개인별 사주 프리뷰</span><a href={resumedVisibleTopic ?? '#saju-design-products-title'}>{resumedVisibleTopic ? '선택한 해석 이어보기 →' : '주제별 해석 살펴보기 →'}</a></div>
         <span id="saju-flow-year" hidden aria-hidden="true" />
       </section>
     </div>

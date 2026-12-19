@@ -160,6 +160,12 @@ export default {
         malformedApiRoot(url.pathname)) {
       return sealedRuntime.fetch(request, env, ctx);
     }
+    // Retired public personal-preview route. Keep calculation and historical
+    // owner-specific reports untouched and deny before Auth/DB/provider work.
+    if (url.pathname === '/api/me/saju/preview-reading' ||
+        (url.pathname === '/api/me' && url.searchParams.has('__myeongha_saju_preview_reading'))) {
+      return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
+    }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       // Preserve native Member Auth/Rate Limiter priority and single event
       // coverage before governed Ops API fallthrough.
