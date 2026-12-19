@@ -4,6 +4,8 @@ import {createMemberZeroIssuerControlV1,memberZeroRouteV1,tryHandleCloudflareSaj
 describe('existing production checkout routing, default closed',()=>{
  it('matches only the canonical existing checkout/catalog aliases',()=>{
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me?__myeongha_narrative_route=checkout'))).toBe('checkout');
+  expect(memberZeroRouteV1(new URL('https://test.invalid/api/saju/narrative/access'))).toBe('access');
+  expect(memberZeroRouteV1(new URL('https://test.invalid/api/saju/narrative/access?chargeKrw=0'))).toBe(null);
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me'))).toBe(null);
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me?__myeongha_narrative_route=checkout&price=0'))).toBe(null);
  });
@@ -18,14 +20,17 @@ describe('existing production checkout routing, default closed',()=>{
     'X-Myeongha-Issuer-Contract':'myeongha-member-zero-issuer-v1','X-Myeongha-Ready-Until':new Date(now+30_000).toUTCString(),
    }}) : new Response(null,{status:202,headers:{'X-Myeongha-Issuer-Contract':'myeongha-member-zero-issuer-v1'}}));
   const control=createMemberZeroIssuerControlV1({fetch},()=>now);
-  expect(await control.list()).toEqual(['wealth.base']);expect(await control.wake()).toBe(true);
-  expect(fetch.mock.calls.map(([r])=>[r.method,r.headers.has('authorization'),r.body])).toEqual([['GET',false,null],['POST',false,null]]);
+  expect(await control.list()).toEqual(['wealth.base']);
+  expect(await control.ready('wealth.base')).toBe(true);
+  expect(await control.ready('romance.base')).toBe(false);
+  expect(await control.wake()).toBe(true);
+  expect(fetch.mock.calls.map(([r])=>[r.method,r.headers.has('authorization'),r.body])).toEqual([['GET',false,null],['GET',false,null],['GET',false,null],['POST',false,null]]);
  });
  it('rejects expired readiness or uncontrolled offers',async()=>{
   const now=1_800_000_000_000;
   const ctl=createMemberZeroIssuerControlV1({fetch:async()=>new Response(JSON.stringify(['anything']),{headers:{
    'X-Myeongha-Issuer-Contract':'myeongha-member-zero-issuer-v1','X-Myeongha-Ready-Until':new Date(now-30_000).toUTCString(),
   }})},()=>now);
-  expect(await ctl.ready()).toBe(false);
+  expect(await ctl.ready('wealth.base')).toBe(false);
  });
 });

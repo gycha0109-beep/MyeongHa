@@ -43,7 +43,7 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now){
   const ids=JSON.parse(payload);
   return Array.isArray(ids)&&ids.length>0&&ids.length<=products.size&&ids.every(id=>products.has(id))?[...new Set(ids)]:[];
  }
- return {list,ready:async()=> (await list()).length>0,wake:async()=>{
+ return {list,ready:async(productId)=> (await list()).includes(productId),wake:async()=>{
   const r=await call('/wake','POST');return r.status===202&&r.headers.get('X-Myeongha-Issuer-Contract')===contract;
  }};
 }

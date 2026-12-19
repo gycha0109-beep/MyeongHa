@@ -12,7 +12,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
  pool:PostgresSubjectPoolV1;
  // A separately deployed, authenticated issuer control confirms readiness.
  // There is intentionally no default, test key, or environment-only bypass.
- issuerReady:()=>Promise<boolean>;
+ issuerReady:(productId:string)=>Promise<boolean>;
  wakeIssuer:()=>Promise<boolean>;
 }):NarrativeCheckoutPortV1{
  return {async purchase(identity,selection){
@@ -22,7 +22,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
   if(selection.chargeMode!=='zero-krw'||!products.has(selection.productId)||selection.readingId!==undefined||selection.consentId!==undefined)
    return reply(404,{error:'SAJU_OFFER_UNAVAILABLE'});
   try{
-   if(!await input.issuerReady())return reply(503,{error:'SAJU_ISSUER_UNAVAILABLE'});
+   if(!await input.issuerReady(selection.productId))return reply(503,{error:'SAJU_ISSUER_UNAVAILABLE'});
    const accepted=await executePostgresSubjectTransactionV1({pool:input.pool,
     verifiedEvidence:{kind:'member',verifiedAuthUserId:identity.verifiedAuthUserId},execute:async({client,resolvedSubject})=>{
      if(resolvedSubject.subjectKind!=='member')return {kind:'unavailable' as const};

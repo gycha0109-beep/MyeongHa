@@ -43,6 +43,7 @@ describe('ordinary member temporarily receives a real 0 KRW quote',()=>{
  });
  it('accepts normal product selection without an invitation and dispatches only after commit',async()=>{
   const x=setup();const r=await x.run({productId:'wealth.base'});
+  expect(x.issuerReady).toHaveBeenCalledWith('wealth.base');
   expect(r.status).toBe(200);
   expect(await r.json()).toEqual({ok:true,data:{readingId:id(4),productId:'wealth.base',phase:'queued',amountKrw:0}});
   expect(x.query).toHaveBeenCalledWith(expect.stringContaining('cmd_saju_member_zero_checkout'),[id(2),id(3),'wealth.base']);
@@ -65,6 +66,12 @@ describe('ordinary member temporarily receives a real 0 KRW quote',()=>{
   const x=setup({ready:false});
   expect((await x.run({productId:'wealth.base'})).status).toBe(503);
   expect(x.query).not.toHaveBeenCalled();expect(x.wake).not.toHaveBeenCalled();
+ });
+ it('does not commit a real order for an offer that lost its own issuer readiness',async()=>{
+  const x=setup(); x.issuerReady.mockResolvedValueOnce(false);
+  expect((await x.run({productId:'romance.base'})).status).toBe(503);
+  expect(x.issuerReady).toHaveBeenCalledWith('romance.base');
+  expect(x.query).not.toHaveBeenCalled(); expect(x.wake).not.toHaveBeenCalled();
  });
  it('never passes an ineligible selection or unavailable quote to a paid provider',async()=>{
   const x=setup({rows:false});
