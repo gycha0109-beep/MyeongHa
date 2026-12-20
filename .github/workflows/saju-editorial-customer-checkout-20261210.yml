@@ -24,7 +24,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck -w @myeongha/web
-      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-v3-adapter.test.ts apps/api/src/saju-customer-seasonal-source-v1.test.ts apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx --maxWorkers=1
+      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-v3-adapter.test.ts apps/api/src/saju-customer-seasonal-source-v1.test.ts apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx scripts/local/compare-editorial-paired-prompts.test.mjs scripts/local/run-editorial-paired-model.test.mjs --maxWorkers=1
   actual-screen:
     runs-on: ubuntu-24.04
     timeout-minutes: 50

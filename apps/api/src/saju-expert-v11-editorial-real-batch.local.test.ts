@@ -47,14 +47,14 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
     const allProducts = SAJU_EDITORIAL_PRODUCTS_V2.filter(p => p.route === 'specialist');
     expect(allProducts).toHaveLength(40);
     if(pairedPlanOutput){
-      expect(periodMonths===12&&!pairProduct&&!selectedDomain&&
+      expect(periodMonths===12&&!pairProduct&&(!selectedDomain||pairedBaseIds.includes(selectedDomain+'.base'))&&
         process.env.NODE_ENV!=='production'&&!process.env.OPENROUTER_API_KEY).toBe(true);
     }
-    const products = pairedPlanOutput ? allProducts.filter(p=>pairedBaseIds.includes(p.id)) : pairProduct ? allProducts.filter(p => p.id === pairProduct) : selectedDomain ? allProducts.filter(p => p.domain === selectedDomain) : allProducts;
+    const products = pairedPlanOutput ? allProducts.filter(p=>pairedBaseIds.includes(p.id)&&(!selectedDomain||p.domain===selectedDomain)) : pairProduct ? allProducts.filter(p => p.id === pairProduct) : selectedDomain ? allProducts.filter(p => p.domain === selectedDomain) : allProducts;
     const pairContext = pairProduct ? pairContexts[pairProduct as keyof typeof pairContexts] : undefined;
     if(pairProduct)expect(pairContext).toBeDefined();
     expect(products.length).toBeGreaterThan(0);
-    if(pairedPlanOutput)expect(products.map(p=>p.id).sort()).toEqual([...pairedBaseIds].sort());
+    if(pairedPlanOutput)expect(products.map(p=>p.id).sort()).toEqual(selectedDomain?[selectedDomain+'.base']:[...pairedBaseIds].sort());
     const selectedIds = new Set<string>(products.flatMap(p => p.engineIds));
     const chapters = SAJU_EXPERT_V11_PRODUCTS.map(row => row.id).filter((id): id is ChapterId => selectedIds.has(id));
     expect(chapters).toHaveLength(selectedDomain || pairProduct || pairedPlanOutput ? selectedIds.size : 34);

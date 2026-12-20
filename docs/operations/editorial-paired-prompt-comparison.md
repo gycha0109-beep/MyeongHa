@@ -30,3 +30,27 @@ separately: a wire-layout difference alone does not prove a customer regression.
 It reports request UTF-8 bytes (not tokens) and warmed local prompt preparation
 time (not provider latency). Prose quality, cost, inference time, and actual
 customer issuance remain unverified by this offline harness.
+
+## Bounded local export and controlled model trial
+
+- For a resource-constrained local rehearsal, run the same verified engine
+  fixture once for each domain (business, career, romance, wealth), setting
+  `MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_DOMAIN` to that domain and
+  `MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL=explicit-local-only`. Name each manifest
+  `<domain>.base.json` in the same private folder. The comparator accepts the
+  folder instead of a manifest. All four runs must have the same synthetic
+  birth, reference time and period. Each before/after pair uses the exact
+  same verified source for that domain. The production resource policy is
+  not changed.
+- First run `node scripts/local/run-editorial-paired-model.mjs ARTIFACT BASELINE_ROOT CANDIDATE_ROOT NEW_PRIVATE_RESULTS_DIR`
+  without an execution flag. This validates the artifacts and cost ceiling
+  without credentials or network calls.
+- Only after separate test-spend approval, use a dedicated $0.50-capped
+  OpenRouter test key in `MYEONGHA_EDITORIAL_AB_TEST_KEY` and append
+  `--execute-confirmed-usd-0.50`. Do not use a deployment key, change the
+  model/provider, allow fallbacks or retry an uncertain charge. The eight
+  wide-context requests use the same model, serving endpoint, decoding
+  settings and response schema. Private results keep the blind review text
+  separate from the variant mapping. Passing the existing output gate does
+  not replace reading the prose and checking its interpretation against the
+  same source; do not claim a quality improvement from a single pair alone.

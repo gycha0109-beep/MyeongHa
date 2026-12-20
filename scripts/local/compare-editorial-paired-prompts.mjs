@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -86,16 +86,33 @@ async function run(){
     (!artifactFlag&&!artifactPath||artifactFlag==='--prompt-artifacts'&&artifactPath),
     'Usage: node scripts/local/compare-editorial-paired-prompts.mjs PLAN baseline-build candidate-build [--prompt-artifacts NEW_JSON]');
   assert.ok(process.env.NODE_ENV!=='production'&&!process.env.OPENROUTER_API_KEY,'Offline synthetic comparison only');
-  const bundle=checkPlanBundle(JSON.parse(await readFile(planPath,'utf8')));
+  const directory=(await stat(planPath)).isDirectory();
+  const manifests=new Map();
+  const bundle=directory ? await (async()=>{
+    for(const productId of IDS){
+      const file=join(planPath,productId+'.json');
+      const v=JSON.parse(await readFile(file,'utf8'));
+      assert.equal(v.version,'editorial-paired-plan-v2');
+      assert.equal(v.syntheticOnly,true);assert.equal(v.providerCalls,0);
+      assert.equal(v.engineCommit,PIN);assert.deepEqual(v.productIds,[productId]);
+      assert.equal(v.period?.monthCount,12);assert.match(v.sourceHash,/^[a-f0-9]{64}$/);
+      assert.ok(v.fixture&&v.referenceDateTime,'Finite synthetic fixture and reference required');
+      manifests.set(productId,{file,manifest:v});
+    }
+    const items=[...manifests.values()].map(x=>x.manifest);
+    assert.ok(items.every(v=>json([v.period,v.fixture,v.referenceDateTime])===json([items[0].period,items[0].fixture,items[0].referenceDateTime])),'Individual domains must use the same synthetic birth and period');
+    return {version:'editorial-paired-plan-v2',sourceHash:digest(json(items.map(x=>x.sourceHash))),engineCommit:PIN};
+  })() : checkPlanBundle(JSON.parse(await readFile(planPath,'utf8')));
   const baseline=await checkout(baselineRoot), candidate=await checkout(candidateRoot);
   assert.notEqual(baseline.commit,candidate.commit,'Expected different commits for the two builds');
   for(const side of [baseline,candidate])side.designs=side.writer.loadCustomerEditorialQuestions(side.root);
   const pairs=[],artifacts=[];
   for(const productId of IDS){
+    const manifest=manifests.get(productId);
     const plan=bundle.version==='editorial-paired-plan-v1'
       ?bundle.plans.find(x=>x.productId===productId).plan
-      :JSON.parse(await readFile(planPath+'.'+productId+'.json','utf8'));
-    checkPlan(bundle,productId,plan);
+      :JSON.parse(await readFile((manifest?.file??planPath)+'.'+productId+'.json','utf8'));
+    checkPlan(manifest?.manifest??bundle,productId,plan);
     const a=makeRow(baseline,productId,plan), b=makeRow(candidate,productId,plan);
     const checks={
       sectionsAndMonths:json(a.contract.schemaContext)===json(b.contract.schemaContext),
@@ -103,7 +120,7 @@ async function run(){
       selectedSourceReferences:json(a.contract.sourceReferences)===json(b.contract.sourceReferences),
       providerSchemaUnchanged:json(a.responseFormat)===json(b.responseFormat),
     };
-    pairs.push({productId,checks,baseline:a.metrics,candidate:b.metrics,inputBytesDelta:b.metrics.inputBytes-a.metrics.inputBytes});
+    pairs.push({productId,sourceHash:plan.sourceHash,checks,baseline:a.metrics,candidate:b.metrics,inputBytesDelta:b.metrics.inputBytes-a.metrics.inputBytes});
     if(artifactFlag)artifacts.push({productId,baseline:{system:a.prepared.system,user:a.prepared.user,responseFormat:a.responseFormat},
       candidate:{system:b.prepared.system,user:b.prepared.user,responseFormat:b.responseFormat}});
   }
