@@ -2,6 +2,8 @@ import {createServer} from 'node:http';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {startNarrativeRehearsalChart} from './narrative-rehearsal-chart.js';
+import {handleCurrentSubjectSajuCalculationRequestV1} from '../../apps/api/src/current-subject-saju-calculation-http.js';
 import {handleSajuNarrativeServiceHttpV1,type SajuNarrativeServiceHttpDependenciesV1} from '../../apps/api/src/saju-narrative-service-http-v1.js';
 import {handleCurrentSubjectBirthProfileRequestV1} from '../../apps/api/src/current-subject-birth-profile-http.js';
 import {handleReadingHistoryRequestV1} from '../../apps/api/src/reading-history-http.js';
@@ -34,6 +36,7 @@ export async function runNarrativeUiRehearsal(ports:Ports){
  const identityVerifier={async verifyRequestIdentity(req:Request):Promise<Identity|null>{const id=sessions.get((req.headers.get('authorization')??'').replace(/^Bearer /,''));return id&&await ports.active(id)?{kind:'member',verifiedAuthUserId:id}:null}};
  const ok=(data:unknown,status=200)=>Response.json({ok:true,data},{status,headers:{'cache-control':'no-store'}});
  const fail=(status:number,code:string)=>Response.json({ok:false,error:{code,message:code}},{status,headers:{'cache-control':'no-store'}});
+ let chart:Awaited<ReturnType<typeof startNarrativeRehearsalChart>>|undefined;
  const handle=async(req:Request):Promise<Response>=>{
   const u=new URL(req.url),route=u.searchParams.get('__myeongha_narrative_route');
   if(u.pathname==='/api/auth/sign-in'&&req.method==='POST'){
@@ -51,6 +54,7 @@ export async function runNarrativeUiRehearsal(ports:Ports){
    if(!id||!await ports.active(id))return fail(401,'SESSION_EXPIRED');return ok({status:'authenticated',session:issue(id)});
   }
   if(u.pathname==='/api/auth/sign-out'&&req.method==='POST'){sessions.delete((req.headers.get('authorization')??'').replace(/^Bearer /,''));return ok({signedOut:true})}
+  if(u.pathname==='/api/me/saju/calculation'&&chart)return handleCurrentSubjectSajuCalculationRequestV1({request:req,requestId:randomUUID(),serverTime:new Date().toISOString(),identityEvidenceVerifier:identityVerifier,pool:ports.pool,sajuAdapter:chart.adapter});
   const id=await identityVerifier.verifyRequestIdentity(req);
   if(u.pathname==='/api/session/bootstrap'&&id)return ok({subjectId:id.verifiedAuthUserId===ports.ownerId?ports.ownerSubject:ports.otherSubject,kind:'member',guestSession:null});
   if(u.pathname==='/api/me/birth-profile')return handleCurrentSubjectBirthProfileRequestV1({request:req,requestId:randomUUID(),serverTime:new Date().toISOString(),identityEvidenceVerifier:identityVerifier,pool:ports.pool});
@@ -95,9 +99,10 @@ export async function runNarrativeUiRehearsal(ports:Ports){
    console.log('UI_DB_HTTP',req.method,req.url?.split('&')[0],result.status);
   }catch(e){console.error('UI_DB_HTTP_ERROR',e instanceof Error?e.message:'unknown');res.writeHead(503,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:{code:'REHEARSAL_ERROR',message:'Isolated service error'}}))}
  });
- server.listen(4179,'127.0.0.1');await once(server,'listening');
  let child:ReturnType<typeof spawn>|undefined;
  try{
+  if(ports.foundation&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only')chart=await startNarrativeRehearsalChart();
+  server.listen(4179,'127.0.0.1');await once(server,'listening');
   if(process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'){
    // Local only. The browser is operated by the owner, not the automated
    // purchase/cancellation/erasure test. The existing API/DB stays alive.
@@ -110,5 +115,5 @@ export async function runNarrativeUiRehearsal(ports:Ports){
   }
   child=spawn(process.execPath,[ports.foundation?.browserScript??(ports.legacyOrders?'scripts/local/verify-narrative-legacy-browser.mjs':'scripts/local/verify-narrative-db-browser.mjs')],{cwd:process.cwd(),env:{...process.env,MYEONGHA_REHEARSAL_EMAIL:email,MYEONGHA_REHEARSAL_PASSWORD:password,MYEONGHA_REHEARSAL_OTHER_EMAIL:otherEmail},stdio:'inherit'});
   const [status]=await once(child,'exit');if(status!==0)throw Error('UI_DB_BROWSER_FAILED_'+status);
- }finally{if(child&&child.exitCode===null)child.kill();server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));sessions.clear();refreshes.clear()}
+ }finally{if(child&&child.exitCode===null)child.kill();server.closeAllConnections();try{if(server.listening)await new Promise<void>(r=>server.close(()=>r()));}finally{sessions.clear();refreshes.clear();await chart?.close()}}
 }

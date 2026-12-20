@@ -289,7 +289,7 @@ if(temporalAndroid){
  await login(process.env.MYEONGHA_REHEARSAL_EMAIL);await currentOwner();mark('web-login');
  const catalog=(await api(route+'catalog')).body.data;assert.equal(catalog.release.salesEnabled,false);assert.equal(catalog.release.officialIssuanceEnabled,false);assert.equal(catalog.specialties.length,9);assert.equal(catalog.engineChapterCandidates.length,34);assert.equal(catalog.engineChapterCandidates.filter(c=>c.meaningSupport==='bounded').length,8);assert.ok(!catalog.engineChapterCandidates.some(c=>c.chapterId==='romance.reunion'));mark('catalog-9-34-8-held');
  if(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'){
-  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45');
+  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45&&!document.querySelector("#saju-hub")?.hidden&&document.querySelectorAll("#saju-pillar-grid .saju-pillar").length===4');
   const productIds=await evaluate('Array.from(document.querySelectorAll("[data-editorial-product]"),e=>e.dataset.editorialProduct)');
   assert.equal(new Set(productIds).size,45);await shot('editorial-real-saju-catalog');mark('editorial-catalog-45');
   await click('[data-editorial-product="wealth.base"] a');

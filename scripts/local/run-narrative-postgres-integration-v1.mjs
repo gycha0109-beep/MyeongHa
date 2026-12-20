@@ -32,7 +32,7 @@ if(editorialUi){
   env.OPENROUTER_API_KEY=process.env.OPENROUTER_API_KEY;
   env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD=process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD;
  }
- for(const name of ['MYEONGHA_READING_PDF_FONT','MYEONGHA_EDITORIAL_BROWSER_PATH','MYEONGHA_EXPERT_V11_V3_ROOT'])if(process.env[name])env[name]=process.env[name];
+ for(const name of ['MYEONGHA_READING_PDF_FONT','MYEONGHA_EDITORIAL_BROWSER_PATH','MYEONGHA_EXPERT_V11_V3_ROOT','MYEONGHA_REHEARSAL_CHART_SAJU_ROOT'])if(process.env[name])env[name]=process.env[name];
 }
 if(retentionUi&&!v3Ui)throw Error('RETENTION_UI_REQUIRES_V3');
 const foundationUi=process.argv.includes('--expert-v11-ui')||v3Ui;
