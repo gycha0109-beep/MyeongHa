@@ -1,3 +1,4 @@
+import {createMemberZeroPrivateUnwrapProviderV1} from '../apps/api/src/saju-member-zero-envelope-key-v1.ts';
 import {createMemberZeroExistingSajuTransportV1} from './cloudflare-saju-member-zero-existing-transport.mjs';
 import {createSajuMemberZeroReaderV1} from '../apps/api/src/saju-member-zero-reader-v1.ts';
 import {createSajuNarrativeEnvironmentKeyProviderV1} from '../apps/api/src/saju-narrative-keyring-v1.ts';
@@ -76,7 +77,9 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
    return pool.connect();
   }};
   if(order||library){
-   const keyProvider=createSajuNarrativeEnvironmentKeyProviderV1({
+   const keyProvider=bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_PRIVATE_JWK!==undefined
+    ?createMemberZeroPrivateUnwrapProviderV1(bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_ACTIVE_KEY_REF,bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_PRIVATE_JWK)
+    :createSajuNarrativeEnvironmentKeyProviderV1({
     MYEONGHA_SAJU_NARRATIVE_ARTIFACT_ACTIVE_KEY_REF:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_ACTIVE_KEY_REF,
     MYEONGHA_SAJU_NARRATIVE_ARTIFACT_KEYRING_JSON:bindings.MYEONGHA_MEMBER_ZERO_ARTIFACT_KEYRING_JSON,
    });
