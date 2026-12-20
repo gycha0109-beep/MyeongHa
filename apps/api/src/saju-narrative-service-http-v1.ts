@@ -188,14 +188,13 @@ export async function handleSajuNarrativeServiceHttpV1(
     catch{return handleSajuNarrativeCatalogHttpV1(request);}
   }
 
-  const directAccess=url.pathname==='/api/saju/narrative/access';
-  if(directAccess||url.pathname==='/api/saju/narrative/checkout'){
+  if(url.pathname==='/api/saju/narrative/checkout'){
     if(request.method!=='POST')return json(405,{error:'METHOD_NOT_ALLOWED'});
     if(url.search!==''||request.headers.get('content-type')?.split(';')[0]?.trim()!=='application/json')return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
     try{
       const identity=await dependencies.identityVerifier.verifyRequestIdentity(request);
       if(identity===null)return json(401,{error:'AUTHENTICATION_REQUIRED'});
-      if(directAccess?!dependencies.zeroCheckout:(!dependencies.checkout&&!dependencies.zeroCheckout))return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});
+      if(!dependencies.checkout&&!dependencies.zeroCheckout)return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});
       const declared=request.headers.get('content-length');
       if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>4096))return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
       const stream=request.body?.getReader();if(!stream)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
@@ -205,12 +204,6 @@ export async function handleSajuNarrativeServiceHttpV1(
       let selection:NarrativeCheckoutSelectionV1|null;
       try{selection=parseNarrativeCheckoutSelectionV1(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch{return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}
       if(!selection)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
-      if(directAccess){
-        if(selection.chargeMode!==undefined||selection.readingId!==undefined||selection.consentId!==undefined)
-          return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
-        // This endpoint has no route to the paid adapter, including on failure.
-        return await dependencies.zeroCheckout!.purchase(identity,{productId:selection.productId,chargeMode:'zero-krw'});
-      }
       const selectedCheckout=selection.chargeMode==='zero-krw'?dependencies.zeroCheckout:dependencies.checkout;
       if(!selectedCheckout)return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});
       return await selectedCheckout.purchase(identity,selection);
