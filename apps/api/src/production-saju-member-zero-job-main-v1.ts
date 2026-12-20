@@ -1,3 +1,4 @@
+import {createMemberZeroPublicWrapProviderV1} from './saju-member-zero-envelope-key-v1.js';
 import {createPublicKey, type KeyObject} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
@@ -40,13 +41,19 @@ export function productionMemberZeroJobSettingsV1(e:NodeJS.ProcessEnv){
  };
  need(trust.engine.issuer!==trust.release.issuer&&trust.engine.keyId!==trust.release.keyId&&
   !trust.engine.verificationKey.equals(trust.release.verificationKey));
- const c=env(e,'MYEONGHA_MEMBER_ZERO_ARTIFACT_KEY',/^[A-Za-z0-9+/]{43}=$/u),k=Buffer.from(c,'base64');
- need(k.length===32&&k.toString('base64')===c);
  const keyRef=env(e,'MYEONGHA_MEMBER_ZERO_ARTIFACT_KEY_ID',arn);
- const artifactKeys:SajuNarrativeArtifactKeyProviderV1={async getKey({identity,keyRef:requested}){
-  need(identity.editionRef.startsWith('member-zero-v1:')&&(requested===undefined||requested===keyRef));
-  return {keyRef,keyBytes:Buffer.from(k)};
- }};
+ let artifactKeys:SajuNarrativeArtifactKeyProviderV1;
+ if(e.MYEONGHA_MEMBER_ZERO_ARTIFACT_PUBLIC_JWK!==undefined){
+  if(e.MYEONGHA_MEMBER_ZERO_ARTIFACT_KEY!==undefined)throw Error('FAMILY_PILOT_JOB_CONFIGURATION');
+  artifactKeys=createMemberZeroPublicWrapProviderV1(keyRef,env(e,'MYEONGHA_MEMBER_ZERO_ARTIFACT_PUBLIC_JWK'));
+ }else{
+  const c=env(e,'MYEONGHA_MEMBER_ZERO_ARTIFACT_KEY',/^[A-Za-z0-9+/]{43}=$/u),k=Buffer.from(c,'base64');
+  need(k.length===32&&k.toString('base64')===c);
+  artifactKeys={async getKey({identity,keyRef:requested}){
+   need(identity.editionRef.startsWith('member-zero-v1:')&&(requested===undefined||requested===keyRef));
+   return {keyRef,keyBytes:Buffer.from(k)};
+  }};
+ }
  return {sourceUrl,trust,artifactKeys,dedicatedEditorialApiKey:env(e,'MYEONGHA_MEMBER_ZERO_MODEL_KEY'),
   host:env(e,'MYEONGHA_MEMBER_ZERO_DB_HOST',/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/u),
   database:env(e,'MYEONGHA_MEMBER_ZERO_DB_NAME',/^[a-z][a-z0-9_]{0,62}$/u),
