@@ -103,7 +103,8 @@ it('walks ordinary member access from a committed zero checkout to its archived 
   hold:async()=>{phase='held';},
  });
  const wake=vi.fn(async()=>{expect(committed).toBe(true);events.push('wake');return true;});
- const paid=vi.fn(),zeroCheckout=createSajuMemberZeroCheckoutV1({pool,issuerReady:async()=>true,wakeIssuer:wake});
+ let admissionAvailable=true;
+ const paid=vi.fn(),zeroCheckout=createSajuMemberZeroCheckoutV1({pool,issuerReady:async()=>admissionAvailable,wakeIssuer:wake});
  const reader=createSajuMemberZeroReaderV1({pool,identityVerifier,keyProvider});
  const origin='https://myeongha.invalid';
  const request=(path:string,actor:'owner'|'other'|null='owner',body?:object)=>new Request(origin+path,{
@@ -129,6 +130,10 @@ it('walks ordinary member access from a committed zero checkout to its archived 
  const replay=await buy('owner','checkout',{productId,chargeMode:'zero-krw'});
  expect(await replay.json()).toEqual({ok:true,data:{readingId,productId,amountKrw:0,phase:'ready'}});
  expect(wake).toHaveBeenCalledTimes(1);expect(paid).not.toHaveBeenCalled();
+ expect(await (await list('owner')).json()).toEqual({items:[{readingId,productId,phase:'ready',orderedAt:new Date(now).toISOString()}]});
+ // Closing issuer admission must not revoke an already-issued archive.
+ admissionAvailable=false;
+ expect((await buy()).status).toBe(503);
  expect(await (await list('owner')).json()).toEqual({items:[{readingId,productId,phase:'ready',orderedAt:new Date(now).toISOString()}]});
  keyProvider.getKey.mockClear();
  expect((await read(null)).status).toBe(401);
