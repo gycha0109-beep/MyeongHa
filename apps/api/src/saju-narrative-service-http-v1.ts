@@ -204,9 +204,12 @@ export async function handleSajuNarrativeServiceHttpV1(
       let selection:NarrativeCheckoutSelectionV1|null;
       try{selection=parseNarrativeCheckoutSelectionV1(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch{return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}
       if(!selection)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
-      const selectedCheckout=selection.chargeMode==='zero-krw'?dependencies.zeroCheckout:dependencies.checkout;
+      // When the existing checkout is configured exclusively for zero charge,
+      // the server determines the charge mode from its mounted adapter.
+      const serverZero=selection.chargeMode===undefined&&!dependencies.checkout&&!!dependencies.zeroCheckout;
+      const selectedCheckout=selection.chargeMode==='zero-krw'||serverZero?dependencies.zeroCheckout:dependencies.checkout;
       if(!selectedCheckout)return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});
-      return await selectedCheckout.purchase(identity,selection);
+      return await selectedCheckout.purchase(identity,serverZero?{...selection,chargeMode:'zero-krw'}:selection);
     }catch{return json(503,{error:'NARRATIVE_CHECKOUT_UNAVAILABLE'});}
   }
 
