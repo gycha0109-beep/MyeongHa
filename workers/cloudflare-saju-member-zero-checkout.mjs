@@ -1,3 +1,4 @@
+import {createMemberZeroExistingSajuTransportV1} from './cloudflare-saju-member-zero-existing-transport.mjs';
 import {createSajuMemberZeroReaderV1} from '../apps/api/src/saju-member-zero-reader-v1.ts';
 import {createSajuNarrativeEnvironmentKeyProviderV1} from '../apps/api/src/saju-narrative-keyring-v1.ts';
 import {createCloudflareSubjectPoolV1} from './cloudflare-hyperdrive-subject-pool.mjs';
@@ -57,7 +58,13 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
  if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
  if((route==='access'||route==='checkout')&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
- const service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
+ let service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
+ if(route!=='read'&&bindings?.MYEONGHA_MEMBER_ZERO_CONTROL_TRANSPORT!==undefined){
+  try{
+   if(service!==undefined)return unavailable();
+   service=createMemberZeroExistingSajuTransportV1(bindings);
+  }catch{return unavailable();}
+ }
  if(route!=='read'&&typeof service?.fetch!=='function')return unavailable();
  let pool;
  try{
