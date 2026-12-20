@@ -49,12 +49,13 @@ describe('Web Golden Master', () => {
       'reading-detail.html?topic=love',
     ]) expect(topicCatalog).toContain(href);
 
-    expect(home).toContain('href="chat-hub.html"');
+    expect(home).not.toContain('href="chat-hub.html"');
     expect(page).toContain("findReaderPresentation(key)");
     expect(page).toContain('reader.portrait');
     expect(page).not.toContain('mhx-recent');
     expect(page).not.toContain('최근 대화 기록은 아직 홈에 연결되지 않았습니다.');
-    expect(page).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
+    expect(page).toContain('href="reading.html#saju-design-products-title"');
+    expect(page).not.toMatch(/href="(?:chat|chat-hub|face-reading)\.html(?:[?"#]|$)/u);
     expect(page).not.toContain('threadId=');
     expect(page).not.toContain('퇴사를 고민했던 이야기');
     expect(page).not.toContain('3일 전');
@@ -68,7 +69,7 @@ describe('Web Golden Master', () => {
     expect(home).not.toContain('gm-sidebar');
   });
 
-  it('pins the Saju free-preview reference layout and retained calculation identifiers', async () => {
+  it('pins the current calculation and product layout without reintroducing a free preview', async () => {
     const [html, page, design] = await Promise.all([
       readWebFile('reading.html'),
       readWebFile('src/reading/ReadingPage.tsx'),
@@ -85,8 +86,8 @@ describe('Web Golden Master', () => {
       '나의 사주 기본 정보',
       '입력 정보',
       '나의 사주 명식',
-      '사주 해석 상품',
-      '보고서 구성 미리보기',
+      '사주 해설 상품',
+      'EditorialCatalog',
     ]);
     expect(APPROVED_SAJU_CATALOG_V1.map((offer) => offer.id)).toEqual([
       'career', 'business', 'wealth', 'relationship',
@@ -115,7 +116,9 @@ describe('Web Golden Master', () => {
     ] as const;
     for (const id of runtimeIds) expect(saju).toContain(`id="${id}"`);
     expect(page).not.toContain('전체 사주');
-    expect(page).toContain("resumedVisibleTopic ?? '#saju-design-products-title'");
+    expect(page).toContain('aria-labelledby="saju-design-products-title"');
+    expect(page).toContain('id="saju-design-products-title"');
+    expect(page).toContain("void import('../../saju-hub.js')");
     expect(design).toContain('.saju-design-product-card:nth-last-child(3):nth-child(4n+1)');
     expect(design).toContain('.gm-saju-main:has(#saju-empty:not([hidden]))');
     expect(design).toContain('saju-empty-light.avif?v=20261026-threadless');
@@ -133,7 +136,7 @@ describe('Web Golden Master', () => {
       readWebFile('product.css'),
     ]);
 
-    expect(product).toContain('grid-template-columns: repeat(6, 1fr);');
+    expect(product).toMatch(/\.mobile-bottom-nav\s*\{[\s\S]*?grid-template-columns:\s*repeat\(5, 1fr\);/u);
     expect(golden).toMatch(/@media \(max-width: 767px\) \{\s*body\.gm-page \.mobile-bottom-nav \{ display: grid; \}/u);
     expect(golden).not.toContain('body.gm-page .mobile-bottom-nav { display: flex; }');
   });

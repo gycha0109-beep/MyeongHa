@@ -10,15 +10,18 @@ const mountainsPath = new URL('../apps/web/home-paper-mountains.svg', import.met
 const plumPath = new URL('../apps/web/home-plum-branch.svg', import.meta.url);
 
 describe('MyeongHa product Home — Golden Master', () => {
-  it('keeps the approved five-destination IA in both desktop and mobile navigation', async () => {
+  it('keeps three primary destinations and the My entry without exposing retired navigation', async () => {
     const html = await readFile(hallPath, 'utf8');
 
     expect(html).toContain('class="product-nav"');
     expect(html).toContain('class="mobile-bottom-nav"');
 
-    for (const label of ['홈', '사주', '전문 해설', '기록', '마이']) {
-      expect(html).toContain(`>${label}<`);
-    }
+    const desktop = html.match(/<nav class="product-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? '';
+    const mobile = html.match(/<nav class="mobile-bottom-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? '';
+    const hrefs = (nav: string) => [...nav.matchAll(/href="([^"]+)"/gu)].map(x=>x[1]);
+    expect(hrefs(desktop)).toEqual(['hall.html','reading.html','records.html']);
+    expect(hrefs(mobile)).toEqual(['hall.html','reading.html','records.html','my.html']);
+    expect(html).toContain('id="home-profile-link" href="my.html"');
   });
 
   it('preserves the approved topic-first Home hierarchy without sidebars', async () => {
@@ -83,10 +86,11 @@ describe('MyeongHa product Home — Golden Master', () => {
 
     expect(homeSource).toContain('href="reading.html"');
     expect(homeSource).toContain('href="records.html"');
-    expect(homeSource).toContain('href="chat-hub.html"');
+    expect(homeSource).not.toContain('href="chat-hub.html"');
     expect(homeSource).toContain('사주 관심 주제');
     expect(homeSource).toContain('mhx-characters');
-    expect(page).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
+    expect(page).toContain('href="reading.html#saju-design-products-title"');
+    expect(page).not.toMatch(/href="(?:chat|chat-hub|face-reading)\.html(?:[?"#]|$)/u);
     expect(homeSource).not.toContain('세연');
   });
 });

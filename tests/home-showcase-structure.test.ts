@@ -30,13 +30,13 @@ describe('Home Golden Master showcase structure', () => {
     expect(homeSource).not.toContain('전체 사주');
     expect(homeSource).not.toContain('mhx-recent-card');
     expect(homeSource).not.toContain('최근 이야기');
-    expect(homeSource).toContain('사주 프리뷰 보기');
+    expect(homeSource).toContain('사주 해설 상품');
     expect(homeSource).toContain('resolveReadingAvailabilityV1(topic.href).label');
-    expect(homeSource).toContain('인물 둘러보기');
+    expect(homeSource).toContain('전문 해설 둘러보기');
     expect(homeSource).not.toContain('이달의 운세 전체보기');
     expect(homeSource).not.toContain('오늘의 흐름은 사주 화면에서 직접 펼쳐볼 수 있습니다.');
     expect(homeSource).toContain('golden-master.css');
-    expect(homeSource).toContain('href="chat-hub.html"');
+    expect(homeSource).not.toContain('href="chat-hub.html"');
   });
 
   it('pins the approved centered proportions without fabricating personalized authority', async () => {
@@ -54,7 +54,8 @@ describe('Home Golden Master showcase structure', () => {
     expect(homeSource).not.toContain('오늘은 움직이기보다');
     expect(homeSource).not.toContain('퇴사를 고민했던 이야기');
     expect(homeSource).not.toContain('세연');
-    expect(homeSource).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
+    expect(homeSource).toContain('href="reading.html#saju-design-products-title"');
+    expect(homeSource).not.toMatch(/href="(?:chat|chat-hub|face-reading)\.html(?:[?"#]|$)/u);
     expect(homeSource).not.toContain('threadId=');
   });
 });

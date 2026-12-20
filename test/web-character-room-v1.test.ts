@@ -13,7 +13,7 @@ const chatRequestContractPath = new URL('../packages/contracts/src/chat-request.
 const apiContractPath = new URL('../docs/API_CONTRACT.md', import.meta.url);
 
 describe('MyeongHa immersive long-form Character Room', () => {
-  it('combines an immersive character scene with a practical conversation stream', async () => {
+  it('keeps the stored character scene and stream available for verification without exposing the retired route', async () => {
     const [html, page] = await Promise.all([
       readFile(chatHtmlPath, 'utf8'),
       readFile(chatPagePath, 'utf8'),
@@ -24,7 +24,9 @@ describe('MyeongHa immersive long-form Character Room', () => {
     expect(html).toContain('href="chat-room.css"');
     expect(html).toContain('href="chat-runtime.css"');
     expect(html).toContain('href="conversation-v2.css"');
-    expect(html).toContain('src="/src/chat/main.tsx"');
+    expect(html).not.toContain('src="/src/chat/main.tsx"');
+    expect(html).toContain('content="0; url=reading.html"');
+    expect(html).toContain('<body hidden inert');
     expect(source).toContain('className="character-room-stage conversation-room-stage"');
     expect(source).toContain('className="conversation-scene-column"');
     expect(source).toContain('className="character-dialogue-panel conversation-chat-panel"');

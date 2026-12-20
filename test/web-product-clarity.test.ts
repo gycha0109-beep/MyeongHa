@@ -12,10 +12,15 @@ describe('product-wide identity and clarity', () => {
     const h = html.indexOf('href="shared-product-header.css"');
     expect(i).toBeGreaterThan(-1); expect(c).toBeGreaterThan(i); expect(h).toBeGreaterThan(c);
   });
-  it('renders one original PNG icon family across the six bottom menu choices', async () => {
+  it('uses original PNGs for every current bottom menu link and keeps held artwork independent', async () => {
     const css = await read('product-clarity.css');
-    for (const href of ["hall.html","reading.html","face-reading.html","chat-hub.html","records.html","my.html"]) expect(css).toContain('mobile-nav-link[href="' + href + '"]');
-    expect(css.match(/--mh-nav-icon: url\("assets\/myeongha-icons\//g)).toHaveLength(6);
+    const html = await read('hall.html');
+    const menu = html.match(/<nav class="mobile-bottom-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? '';
+    const links = [...menu.matchAll(/href="([^"]+)"/gu)].map(x=>x[1]);
+    expect(links).toEqual(['hall.html','reading.html','records.html','my.html']);
+    for (const href of links) expect(css).toContain('mobile-nav-link[href="' + href + '"]');
+    expect(css).not.toContain('mobile-nav-link[href="chat-hub.html"]');
+    expect(css.match(/--mh-nav-icon: url\("assets\/myeongha-icons\//g)).toHaveLength(5);
     for (const name of ['home','saju','facial','talk','report','my','light','dark','notification','language']) {
       const png = await readFile(new URL('../apps/web/assets/myeongha-icons/' + name + '.png', import.meta.url));
       expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -23,7 +28,7 @@ describe('product-wide identity and clarity', () => {
       expect(png.readUInt32BE(20)).toBe(1254);
       expect(png[25]).toBe(6); // Original PNG includes an alpha channel for CSS masks.
     }
-    expect(css).toContain('grid-template-columns: repeat(6, minmax(0, 1fr));');
+    expect(css).toContain('grid-template-columns: repeat(5, minmax(0, 1fr));');
     expect(css).toContain('font-size: 0 !important;');
     expect(css).toContain('mobile-nav-link[href="my.html"] { --mh-nav-icon: url("assets/myeongha-icons/my.png")');
   });

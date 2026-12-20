@@ -82,7 +82,7 @@ describe('mobile M4-C My structure', () => {
     const components = await readRepoFile('apps/mobile/src/features/my/MyComponents.tsx');
     expect(components).toContain("route: '/reading'");
     expect(components).toContain("route: '/records'");
-    expect(components).toContain("route: '/chat'");
+    expect(components).not.toContain("route: '/chat'");
     expect(components).toContain("router.push('/birth')");
   });
 });

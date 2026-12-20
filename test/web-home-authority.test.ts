@@ -58,8 +58,9 @@ describe('web Home authority boundary', () => {
     expect(characterResolver).toContain('infer the mapping in the browser');
     expect(page).toContain("findReaderPresentation(key)");
     expect(page).toContain('reader.portrait');
-    expect(page).toContain('href="chat-hub.html"');
-    expect(page).toContain("reader.key === 'seyeon' ? 'chat.html?character=seyeon' : 'chat-hub.html'");
+    expect(page).not.toContain('href="chat-hub.html"');
+    expect(page).toContain('href="reading.html#saju-design-products-title"');
+    expect(page).not.toMatch(/href="(?:chat|chat-hub|face-reading)\.html(?:[?"#]|$)/u);
     expect(page).not.toContain('threadId=');
   });
 
