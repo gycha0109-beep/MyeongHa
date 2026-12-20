@@ -21,6 +21,12 @@ const setup=({ready=true,revision=id(3),amount=0,rows=true,phase='queued'}={})=>
  return {run,query,calls,wake,issuerReady,release};
 };
 describe('ordinary member temporarily receives a real 0 KRW quote',()=>{
+ it('uses the normal member checkout with server-selected zero amount and no client charge field',async()=>{
+  const free=vi.fn(async()=>Response.json({ok:true}));
+  const identity={kind:'member',verifiedAuthUserId:id(1)};
+  const r=await handleSajuNarrativeServiceHttpV1(new Request('https://myeongha.invalid/api/saju/narrative/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({productId:'wealth.base'})}),{zeroCheckout:{purchase:free},identityVerifier:{verifyRequestIdentity:async()=>identity}});
+  expect(r.status).toBe(200);expect(free).toHaveBeenCalledExactlyOnceWith(identity,{productId:'wealth.base',chargeMode:'zero-krw'});
+ });
  it('never falls through to paid checkout for a stale zero quote',async()=>{
   const paid=vi.fn();
   const r=await handleSajuNarrativeServiceHttpV1(new Request('https://myeongha.invalid/api/saju/narrative/checkout',{

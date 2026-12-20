@@ -47,7 +47,7 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
     const bearer=await getActiveBearer();
     if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)return;
     const response=await fetch('/api/saju/narrative/checkout',{method:'POST',credentials:'omit',cache:'no-store',
-      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json'},body:JSON.stringify({productId:p.id,chargeMode:'zero-krw'})});
+      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json'},body:JSON.stringify({productId:p.id})});
     const body=await response.json();
     if(readMemberSession()?.user?.id!==owner)return;
     if(response.status===409&&body?.error==='BIRTH_PROFILE_REQUIRED'){window.location.assign('birth.html');return;}
@@ -82,8 +82,6 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
     <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
    </button>
    <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
-   {direct&&!localReview&&<><button type="button" className="editorial-card-action" disabled={opening} onClick={()=>void enter()}>해설 읽기</button>
-    {entryMessage&&<p role="alert">{entryMessage}</p>}</>}
    <dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
@@ -91,7 +89,7 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
       <div className="editorial-detail-copy"><h2 id={titleId}>{p.title}</h2><p className="editorial-detail-reader">{reader?.name??p.character}</p><p>{theme.copy}</p><small>{scope(p)}</small></div>
       {reader&&<img src={reader.portrait} alt="" loading="lazy" decoding="async"/>}
      </div>
-     <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled={!localReview} onClick={()=>setActive(p.id)}>{localReview?"테스트 결제":"판매 준비 중"}</button><small>{localReview?"실제 카드 청구 없이 검수합니다.":"판매 예정가 · 현재 구매할 수 없습니다."}</small>{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}</section>
+     <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview?setActive(p.id):void enter()}>{localReview?"테스트 결제":direct?"결제하기":"판매 준비 중"}</button><small>{localReview?"실제 카드 청구 없이 검수합니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small>{entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}</section>
      <details ref={outline} className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
      {additional.length>0&&<details ref={additions} className="editorial-detail-addons">
       <summary>추가 해설 <span>{additional.length}종</span></summary>
