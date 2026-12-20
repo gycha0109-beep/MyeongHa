@@ -111,7 +111,7 @@ it('walks ordinary member access from a committed zero checkout to its archived 
   method:body?'POST':'GET',headers:{...(actor?{Authorization:'Bearer fixture-'+actor}:{}),...(body?{'Content-Type':'application/json'}:{})},
   ...(body?{body:JSON.stringify(body)}:{}),
  });
- const buy=(actor:'owner'|null='owner',route='access',body:object={productId})=>handleSajuNarrativeServiceHttpV1(
+ const buy=(actor:'owner'|null='owner',route='checkout',body:object={productId,chargeMode:'zero-krw'})=>handleSajuNarrativeServiceHttpV1(
   request('/api/saju/narrative/'+route,actor,body),{identityVerifier,zeroCheckout,checkout:{purchase:paid}});
  const orderPath='/api/saju/narrative/member-order/'+readingId;
  const read=(actor:'owner'|'other'|null='owner',pdf=false)=>reader(request(orderPath+(pdf?'/pdf':''),actor),readingId,pdf);

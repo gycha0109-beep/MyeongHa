@@ -1,4 +1,5 @@
-import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
+import {tryHandleCloudflareSajuMemberOrderArchiveV1} from '../workers/cloudflare-saju-member-order-archive.mjs';
+import {handleSajuNarrativeCatalogHttpV1} from '../apps/api/src/saju-narrative-catalog-http-v1.ts';
 import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
 // Single myeongha Worker: static assets, existing web Member Auth and
 // separately governed subject-scoped Auth/DB/Saju API adapters.
@@ -167,8 +168,14 @@ export default {
       return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
     }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      const memberZero=await tryHandleCloudflareSajuMemberZeroV1(request,env);
-      if(memberZero!==null)return withWorkerVersion(memberZero,env);
+      if ((url.pathname==='/api/saju/narrative/catalog'&&url.search==='')||
+          (url.pathname==='/api/me'&&url.search==='?__myeongha_narrative_route=catalog')) {
+        return withWorkerVersion(handleSajuNarrativeCatalogHttpV1(
+          new Request(new URL('/api/saju/narrative/catalog',url.origin),{method:request.method})
+        ),env);
+      }
+      const memberArchive=await tryHandleCloudflareSajuMemberOrderArchiveV1(request,env);
+      if(memberArchive!==null)return withWorkerVersion(memberArchive,env);
       // Preserve native Member Auth/Rate Limiter priority and single event
       // coverage before governed Ops API fallthrough.
       const route = matchCloudflareApiRoute(url.pathname);

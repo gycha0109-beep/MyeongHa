@@ -124,6 +124,20 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
     expect(assets).not.toHaveBeenCalled();
   });
 
+  it('keeps one public catalog without offering test or zero-charge ordering', async () => {
+    const paths=['/api/saju/narrative/catalog','/api/me?__myeongha_narrative_route=catalog'];
+    for(const path of paths){
+      const response=await worker.fetch(request(path),{});
+      expect(response.status).toBe(200);
+      const catalog=await response.json();
+      expect(catalog.release).toEqual({salesEnabled:false,officialIssuanceEnabled:false,state:'held'});
+      expect(catalog).not.toHaveProperty('temporaryCheckout');
+    }
+    for(const path of ['/api/saju/narrative/access','/api/saju/narrative/checkout']){
+      expect((await worker.fetch(request(path,'POST'),{})).status).toBe(404);
+    }
+  });
+
   it('never dispatches rewrite markers, encoded IDs or synthetic secrets to privileged handlers', async () => {
     const probes = [
       ['/api/auth/social/naver/authorize', 'GET'],
