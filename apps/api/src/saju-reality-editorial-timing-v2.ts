@@ -1,3 +1,4 @@
+import {editorialMonthBounds,overlapsEditorialMonth} from './saju-editorial-calendar.js';
 type Row=Record<string,unknown>;
 const object=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const ptypes=new Set(['foundation','cashflow','renegotiate','settlement','contact']);
@@ -7,7 +8,7 @@ function monthBounds(key:string){
  if(!m)return;
  const year=Number(m[1]),month=Number(m[2]);
  if(year<1800||year>2300||month<1||month>12)return;
- return {lo:Date.UTC(year,month-1,1)-9*3600000,hi:Date.UTC(year,month,1)-9*3600000};
+ return editorialMonthBounds(year,month);
 }
 function asEvent(value:unknown){
  if(!object(value)||!ptypes.has(String(value.code))||!['monthly','annual','dayun'].includes(String(value.cycle))
@@ -40,7 +41,7 @@ export function editorialRealityMonthlyPlan(value:unknown){
   if(out.length&&out.at(-1)!.hi!==b.lo)return [];
   const facts=v.timing.flatMap(t=>{
    const e=asEvent(t);
-   if(!e||e.a>=b.hi||e.b<=b.lo||e.cycle!=='monthly')return [];
+   if(!e||!overlapsEditorialMonth(e.a,e.b,b)||e.cycle!=='monthly')return [];
    const {a,b:until,...f}=e;
    const calendarPhase=a>=b.lo?(until>b.hi?'opening':'within_month'):(until<=b.hi?'closing':'continuing');
    return [{...f,calendarPhase,visibleStart:new Date(Math.max(a,b.lo)).toISOString(),visibleEndExclusive:new Date(Math.min(until,b.hi)).toISOString()}];

@@ -63,7 +63,8 @@ export function projectCustomerReadingSourceV1(input:Input):Result{
   requireExpertV11(product.id==='business.partner','CUSTOMER_READING_SOURCE_ROUTE');
   const source=projectCustomerBusinessPartnerSourceV1(input.businessPartner);
   assertSameOutline(product,source.sections);
-  const chapters:Chapter[]=source.sections.map((s,index)=>({id:s.id,title:s.title,order:index+1,mode:s.mode,engineTopics:['business.partner'],sourceGroups:[...s.sourceIds],evidenceIds:s.sourceIds.filter(id=>source.sourceData.values.some(v=>v.id===id&&v.value.length>0)),missingSources:s.missingSources,coverage:s.coverage as Coverage,sourceStatus:'native_business_pair_comparison'}));
+  const populatedIds=new Set(source.sourceData.values.filter(v=>v.value.length>0).map(v=>v.id));
+  const chapters:Chapter[]=source.sections.map((s,index)=>({id:s.id,title:s.title,order:index+1,mode:s.mode,engineTopics:['business.partner'],sourceGroups:[...s.sourceIds],evidenceIds:s.sourceIds.filter(id=>populatedIds.has(id)),missingSources:s.missingSources,coverage:s.coverage as Coverage,sourceStatus:'native_business_pair_comparison'}));
   return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,scope:source.scope,period:source.period,engineCommit:source.engineCommit,sourceHash:source.sourceHash,chapters,coverageSummary:coverageSummary(chapters),sourceData:source.sourceData,sourceAuthority:source.authority,authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
  }
  if(product.route==='specialist'){

@@ -20,20 +20,13 @@ describe('mobile M11-A3 dual-platform export smoke', () => {
     );
   });
 
-  it('runs release preflight before the dual-platform export in Mobile PR CI', async () => {
-    const workflow = await readRepoFile('.github/workflows/mobile-pr.yml');
-    const preflightIndex = workflow.indexOf(
-      'Verify mobile release-readiness contract',
+  it('runs release preflight before the on-demand dual-platform export', async () => {
+    const pkg = JSON.parse(await readRepoFile('package.json'));
+    expect(pkg.scripts['verify:mobile-dual-export']).toBe(
+      'npm run verify:mobile-release-readiness-contract && npm run export:ci -w @myeongha/mobile',
     );
-    const exportIndex = workflow.indexOf('Export Android and iOS bundles');
-
-    expect(preflightIndex).toBeGreaterThanOrEqual(0);
-    expect(exportIndex).toBeGreaterThan(preflightIndex);
-    expect(workflow).toContain(
-      'npm run verify:mobile-release-readiness-contract',
-    );
-    expect(workflow).toContain(
-      'npm run export:ci -w @myeongha/mobile',
+    expect(pkg.scripts['verify:mobile-release-readiness-contract']).toBe(
+      'node scripts/verify-mobile-release-readiness.mjs --allow-blocked',
     );
   });
 });

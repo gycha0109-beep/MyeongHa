@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { assertStagedPolicy, waitForCiVerifyRegistration } from '../scripts/ci/integration-candidate.mjs';
 
 describe('frozen-head CI Integration registration race guard', () => {
@@ -21,14 +20,15 @@ describe('frozen-head CI Integration registration race guard', () => {
       ]},
     }])).toThrow('Staged CI requires GitGuardian Security Checks');
   });
-  it('allows normal CI more than 3 minutes to publish its required check', () => {
-    const yaml = readFileSync('.github/workflows/ci-integration.yml', 'utf8');
-    const admission = yaml.slice(yaml.indexOf('  admission:'), yaml.indexOf('  full:'));
-    const verify = yaml.slice(yaml.indexOf('  verify:'));
-    expect(admission).toContain('timeout-minutes: 15');
-    expect(verify).toContain('timeout-minutes: 15');
-    expect(admission).toContain('scripts/ci/integration-candidate.mjs guard');
-    expect(verify).toContain('scripts/ci/integration-candidate.mjs guard');
+  it('gives on-demand registration more than 3 minutes while using a bounded retry window', async () => {
+    const guard = vi.fn(() => { throw new Error('Required check is missing: CI Verify'); });
+    const sleep = vi.fn(async () => {});
+    await expect(waitForCiVerifyRegistration(guard, { sleep })).rejects.toThrow('Required check is missing: CI Verify');
+    expect(guard).toHaveBeenCalledTimes(61);
+    expect(sleep).toHaveBeenCalledTimes(60);
+    const elapsed = sleep.mock.calls.reduce((sum, [delay]) => sum + delay, 0);
+    expect(elapsed).toBeGreaterThan(3 * 60 * 1000);
+    expect(elapsed).toBeLessThan(15 * 60 * 1000);
   });
   it('retries only the exact missing CI Verify registration and then admits full guard', async () => {
     let checks = 0;

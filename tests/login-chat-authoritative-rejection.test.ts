@@ -8,8 +8,10 @@ const chatHtml = readFileSync(join(webRoot, 'chat.html'), 'utf8');
 const chatPage = readFileSync(join(webRoot, 'src', 'chat', 'ChatPage.tsx'), 'utf8');
 
 describe('Chat authoritative bearer rejection boundary', () => {
-  it('loads the Chat auth runtime as an executable ES module', () => {
-    expect(chatHtml).toContain('<script type="module" src="/src/chat/main.tsx"></script>');
+  it('keeps the retired Chat shell inert without changing the retained auth runtime', () => {
+    expect(chatHtml).not.toContain('<script type="module" src="/src/chat/main.tsx"></script>');
+    expect(chatHtml).toContain('content="0; url=reading.html"');
+    expect(chatHtml).toContain('<body hidden inert');
     expect(chatPage).toContain("import('../../chat-runtime-client.js')");
     expect(chatHtml).not.toContain('<script src="chat-runtime-client.js" defer></script>');
   });

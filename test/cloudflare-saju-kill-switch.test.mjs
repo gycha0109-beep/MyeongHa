@@ -39,22 +39,25 @@ describe('Cloudflare Saju emergency kill switch', () => {
     }
   });
 
-  it.each([CALC, PREVIEW])('hard-kills %s before provider/DB secrets, even with mode approvals', async (path) => {
+  it('hard-kills the calculation before provider/DB secrets, even with mode approvals', async () => {
     for (const value of ['true', 'invalid']) {
+      const protectedReads = vi.fn();
       const bindings = new Proxy(env(value), {
         get(target, key) {
           if (['MYEONGHA_DATABASE_URL', 'MYEONGHA_SAJU_SERVICE_BEARER', 'MYEONGHA_SUPABASE_API_KEY'].includes(key)) {
+            protectedReads(key);
             throw new Error('Protected secret was read after kill');
           }
           return target[key];
         },
       });
-      const response = await worker.fetch(req(path), bindings);
+      const response = await worker.fetch(req(CALC), bindings);
       expect(response.status).toBe(404);
       expect(response.headers.get('cache-control')).toBe('no-store');
       expect(response.headers.has('location')).toBe(false);
       expect(response.headers.has('set-cookie')).toBe(false);
       expect(await response.text()).toBe('');
+      expect(protectedReads).not.toHaveBeenCalled();
       expect(bindings.ASSETS.fetch).not.toHaveBeenCalled();
     }
   });
@@ -73,17 +76,44 @@ describe('Cloudflare Saju emergency kill switch', () => {
     }
   });
 
-  it.each([CALC, PREVIEW])('exact false restores only the previously approved %s route', async (path) => {
+  it('exact false restores only the separately approved calculation route', async () => {
     const live = env('false');
-    const allowed = await worker.fetch(req(path, 'GET'), live);
+    const allowed = await worker.fetch(req(CALC, 'GET'), live);
     expect(allowed.status).toBe(405);
     expect(allowed.headers.get('allow')).toBe('POST');
-    const separatelyBlocked = await worker.fetch(req(path, 'GET'), {
+    const separatelyBlocked = await worker.fetch(req(CALC, 'GET'), {
       ...live,
-      [path === CALC ? 'MYEONGHA_CLOUDFLARE_SAJU_MODE' : 'MYEONGHA_CLOUDFLARE_SAJU_PREVIEW_MODE']: undefined,
+      MYEONGHA_CLOUDFLARE_SAJU_MODE: undefined,
     });
     expect(separatelyBlocked.status).toBe(404);
     expect(live.ASSETS.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 'false', 'true', 'invalid'])('never restores retired personal previews (switch %s)', async (switchValue) => {
+    const base = env(switchValue);
+    if (switchValue === undefined) delete base.MYEONGHA_CLOUDFLARE_SAJU_KILL_SWITCH;
+    const protectedReads = vi.fn();
+    const bindings = new Proxy(base, {
+      get(target, key) {
+        if (['MYEONGHA_DATABASE_URL', 'MYEONGHA_SAJU_SERVICE_BEARER', 'MYEONGHA_SUPABASE_API_KEY'].includes(key)) {
+          protectedReads(key);
+          throw new Error('Retired previews must not read protected bindings');
+        }
+        return target[key];
+      },
+    });
+    for (const path of [PREVIEW, '/api/me?__myeongha_saju_preview_reading=1']) {
+      for (const method of ['GET', 'POST']) {
+        const response = await worker.fetch(req(path, method), bindings);
+        expect(response.status).toBe(404);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(response.headers.has('location')).toBe(false);
+        expect(response.headers.has('set-cookie')).toBe(false);
+        expect(await response.text()).toBe('');
+      }
+    }
+    expect(protectedReads).not.toHaveBeenCalled();
+    expect(base.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
   it('global emergency HOLD still blocks Saju with local switch false', async () => {

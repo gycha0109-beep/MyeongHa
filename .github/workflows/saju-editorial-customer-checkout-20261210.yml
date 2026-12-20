@@ -1,7 +1,7 @@
 name: Saju editorial real screen checkout
 on:
   push:
-    branches: [feat/saju-editorial/customer-product-integration-20261210]
+    branches: [feat/saju-editorial/customer-product-integration-20261210, codex/myeongha-editorial-refactor-20261220]
     paths:
       - '.github/workflows/saju-editorial-customer-checkout-20261210.yml'
 permissions:
@@ -24,7 +24,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck -w @myeongha/web
-      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-v3-adapter.test.ts apps/api/src/saju-customer-seasonal-source-v1.test.ts apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx --maxWorkers=1
+      - run: npx --no-install vitest run apps/api/src/saju-expert-v11-v3-adapter.test.ts apps/api/src/saju-customer-seasonal-source-v1.test.ts apps/api/src/saju-customer-character-writing-v1.test.ts packages/api-client/src/saju-narrative-surface.test.ts apps/web/src/reading/saju-approved-checkout-ui.test.tsx scripts/local/compare-editorial-paired-prompts.test.mjs scripts/local/run-editorial-paired-model.test.mjs --maxWorkers=1
   actual-screen:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -47,6 +47,7 @@ jobs:
             git -C "$engine" checkout --detach "$pin"
             (cd "$engine"; npm ci --ignore-scripts --no-audit --no-fund; npm run build)
           }
+          build_engine MyeongHa-Saju-Pinned-Local 2bb797f0ca05775ccaaa36814c041ae4262ac872
           build_engine Saju-Expert-V11-Service-Pinned-20261203 f60bc9b43cef4bae609bce3f5f0d4dc25c06d800
           build_engine Saju-Expert-V11-V3-Service-Pinned-20261204 1645af4aa896337d53aab88da3ff325182b4a9e0
           test "$(git -C "$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
@@ -67,9 +68,76 @@ jobs:
       - name: Actual Saju screen purchase, generation, encrypted Reader and PDF
         run: node scripts/local/run-narrative-postgres-integration-v1.mjs --expert-v11-v3-ui --retention-ui --editorial-ui --editorial-transport-fixture
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        if: always()
+        if: always() && github.ref_name != 'codex/myeongha-editorial-refactor-20261220'
         with:
           name: editorial-actual-screen-synthetic-transport
           path: docs/operations/evidence/saju-expert-v11-v3-residual-final-20261204/retention-ui-*/
           if-no-files-found: warn
           retention-days: 7
+  paired-prompts:
+    if: github.ref_name == 'codex/myeongha-editorial-refactor-20261220'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare both immutable writing builds and the existing engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=3de0a10882d75f6a5ddfbf0f4b68cad021b009ce
+          engine="$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204"
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/editorial-baseline" "$baseline"
+          git clone --no-checkout --filter=blob:none https://github.com/gycha0109-beep/Saju.git "$engine"
+          git -C "$engine" checkout --detach 1645af4aa896337d53aab88da3ff325182b4a9e0
+          test "$(git -C "$engine" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
+          for root in "$GITHUB_WORKSPACE" "$RUNNER_TEMP/editorial-baseline" "$engine"; do
+            (cd "$root"; npm ci --ignore-scripts --no-audit --no-fund; npm run build)
+          done
+      - name: Compare all four products from the same verified synthetic plans
+        shell: bash
+        env:
+          MYEONGHA_EXPERT_V11_V3_VALIDATION: explicit-local-only
+          MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_REAL: explicit-local-only
+        run: |
+          set -euo pipefail
+          unset OPENROUTER_API_KEY
+          export MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT="$RUNNER_TEMP/editorial-paired-synthetic-plans.json"
+          trap 'rm -f -- "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT".*.json' EXIT
+          npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
+          node scripts/local/compare-editorial-paired-prompts.mjs "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$RUNNER_TEMP/editorial-baseline" "$GITHUB_WORKSPACE"
+  full-regression:
+    if: github.ref_name == 'codex/myeongha-editorial-refactor-20261220'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile and verify release configuration without deploy
+        run: |
+          npm run typecheck
+          npm run build
+          npm run build:web
+          npm run build:admin
+          npm run verify:deployment-config
+          npm run verify:supabase-deployment-config
+      - name: Run all application tests
+        run: npx --no-install vitest run --maxWorkers=3
+      - name: Run standalone character and ordinary-member Worker tests
+        if: success() || failure()
+        run: node --test scripts/character-optimization/*.test.mjs scripts/character-runtime-lab/*.test.mjs workers/cloudflare-saju-member-zero-control-core.test.mjs

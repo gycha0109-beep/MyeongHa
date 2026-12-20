@@ -32,6 +32,8 @@ const enabled = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_REAL === 'explic
 const periodMonths = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_MONTHS === '1' ? 1 : 12;
 const selectedDomain = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_BATCH_DOMAIN;
 const pairProduct = process.env.MYEONGHA_EXPERT_V11_EDITORIAL_PAIR_PRODUCT;
+const pairedPlanOutput = process.env.MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT;
+const pairedBaseIds = ['wealth.base','business.base','career.base','romance.base'];
 const pairContexts = {'business.partner':'colleague','romance.develop':'romantic_partner','marriage.conjugal':'married_couple'} as const;
 const syntheticBirth = {
   calendarType: 'solar' as const,
@@ -44,13 +46,18 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
   it('generates one signed multi-domain archive and verifies all 40 specialist product projections', async () => {
     const allProducts = SAJU_EDITORIAL_PRODUCTS_V2.filter(p => p.route === 'specialist');
     expect(allProducts).toHaveLength(40);
-    const products = pairProduct ? allProducts.filter(p => p.id === pairProduct) : selectedDomain ? allProducts.filter(p => p.domain === selectedDomain) : allProducts;
+    if(pairedPlanOutput){
+      expect(periodMonths===12&&!pairProduct&&(!selectedDomain||pairedBaseIds.includes(selectedDomain+'.base'))&&
+        process.env.NODE_ENV!=='production'&&!process.env.OPENROUTER_API_KEY).toBe(true);
+    }
+    const products = pairedPlanOutput ? allProducts.filter(p=>pairedBaseIds.includes(p.id)&&(!selectedDomain||p.domain===selectedDomain)) : pairProduct ? allProducts.filter(p => p.id === pairProduct) : selectedDomain ? allProducts.filter(p => p.domain === selectedDomain) : allProducts;
     const pairContext = pairProduct ? pairContexts[pairProduct as keyof typeof pairContexts] : undefined;
     if(pairProduct)expect(pairContext).toBeDefined();
     expect(products.length).toBeGreaterThan(0);
+    if(pairedPlanOutput)expect(products.map(p=>p.id).sort()).toEqual(selectedDomain?[selectedDomain+'.base']:[...pairedBaseIds].sort());
     const selectedIds = new Set<string>(products.flatMap(p => p.engineIds));
     const chapters = SAJU_EXPERT_V11_PRODUCTS.map(row => row.id).filter((id): id is ChapterId => selectedIds.has(id));
-    expect(chapters).toHaveLength(selectedDomain || pairProduct ? selectedIds.size : 34);
+    expect(chapters).toHaveLength(selectedDomain || pairProduct || pairedPlanOutput ? selectedIds.size : 34);
     expect(chapters.every(id => selectedIds.has(id))).toBe(true);
     const domains = [...new Set<Domain>(chapters.map(id => SAJU_EXPERT_V11_PRODUCTS.find(row => row.id === id)!.domain))];
     const engine = loadPinnedExpertV11V3();
@@ -93,6 +100,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
       console.log('EDITORIAL_ARCHIVE_OPENED '+JSON.stringify({domains}));
       const sourceHash = delivery.receipt.payload.nativeGraphHash;
       const results: Record<string, unknown>[] = [];
+      const pairedPlans: string[]=[];
 
       for (const product of products) {
         expect(product.engineIds.every(id => request.chapters.includes(id as ChapterId))).toBe(true);
@@ -143,6 +151,11 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
           await expect(readVerifiedSpecialistWritingV1({...binding,request:{...request,requestId:randomUUID()}},path,proof)).rejects.toThrow('PREPARED_WRITING_BINDING');
           await expect(readVerifiedSpecialistWritingV1(binding,path,{...proof,sha256:'0'.repeat(64)})).rejects.toThrow('PREPARED_WRITING_TRANSFER_INVALID');
           console.log('PREPARED_WRITING_PARITY_PASS '+JSON.stringify({productId:product.id,bytes:proof.bytes,prepareMs:proof.prepareMs}));
+        }
+        if(pairedPlanOutput){
+          const file=pairedPlanOutput+'.'+product.id+'.json';
+          writeFileSync(file,JSON.stringify(plan),{encoding:'utf8',flag:'wx',mode:0o600});
+          pairedPlans.push(product.id);
         }
         // Only the already verified real single-person plan is used. No model
         // calls or new paid issuance. Measure before promoting the candidate.
@@ -195,6 +208,14 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
           nativeTexts: plan.nativeTexts.length,
           coverage: plan.coverageSummary
         }));
+      }
+
+      if(pairedPlanOutput){
+        writeFileSync(pairedPlanOutput,JSON.stringify({version:'editorial-paired-plan-v2',syntheticOnly:true,
+          providerCalls:0,engineCommit:EXPERT_V11_V3_PIN,sourceHash,period:request.period,fixture:syntheticBirth,
+          referenceDateTime:request.referenceDateTime,productIds:pairedPlans}),{encoding:'utf8',flag:'wx',mode:0o600});
+        console.log('EDITORIAL_PAIRED_PLAN_PASS '+JSON.stringify({products:pairedPlans.length,engineCommit:EXPERT_V11_V3_PIN,providerCalls:0}));
+        return;
       }
 
       const coverage = results.reduce<CoverageTotals>((a, row) => {

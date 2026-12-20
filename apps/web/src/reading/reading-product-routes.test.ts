@@ -2,7 +2,7 @@
 vi.mock('../../reader-picker-dialog.js',()=>({createDelegatePicker:()=>{throw Error('PREVIEW_PICKER_OPENED')}}));
 import {standaloneNarrativeRedirectV1} from '../../../../cloudflare/standalone-narrative-redirect.mjs';
 import {existsSync,readFileSync} from 'node:fs';
-import {readingProductHref,readingProductDetailSelected,readingProductReaderSelected} from './reading-product-routes.js';
+import {memberOrderReadingHref,memberOrderReadingId,readingProductHref,readingProductDetailSelected,readingProductReaderSelected} from './reading-product-routes.js';
 describe('existing Saju customer pages',()=>{
  it('keeps checkout on Saju and sends only owned reading selectors to the existing report route',()=>{
   expect(readingProductHref({view:'detail',product:'month'})).toBe('reading.html?view=detail&product=month');
@@ -12,6 +12,16 @@ describe('existing Saju customer pages',()=>{
   expect(readingProductDetailSelected('?topic=money')).toBe(false);
   expect(readingProductReaderSelected('?view=reader&reading=id')).toBe(true);
   expect(readingProductReaderSelected('?readingId=id')).toBe(false);
+ });
+ it('round-trips a member order without changing paid reader or malformed URL handling',()=>{
+  const id='026fca90-edb9-421a-8e32-69e8e272bfad';
+  const href=memberOrderReadingHref(id);
+  expect(href).toBe('reading-detail.html?memberOrder='+id);
+  expect(memberOrderReadingId(new URL(href,'http://127.0.0.1').search)).toBe(id);
+  for(const value of ['',id.toUpperCase(),id+'%0A','invalid','https://example.invalid']){
+   expect(memberOrderReadingId('?memberOrder='+value)).toBeNull();
+  }
+  expect(memberOrderReadingId('?view=reader&reading='+id)).toBeNull();
  });
  it('never intercepts an owned report link for a preview character selection',async()=>{
   const listeners:Record<string,(event:unknown)=>void>={};

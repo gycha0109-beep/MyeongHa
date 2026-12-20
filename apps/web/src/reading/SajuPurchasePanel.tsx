@@ -16,7 +16,7 @@ import {readerDeepCheckoutProduct,findOwnedDeepReading,ownedDeepReaderHref,reade
 import {PremiumReportReader} from './PremiumReportReader.js';
 import {groupReportLibrary,reportGroupPages,selectedReportPage} from './report-library-groups.js';
 import {ReportLibraryCard,type LibraryCategory} from './ReportLibraryCard.js';
-import { readingProductHref } from './reading-product-routes.js';
+import { isMemberOrderReadingId, memberOrderReadingHref, readingProductHref } from './reading-product-routes.js';
 import {startConfirmedReading} from './checkout-auto-generation.js';
 type MemberOrder={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';orderedAt:string};
 async function readMemberOrders(token:string):Promise<MemberOrder[]>{
@@ -25,7 +25,7 @@ async function readMemberOrders(token:string):Promise<MemberOrder[]>{
  if(!r.ok)throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
  const data=await r.json();
  if(!Array.isArray(data.items))throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
- return data.items.filter((item:MemberOrder)=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(item?.readingId)&&
+ return data.items.filter((item:MemberOrder)=>isMemberOrderReadingId(item?.readingId)&&
   SAJU_EDITORIAL_PRODUCTS_V2.some(p=>p.id===item.productId)&&['queued','generating','held','ready'].includes(item.phase));
 }
 type Load = 'loading'|'ready'|'error'|'login';
@@ -144,7 +144,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    }
    const receipt=await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
-    if(zero&&receipt){window.location.assign('reading-detail.html?memberOrder='+encodeURIComponent(receipt.readingId));return;}
+    if(zero&&receipt){window.location.assign(memberOrderReadingHref(receipt.readingId));return;}
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true){const rows=await readNarrativeLibrary(api,bearer.token);await startConfirmedReading(rows,x=>x.editorialProductId===productId&&(!reading||x.readingId===reading),()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));}
    if(n===epoch.current)void reloadPersonal();
   }catch{if(n===epoch.current){if(confirmed){await reloadPersonal();if(readMemberSession()?.user?.id===owner)setNotice('결제가 완료되었습니다. 자동 생성 요청을 확인하지 못한 경우 보관함에서 다시 요청할 수 있습니다.');}else setNotice('구매 요청을 처리하지 못했습니다. 구매 내역을 확인해 주세요.');}}
@@ -213,7 +213,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    })}{personal==='ready'&&libraryCategory!=='separate'&&memberOrders.map(order=><article key={order.readingId} className="records-reading-card">
     <h3>{SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===order.productId)?.title}</h3>
     <p>{new Date(order.orderedAt).toLocaleDateString(locale)} · 결제 금액 0원</p><p role="status">{t(statusCopy[order.phase])}</p>
-    <a className="mh-library-primary" href={'reading-detail.html?memberOrder='+encodeURIComponent(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':'발급 상태 보기 →'}</a>
+    <a className="mh-library-primary" href={memberOrderReadingHref(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':'발급 상태 보기 →'}</a>
    </article>)}{(libraryCategory==='all'||libraryCategory==='separate')&&independent}</div>
    {personal==='ready'&&!groups.length&&(libraryCategory==='separate'||!memberOrders.length)&&(libraryCategory==='base'||!independent)&&<div className="mh-library-empty">해당 분류에 구매한 해설서가 없습니다.</div>}{error}</div>;
  }

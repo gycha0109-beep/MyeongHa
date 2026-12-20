@@ -26,13 +26,16 @@ if(editorialMock&&!editorialUi)throw Error('EDITORIAL_TRANSPORT_REQUIRES_UI');
 if(editorialUi&&(!retentionUi||!v3Ui))throw Error('EDITORIAL_UI_REQUIRES_V3_RETENTION');
 if(editorialUi){
  env.MYEONGHA_CUSTOMER_EDITORIAL_UI='explicit-local-only';
- if(editorialMock)env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE='explicit-synthetic-only';
+ if(editorialMock){
+  env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE='explicit-synthetic-only';
+  if(process.env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL==='explicit-local-only')env.MYEONGHA_V3_BOUNDED_RESOURCE_TRIAL='explicit-local-only';
+ }
  else{
   if(!process.env.OPENROUTER_API_KEY||!Number.isSafeInteger(Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD))||Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD)<=0)throw Error('EDITORIAL_EXPLICIT_PROVIDER_BUDGET_REQUIRED');
   env.OPENROUTER_API_KEY=process.env.OPENROUTER_API_KEY;
   env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD=process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD;
  }
- for(const name of ['MYEONGHA_READING_PDF_FONT','MYEONGHA_EDITORIAL_BROWSER_PATH','MYEONGHA_EXPERT_V11_V3_ROOT'])if(process.env[name])env[name]=process.env[name];
+ for(const name of ['MYEONGHA_READING_PDF_FONT','MYEONGHA_EDITORIAL_BROWSER_PATH','MYEONGHA_EXPERT_V11_V3_ROOT','MYEONGHA_REHEARSAL_CHART_SAJU_ROOT'])if(process.env[name])env[name]=process.env[name];
 }
 if(retentionUi&&!v3Ui)throw Error('RETENTION_UI_REQUIRES_V3');
 const foundationUi=process.argv.includes('--expert-v11-ui')||v3Ui;

@@ -209,6 +209,14 @@ async function owned(specialty,chapterId=null){
  return response.body.data.items.find(i=>i.specialtyId===specialty&&i.chapterId===chapterId);
 }
 const readReady=async(specialty,chapterId=null)=>until(async()=>{const item=await owned(specialty,chapterId);return item?.status==='ready'?item:null},'ready '+specialty+' '+chapterId,100000);
+async function waitEditorialReady(specialty,chapterId=null){
+ const item=await until(async()=>{
+  const current=await owned(specialty,chapterId);
+  return current&&(['ready','held','terminal_failed','revoked'].includes(current.status)||current.queueReason==='worker_unavailable')?current:null;
+ },'editorial ready '+specialty+' '+(chapterId??'base'),1200000);
+ assert.equal(item.status,'ready','Editorial issuance stopped: '+(item.queueReason??item.status));
+ return item;
+}
 async function readUi(specialty,item,chapterId=null){
  await nav(readerPath(specialty,item.readingId,chapterId),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
  if(chapterId===null)assert.equal(await evaluate('document.querySelectorAll(".official-report-view .official-report-section").length'),7);
@@ -289,21 +297,24 @@ if(temporalAndroid){
  await login(process.env.MYEONGHA_REHEARSAL_EMAIL);await currentOwner();mark('web-login');
  const catalog=(await api(route+'catalog')).body.data;assert.equal(catalog.release.salesEnabled,false);assert.equal(catalog.release.officialIssuanceEnabled,false);assert.equal(catalog.specialties.length,9);assert.equal(catalog.engineChapterCandidates.length,34);assert.equal(catalog.engineChapterCandidates.filter(c=>c.meaningSupport==='bounded').length,8);assert.ok(!catalog.engineChapterCandidates.some(c=>c.chapterId==='romance.reunion'));mark('catalog-9-34-8-held');
  if(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'){
-  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45');
+  await nav('reading.html','document.querySelectorAll("[data-editorial-product]").length===45&&!document.querySelector("#saju-hub")?.hidden&&document.querySelectorAll("#saju-pillar-grid .saju-pillar").length===4');
   const productIds=await evaluate('Array.from(document.querySelectorAll("[data-editorial-product]"),e=>e.dataset.editorialProduct)');
   assert.equal(new Set(productIds).size,45);await shot('editorial-real-saju-catalog');mark('editorial-catalog-45');
-  await click('[data-editorial-product="wealth.base"] a');
-  await wait('document.querySelector("[data-testid=rehearsal-buy-base]")!==null');
-  const titles=await evaluate('Array.from(document.querySelectorAll("#saju-product-detail ol li"),e=>e.textContent)');
-  assert.ok(titles.length>0);await click('[data-testid=rehearsal-buy-base]');
+  const baseCard='[data-editorial-product="wealth.base"]';
+  await click(baseCard+' .editorial-card-main');
+  const titles=await evaluate('Array.from(document.querySelectorAll('+JSON.stringify(baseCard+' dialog[open] .editorial-detail-outline li')+'),e=>e.textContent)');
+  assert.ok(titles.length>0);
+  const confirm='dialog[open] .saju-design-card[role="dialog"] button:first-of-type';
+  await click('dialog[open] [data-testid=rehearsal-buy-base]');
+  await click(confirm);
    mark('editorial-auto-generation-expected');
-  const item=await until(async()=>{const x=await owned('wealth');if(x?.status==='held'||x?.status==='terminal_failed'||x?.status==='revoked')throw Error('EDITORIAL_GENERATION_HELD');return x?.status==='ready'?x:null},'editorial ready',1200000);
+  const item=await waitEditorialReady('wealth');
   assert.equal(item.editorialProductId,'wealth.base');
-  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
-  const shown=await evaluate('Array.from(document.querySelectorAll(".official-report-view .official-report-section h2"),e=>e.textContent)');
+  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll("[data-premium-chapter]").length>0');
+  const shown=await evaluate('Array.from(document.querySelectorAll("[data-premium-chapter] h2"),e=>e.textContent)');
   assert.deepEqual(shown,titles);
-  assert.equal(await evaluate('document.querySelectorAll(".official-report-view [data-source-state]").length'),0);
-  assert.equal(await evaluate('document.querySelectorAll(".narrative-editorial-summary").length'),titles.length);
+  assert.equal(await evaluate('document.querySelectorAll(".pr-article [data-source-state]").length'),0);
+  assert.equal(await evaluate('document.querySelectorAll("[data-premium-chapter] .pr-summary").length'),titles.length);
   await shot('editorial-real-reader');mark('editorial-purchased-reader',{sections:titles.length});
   const data=await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base');
   assert.equal(data.status,200);assert.equal(data.body.data.artifact.editorial.productId,'wealth.base');
@@ -315,14 +326,21 @@ if(temporalAndroid){
   const file=join(downloadDir,'myeongha-reading.pdf');
   await until(()=>existsSync(file)&&readFileSync(file).subarray(0,5).toString()==='%PDF-','editorial PDF download',30000);
   mark('editorial-pdf-saved',{bytes:readFileSync(file).length});
-  await nav('reading.html?view=detail&product=wealth.acquire','document.querySelector("[data-testid=rehearsal-buy-chapter]")!==null');
-  const deepTitles=await evaluate('Array.from(document.querySelectorAll("#saju-product-detail ol li"),e=>e.textContent)');
-  await click('[data-testid=rehearsal-buy-chapter]');
+  await nav('reading.html','!document.querySelector("#saju-hub")?.hidden&&document.querySelectorAll("#saju-pillar-grid .saju-pillar").length===4');
+  await click(baseCard+' .editorial-card-main');
+  await click('dialog[open] .editorial-detail-addons > summary');
+  const deepCard='dialog[open] [data-editorial-product="wealth.acquire"]';
+  await click(deepCard+' > summary');
+  const deepTitles=await evaluate('Array.from(document.querySelectorAll('+JSON.stringify(deepCard+' > ol li')+'),e=>e.textContent)');
+  assert.ok(deepTitles.length>0);
+  await click(deepCard+' > button');
+  await click('dialog[open] [data-testid=rehearsal-buy-chapter]');
+  await click(confirm);
    mark('editorial-auto-generation-expected');
-  const deep=await until(async()=>{const x=await owned('wealth','wealth.acquire');return x?.status==='ready'?x:null},'editorial deep ready',1200000);
+  const deep=await waitEditorialReady('wealth','wealth.acquire');
   assert.equal(deep.editorialProductId,'wealth.acquire');assert.equal(deep.readingId,item.readingId);
-  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".official-report-view .official-report-section h2"),e=>e.textContent)'),deepTitles);
+  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll("[data-premium-chapter]").length>0');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-premium-chapter] h2"),e=>e.textContent)'),deepTitles);
   assert.ok(deep.retention?.pdfAvailable);await shot('editorial-real-deep-reader');mark('editorial-purchased-deep-reader',{sections:deepTitles.length});
   const audit=(await api('/__narrative_rehearsal/audit')).body.data;
   assert.equal(audit.dispatches,2);assert.equal(audit.encrypted,2);assert.equal(audit.plaintext,0);

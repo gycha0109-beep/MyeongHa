@@ -26,7 +26,7 @@ try{
   const parsed=JSON.parse(input.user);
    if(process.env.MYEONGHA_SEED_RESULT==='failed'){if(process.env.MYEONGHA_SEED_LIBRARY!=='explicit-local-only'||!editorialMock)throw Error('SEED_LOCAL_ONLY');return {sections:[]};}
   console.log('EDITORIAL_SYNTHETIC_TRANSPORT_ONLY');
-  return {sections:parsed.sections.map(s=>({id:s.id,summary:'테스트용 해설입니다. 실제 운세 판단이 아닙니다.',keyPoint:'테스트용 핵심 문장입니다.',reflectionQuestion:'테스트 화면을 확인하셨나요?',paragraphs:['구매와 열람 흐름을 검증하기 위한 합성 문장입니다.'],evidenceIds:s.evidenceIds.slice(0,1)}))};
+  return {sections:parsed.sections.map(s=>({id:s.id,summary:'테스트용 해설입니다. 실제 운세 판단이 아닙니다.',keyPoint:'테스트용 핵심 문장입니다.',reflectionQuestion:'테스트 화면을 확인하셨나요?',paragraphs:['구매와 열람 흐름을 검증하기 위한 합성 문장입니다.',...(s.monthOutline??[])],evidenceIds:s.evidenceIds.slice(0,1)}))};
  };
  const editorialProvider=process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'?(editorialMock?fixtureProvider:createIsolatedCustomerEditorialOpenRouterProvider({
   apiKey:process.env.OPENROUTER_API_KEY??'',budgetMicroUsd:Number(process.env.MYEONGHA_EDITORIAL_JOB_BUDGET_MICRO_USD??''),

@@ -1,20 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
 const read=(p:string)=>readFileSync(p,'utf8');
 
 describe('customer frontend held routes',()=>{
   it('removes face and conversation navigation from visible web pages',()=>{
-    for(const p of ['hall','reading','reading-detail','narrative','my','records','auth','contact']){
+    for(const p of ['hall','reading','reading-detail','my','records','auth','contact']){
       expect(read('apps/web/'+p+'.html')).not.toMatch(/(?:product-nav-link|mobile-nav-link)[^>]*href="(?:face-reading|chat|chat-hub)\.html/);
     }
+    expect(existsSync('apps/web/narrative.html')).toBe(false);
     expect(read('apps/web/src/home/HomePage.tsx')).not.toMatch(/href[^\n]*chat(?:-hub)?\.html/);
   });
   it('redirects former entry points without displaying held web content',()=>{
-    for(const [p,dest] of [['face-reading','reading'],['chat','narrative'],['chat-hub','narrative']]){
+    for(const p of ['face-reading','chat','chat-hub']){
       const html=read('apps/web/'+p+'.html');
-      expect(html).toContain('content="0; url='+dest+'.html"');
-      expect(html).toContain('<body hidden inert');
+      expect(html).toMatch(/<meta http-equiv="refresh" content="0; url=reading\.html"/u);
+      expect(html).toMatch(/<body hidden inert style="display:none!important"/u);
+      expect(html).not.toMatch(/content="0; url=(?:narrative|chat|face-reading)\.html"/u);
     }
   });
   it('keeps native entry points held and removes visible links',()=>{
