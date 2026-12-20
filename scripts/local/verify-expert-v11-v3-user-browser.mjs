@@ -310,11 +310,11 @@ if(temporalAndroid){
    mark('editorial-auto-generation-expected');
   const item=await waitEditorialReady('wealth');
   assert.equal(item.editorialProductId,'wealth.base');
-  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
-  const shown=await evaluate('Array.from(document.querySelectorAll(".official-report-view .official-report-section h2"),e=>e.textContent)');
+  await nav(readerPath('wealth',item.readingId),'document.querySelectorAll("[data-premium-chapter]").length>0');
+  const shown=await evaluate('Array.from(document.querySelectorAll("[data-premium-chapter] h2"),e=>e.textContent)');
   assert.deepEqual(shown,titles);
-  assert.equal(await evaluate('document.querySelectorAll(".official-report-view [data-source-state]").length'),0);
-  assert.equal(await evaluate('document.querySelectorAll(".narrative-editorial-summary").length'),titles.length);
+  assert.equal(await evaluate('document.querySelectorAll(".pr-article [data-source-state]").length'),0);
+  assert.equal(await evaluate('document.querySelectorAll("[data-premium-chapter] .pr-summary").length'),titles.length);
   await shot('editorial-real-reader');mark('editorial-purchased-reader',{sections:titles.length});
   const data=await api(route+'reader&readingId='+item.readingId+'&specialtyId=wealth&target=base');
   assert.equal(data.status,200);assert.equal(data.body.data.artifact.editorial.productId,'wealth.base');
@@ -339,8 +339,8 @@ if(temporalAndroid){
    mark('editorial-auto-generation-expected');
   const deep=await waitEditorialReady('wealth','wealth.acquire');
   assert.equal(deep.editorialProductId,'wealth.acquire');assert.equal(deep.readingId,item.readingId);
-  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll(".official-report-view .official-report-section").length>0');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".official-report-view .official-report-section h2"),e=>e.textContent)'),deepTitles);
+  await nav(readerPath('wealth',deep.readingId,'wealth.acquire'),'document.querySelectorAll("[data-premium-chapter]").length>0');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-premium-chapter] h2"),e=>e.textContent)'),deepTitles);
   assert.ok(deep.retention?.pdfAvailable);await shot('editorial-real-deep-reader');mark('editorial-purchased-deep-reader',{sections:deepTitles.length});
   const audit=(await api('/__narrative_rehearsal/audit')).body.data;
   assert.equal(audit.dispatches,2);assert.equal(audit.encrypted,2);assert.equal(audit.plaintext,0);

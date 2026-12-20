@@ -100,7 +100,7 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
       console.log('EDITORIAL_ARCHIVE_OPENED '+JSON.stringify({domains}));
       const sourceHash = delivery.receipt.payload.nativeGraphHash;
       const results: Record<string, unknown>[] = [];
-      const pairedPlans: {productId:string; plan:ReturnType<typeof assembleEditorialPlanV2>}[]=[];
+      const pairedPlans: string[]=[];
 
       for (const product of products) {
         expect(product.engineIds.every(id => request.chapters.includes(id as ChapterId))).toBe(true);
@@ -152,7 +152,11 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
           await expect(readVerifiedSpecialistWritingV1(binding,path,{...proof,sha256:'0'.repeat(64)})).rejects.toThrow('PREPARED_WRITING_TRANSFER_INVALID');
           console.log('PREPARED_WRITING_PARITY_PASS '+JSON.stringify({productId:product.id,bytes:proof.bytes,prepareMs:proof.prepareMs}));
         }
-        if(pairedPlanOutput)pairedPlans.push({productId:product.id,plan});
+        if(pairedPlanOutput){
+          const file=pairedPlanOutput+'.'+product.id+'.json';
+          writeFileSync(file,JSON.stringify(plan),{encoding:'utf8',flag:'wx',mode:0o600});
+          pairedPlans.push(product.id);
+        }
         // Only the already verified real single-person plan is used. No model
         // calls or new paid issuance. Measure before promoting the candidate.
         let writingCandidate:Record<string,unknown>|undefined;
@@ -207,9 +211,9 @@ describe.skipIf(!enabled)('specialist 40-product real engine editorial coverage'
       }
 
       if(pairedPlanOutput){
-        writeFileSync(pairedPlanOutput,JSON.stringify({version:'editorial-paired-plan-v1',syntheticOnly:true,
+        writeFileSync(pairedPlanOutput,JSON.stringify({version:'editorial-paired-plan-v2',syntheticOnly:true,
           providerCalls:0,engineCommit:EXPERT_V11_V3_PIN,sourceHash,period:request.period,fixture:syntheticBirth,
-          referenceDateTime:request.referenceDateTime,plans:pairedPlans}),{encoding:'utf8',flag:'wx',mode:0o600});
+          referenceDateTime:request.referenceDateTime,productIds:pairedPlans}),{encoding:'utf8',flag:'wx',mode:0o600});
         console.log('EDITORIAL_PAIRED_PLAN_PASS '+JSON.stringify({products:pairedPlans.length,engineCommit:EXPERT_V11_V3_PIN,providerCalls:0}));
         return;
       }

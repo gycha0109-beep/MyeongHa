@@ -109,6 +109,6 @@ jobs:
           set -euo pipefail
           unset OPENROUTER_API_KEY
           export MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT="$RUNNER_TEMP/editorial-paired-synthetic-plans.json"
-          trap 'rm -f -- "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT"' EXIT
+          trap 'rm -f -- "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT".*.json' EXIT
           npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
           node scripts/local/compare-editorial-paired-prompts.mjs "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$RUNNER_TEMP/editorial-baseline" "$GITHUB_WORKSPACE"

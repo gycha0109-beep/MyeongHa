@@ -30,3 +30,10 @@ test('refuses wrong product, non-synthetic input, billable dispatch, changed eng
     assert.throws(()=>checkPlanBundle(bundle),{name:'AssertionError'});
   }
 });
+
+test('admits only the four exact product filenames in a split synthetic manifest',()=>{
+  const {plans,...head}=make();
+  const manifest={...head,version:'editorial-paired-plan-v2',productIds:plans.map(p=>p.productId)};
+  assert.equal(checkPlanBundle(manifest),manifest);
+  assert.throws(()=>checkPlanBundle({...manifest,productIds:[...manifest.productIds.slice(0,3),'../anything']}),{name:'AssertionError'});
+});

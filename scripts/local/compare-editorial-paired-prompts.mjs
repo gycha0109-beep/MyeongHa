@@ -11,21 +11,24 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const json=x=>JSON.stringify(x);
 const bytes=x=>Buffer.byteLength(typeof x==='string'?x:json(x),'utf8');
 
+function checkPlan(bundle, productId, plan){
+  assert.equal(plan.product?.id,productId);
+  assert.equal(plan.sourceHash,bundle.sourceHash);
+  assert.equal(plan.engineCommit,PIN);
+  assert.equal(plan.authority,'isolated_test_only');
+  assert.equal(plan.maySell,false);
+}
 export function checkPlanBundle(bundle){
-  assert.equal(bundle?.version,'editorial-paired-plan-v1');
+  assert.ok(['editorial-paired-plan-v1','editorial-paired-plan-v2'].includes(bundle?.version));
   assert.equal(bundle.syntheticOnly,true);
   assert.equal(bundle.providerCalls,0);
   assert.equal(bundle.engineCommit,PIN);
   assert.match(bundle.sourceHash,/^[a-f0-9]{64}$/);
   assert.equal(bundle.period?.monthCount,12);
-  assert.deepEqual(bundle.plans.map(x=>x.productId).sort(),IDS);
-  for(const {productId,plan} of bundle.plans){
-    assert.equal(plan.product?.id,productId);
-    assert.equal(plan.sourceHash,bundle.sourceHash);
-    assert.equal(plan.engineCommit,PIN);
-    assert.equal(plan.authority,'isolated_test_only');
-    assert.equal(plan.maySell,false);
-  }
+  if(bundle.version==='editorial-paired-plan-v1'){
+    assert.deepEqual(bundle.plans.map(x=>x.productId).sort(),IDS);
+    for(const {productId,plan} of bundle.plans)checkPlan(bundle,productId,plan);
+  }else assert.deepEqual([...bundle.productIds].sort(),IDS);
   return bundle;
 }
 function contract(prepared){
@@ -88,7 +91,11 @@ async function run(){
   assert.notEqual(baseline.commit,candidate.commit,'Expected different commits for the two builds');
   for(const side of [baseline,candidate])side.designs=side.writer.loadCustomerEditorialQuestions(side.root);
   const pairs=[],artifacts=[];
-  for(const {productId,plan} of bundle.plans){
+  for(const productId of IDS){
+    const plan=bundle.version==='editorial-paired-plan-v1'
+      ?bundle.plans.find(x=>x.productId===productId).plan
+      :JSON.parse(await readFile(planPath+'.'+productId+'.json','utf8'));
+    checkPlan(bundle,productId,plan);
     const a=makeRow(baseline,productId,plan), b=makeRow(candidate,productId,plan);
     const checks={
       sectionsAndMonths:json(a.contract.schemaContext)===json(b.contract.schemaContext),
