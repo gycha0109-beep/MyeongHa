@@ -1,5 +1,6 @@
 import {CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,customerEditorialEvidenceView,hasCustomerEditorialJargon} from './saju-customer-editorial-plain-language.js';
 import {validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
+import {editorialCalendarMonths} from './saju-editorial-calendar.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getEditorialProductV2, SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
@@ -169,7 +170,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design):Cu
   }
   allowed.set(s.id,ids);references.set(s.id,refs);
   return {id:s.id,title:s.title,mode:s.mode,
-   ...(s.season?{season:s.season}:{}),questions:customerEditorialEvidenceView(q.questions),evidenceIds:ids,...(s.title.includes('12개월')&&preview.source.period.monthCount===12?{monthOutline:Array.from({length:12},(_,i)=>{const d=new Date(Date.UTC(preview.source.period.startMonth.year,preview.source.period.startMonth.month-1+i,1));return d.getUTCFullYear()+'년 '+(d.getUTCMonth()+1)+'월'})}:{}),
+   ...(s.season?{season:s.season}:{}),questions:customerEditorialEvidenceView(q.questions),evidenceIds:ids,...(s.title.includes('12개월')&&preview.source.period.monthCount===12?{monthOutline:editorialCalendarMonths(preview.source.period).map(month=>month.title)}:{}),
    ...('seasonalSelection' in s?{seasonalSelection:compact(customerEditorialEvidenceView(s.seasonalSelection))}:{}),
    ...('natalContext' in s?{natalContext:compact(customerEditorialEvidenceView(s.natalContext))}:{})};
  });

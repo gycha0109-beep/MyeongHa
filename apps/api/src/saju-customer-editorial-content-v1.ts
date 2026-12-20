@@ -1,4 +1,5 @@
 import {editorialRealityMonthlyPlan,editorialRealityHighlights} from './saju-reality-editorial-timing-v2.js';
+import {editorialCalendarMonths,overlapsEditorialMonth} from './saju-editorial-calendar.js';
 import {selectExpertRealityParagraphs} from './saju-expert-v11-narrative.js';
 import type {buildCustomerCharacterFirstPreviewV1} from './saju-customer-character-writing-v1.js';
 type Preview=ReturnType<typeof buildCustomerCharacterFirstPreviewV1>;
@@ -54,7 +55,7 @@ function timeline(r:Row){
 }
 export function monthlyObservations(sourceRows:Row[],period:Preview['source']['period']){
  const output:Row[]=[];
- const calendar=Array.from({length:period.monthCount},(_,i)=>new Date(Date.UTC(period.startMonth.year,period.startMonth.month-1+i,1)).toISOString().slice(0,7));
+ const calendar=editorialCalendarMonths(period);
  for(const r of sourceRows){
   const layers=rows(r.layers);
   if(!layers.some(l=>l.kind==='monthly'))continue;
@@ -65,9 +66,7 @@ export function monthlyObservations(sourceRows:Row[],period:Preview['source']['p
   const start=Date.parse(span.start),end=Date.parse(span.endExclusive);
   if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end)continue;
   for(const month of calendar){
-   const a=Date.parse(month+'-01T00:00:00+09:00'),d=new Date(a+9*3600000);
-   const b=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)-9*3600000;
-   if(start<b&&end>a)output.push({month,...fact});
+   if(overlapsEditorialMonth(start,end,month))output.push({month:month.key,...fact});
   }
  }
  return distinct(output);
