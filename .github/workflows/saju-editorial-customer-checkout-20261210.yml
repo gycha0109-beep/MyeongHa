@@ -47,6 +47,7 @@ jobs:
             git -C "$engine" checkout --detach "$pin"
             (cd "$engine"; npm ci --ignore-scripts --no-audit --no-fund; npm run build)
           }
+          build_engine MyeongHa-Saju-Pinned-Local 2bb797f0ca05775ccaaa36814c041ae4262ac872
           build_engine Saju-Expert-V11-Service-Pinned-20261203 f60bc9b43cef4bae609bce3f5f0d4dc25c06d800
           build_engine Saju-Expert-V11-V3-Service-Pinned-20261204 1645af4aa896337d53aab88da3ff325182b4a9e0
           test "$(git -C "$(dirname "$GITHUB_WORKSPACE")/Saju-Expert-V11-V3-Service-Pinned-20261204" rev-parse HEAD^{tree})" = 3f89fa52677a6fca9317df9f7cdff8ebb62505b4
