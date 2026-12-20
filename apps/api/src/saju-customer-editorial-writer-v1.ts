@@ -1,6 +1,5 @@
 import {CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,customerEditorialEvidenceView,hasCustomerEditorialJargon} from './saju-customer-editorial-plain-language.js';
-import {SAJU_REALITY_FRESH_WRITING_V2,validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
-import {SAJU_REALITY_READING_LANGUAGE_V1} from './saju-reality-reading-language-v1.js';
+import {validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getEditorialProductV2, SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
@@ -154,7 +153,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
     // The identity of a selected field and its actual condition/state are preserved.
     // Native text, pair findings and temporal records are not reduced to generic scores.
     let prepared=preparedRows.get(row);
-    if(!prepared){const writingRow=!contentOnly&&(p.route==='pair'||p.route==='seasonal'||p.route==='specialist'&&preview.source.scope==='pair')?{...row,...(Array.isArray(row.paragraphs)&&row.paragraphs.every(x=>typeof x==='string')?{paragraphs:editorialProseExcerpts(row.paragraphs as string[])}:{}),...(p.route==='seasonal'&&typeof row.text==='string'?{text:editorialProseExcerpts([row.text]).join(' ')}:{})}:row;const safe=customerEditorialEvidenceView(writingRow);const data=dictionary?dictionary.encode(safe):compact(safe);prepared={data,hash:expertV11Digest(dictionary?writingRow:compact(writingRow))};preparedRows.set(row,prepared);}
+    if(!prepared){const writingRow=!contentOnly&&(p.route==='pair'||p.route==='seasonal'||p.route==='specialist'&&preview.source.scope==='pair')?{...row,...(Array.isArray(row.paragraphs)&&row.paragraphs.every(x=>typeof x==='string')?{paragraphs:editorialProseExcerpts(row.paragraphs as string[])}:{}),...(p.route==='seasonal'&&typeof row.text==='string'?{text:editorialProseExcerpts([row.text]).join(' ')}:{})}:row;const safe=customerEditorialEvidenceView(writingRow);const data=dictionary.encode(safe);prepared={data,hash:expertV11Digest(writingRow)};preparedRows.set(row,prepared);}
     const {data,hash}=prepared;
     let e=unique.get(hash);
     if(!e){e={id:'E'+(unique.size+1),data};unique.set(hash,e);}
@@ -170,11 +169,11 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
    ...('natalContext' in s?{natalContext:compact(customerEditorialEvidenceView(s.natalContext))}:{})};
  });
  const items=[...unique.values()];
- const packed=dictionary?.finish(items.map(x=>x.data as EvidenceLink));
- const modelEvidence=packed?items.map((x,i)=>({id:x.id,data:packed.data[i]})):items;
- const system=[preview.system,SAJU_REALITY_READING_LANGUAGE_V1,SAJU_REALITY_FRESH_WRITING_V2,CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,
+ const packed=dictionary.finish(items.map(x=>x.data as EvidenceLink));
+ const modelEvidence=items.map((x,i)=>({id:x.id,data:packed.data[i]}));
+ const system=[preview.system,CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,
 
- ...(packed?.sharedCount?['자료의 $sharedEvidence 값은 sharedEvidence 사전의 같은 이름 항목 전체를 뜻한다. 사전의 참조도 같은 방식으로 읽는다. 각 목차의 E 식별자에 연결된 내용을 활용한다.']:[]),
+ ...(packed.sharedCount?['자료의 $sharedEvidence 값은 sharedEvidence 사전의 같은 이름 항목 전체를 뜻한다. 사전의 참조도 같은 방식으로 읽는다. 각 목차의 E 식별자에 연결된 내용을 활용한다.']:[]),
 
 
 
@@ -182,8 +181,8 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
 
  '출력 JSON: {"sectionsById":{"목차 ID":{"summary":"캐릭터가 전하는 1~2문장의 장별 요약","keyPoint":"캐릭터가 전하는 핵심 한 문장","reflectionQuestion":"독자에게 건네는 질문 한 문장","paragraphs":["본문"],"basis":"실제로 이 결론을 뒷받침한 사주 근거를 쉬운 말 한 문장으로 설명","evidenceIds":["E1"]}}}. 목차 ID를 sectionsById의 키로 쓰고 정확한 목차 순서와 ID를 유지하며 모든 글 항목을 자연스러운 한국어로 채운다. 각 장의 evidenceIds에는 사용자 입력에서 해당 장에 열거된 ID만 쓴다. 다른 장의 번호는 근거 사전에 있더라도 선택하지 않는다. monthOutline이 있는 장은 요구된 월을 monthlyReadings의 키로 각각 한 번만 쓰고, 값에는 날짜 제목을 반복하지 말고 해당 월의 풀이만 쓴다. 별도 근거가 없는 달의 값은 빈 문자열로 두고, paragraphs에는 월 제목이나 월별 문장을 중복해서 쓰지 않는다. basis는 본문과 별도로 감춘 근거 칸이다. 본문의 결론을 반복하거나 일반적인 조언을 붙이지 말고, 선택한 근거에서 어떤 특징을 보아 결론을 냈는지 쓴다. 근거에 없는 일이면 쓰지 않는다. 이 장에 짚을 근거가 없다면 basis는 빈 문자열로 둔다. evidenceIds에는 이 근거와 본문에 사용한 허용 ID만 기록한다.'
  ].join('\n\n');
- const user=JSON.stringify({chapterBasis:true,chapterEvidenceWire:true,product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(customerEditorialEvidenceView(preview.source.context)),evidence:modelEvidence,...(packed?.sharedCount?{sharedEvidence:packed.dictionary}:{})});
- return {system,user,allowed,references,promptHash:expertV11Digest({system,user}),evidenceMetrics:packed?{expandedEvidenceBytes:packed.expandedBytes,sharedEvidenceCount:packed.sharedCount}:undefined};
+ const user=JSON.stringify({chapterBasis:true,chapterEvidenceWire:true,product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(customerEditorialEvidenceView(preview.source.context)),evidence:modelEvidence,...(packed.sharedCount?{sharedEvidence:packed.dictionary}:{})});
+ return {system,user,allowed,references,promptHash:expertV11Digest({system,user}),evidenceMetrics:{expandedEvidenceBytes:packed.expandedBytes,sharedEvidenceCount:packed.sharedCount}};
 }
 const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|불성립|유보 상태|유보로 남|발생 위치가 관찰되지|시간 출처 종료|약 후보 경로|산출·표현|수용·준비|역할·규범|이 자료는.{0,50}판정하지|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
 function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)&&!hasCustomerEditorialJargon(x)}
