@@ -112,3 +112,32 @@ jobs:
           trap 'rm -f -- "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT".*.json' EXIT
           npx --no-install vitest run apps/api/src/saju-expert-v11-editorial-real-batch.local.test.ts --maxWorkers=1
           node scripts/local/compare-editorial-paired-prompts.mjs "$MYEONGHA_EDITORIAL_PAIRED_PLAN_OUTPUT" "$RUNNER_TEMP/editorial-baseline" "$GITHUB_WORKSPACE"
+  full-regression:
+    if: github.ref_name == 'codex/myeongha-editorial-refactor-20261220'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile and verify release configuration without deploy
+        run: |
+          npm run typecheck
+          npm run build
+          npm run build:web
+          npm run build:admin
+          npm run verify:deployment-config
+          npm run verify:supabase-deployment-config
+      - name: Run all application tests
+        run: npx --no-install vitest run --maxWorkers=3
+      - name: Run standalone character and ordinary-member Worker tests
+        if: success() || failure()
+        run: node --test scripts/character-optimization/*.test.mjs scripts/character-runtime-lab/*.test.mjs workers/cloudflare-saju-member-zero-control-core.test.mjs
