@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { resolveReadingAvailabilityV1 } from './src/reading/reading-availability.js';
 
 const webRoot = resolve(process.cwd(), 'apps/web');
 const readWeb = (name: string) => readFileSync(resolve(webRoot, name), 'utf8');
@@ -110,15 +111,33 @@ describe('Reading hub/detail fail-closed regression', () => {
     expect(hub).not.toContain('reading-detail.html?topic=temperament&scope=original');
   });
 
-  it('keeps the result stage hidden until an admitted Preview Reading is delivered', () => {
+  it('keeps retired legacy detail links unavailable without opening the result stage', () => {
     expect(detail).toContain('data-reading-route-state');
     expect(detail).toMatch(/<section className="reading-stage" data-reading-stage hidden/);
     expect(detail).toContain('src="/src/reading-detail/main.tsx"');
-    expect(detailRuntime).toContain("const PREVIEW_READING_TEXTS = new Set(['전체 사주', '직업운', '재물운', '연애운', '사업운']);");
-    expect(detailRuntime).toContain("? (previewEligible ? 'preview_loading' : 'blocked_by_authority')");
-    expect(detailRuntime).toContain('void loadPreviewReading();');
+    for (const topic of ['temperament', 'career', 'money', 'love', 'business']) {
+      const search = '?topic=' + topic + '&scope=original';
+      expect(resolveReadingDetailRoute(search)).toMatchObject({ valid: true, topic, scope: 'original' });
+      expect(resolveReadingAvailabilityV1('reading-detail.html' + search)).toMatchObject({ kind: 'unavailable' });
+    }
+    expect(detailRuntime).toContain('const previewEligible = false;');
     expect(detailRuntime).toContain("readingRouteStateCopyV1(route, engineRequest, 'blocked'");
+    const startup = detailRuntime.slice(detailRuntime.lastIndexOf('if (stage) stage.hidden = true;'));
+    expect(startup).toMatch(/if \(stage\) stage\.hidden = true;[\s\S]*else \{\s*renderAuthorityBlockedRoute\(\);\s*\}/u);
+    if (startup.includes('loadPreviewReading()')) {
+      expect(startup).toMatch(/else if \(previewEligible\) \{\s*renderPreviewLoading\(\);\s*void loadPreviewReading\(\);\s*\}/u);
+    }
     expect(detailLocale).toContain('다른 주제의 풀이로 대신 보여드리지 않습니다.');
+  });
+
+  it('keeps the stored report path authenticated and rejects a different reading before rendering', () => {
+    expect(detailRuntime).toContain("const OFFICIAL_READING_RECORD_ENDPOINT = '/api/readings';");
+    const start = detailRuntime.indexOf('async function loadPersistedReading()');
+    const reader = detailRuntime.slice(start, detailRuntime.indexOf('async function loadPreviewReading()', start));
+    expect(reader).toContain("endpoint.searchParams.set('readingId', persistedReadingHandoff.readingId)");
+    expect(reader).toMatch(/method: 'GET',[\s\S]*Authorization: .Bearer /u);
+    expect(reader).toMatch(/await readJson\(response\);\s*if \(!ensureResponseOwnerCurrent\(owner\)\) return;/u);
+    expect(reader).toMatch(/record\.readingId !== persistedReadingHandoff\.readingId[\s\S]*record\.readingSessionId !== persistedReadingHandoff\.readingSessionId[\s\S]*record\.sajuDomain !== persistedReadingHandoff\.sajuDomain[\s\S]*'persisted_record_identity_mismatch',[\s\S]*return;[\s\S]*activatePreviewReading\(\{ \.\.\.readingView, source: 'record', record \}\);/u);
   });
 
   it('removes the legacy implicit yearly default from the detail runtime', () => {
