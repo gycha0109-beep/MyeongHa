@@ -31,6 +31,9 @@ const presentationOnly=new Set(['source_ended','newly_observed']);
 export function editorialProseExcerpts(text:readonly string[]):string[]{
  const trusted=selectExpertRealityParagraphs(text);
  if(trusted.length)return distinct([...trusted,...text.filter(s=>limitation.test(s)&&!s.startsWith('[주의] ')&&!s.startsWith('[행동] '))]);
+ return unstructuredEditorialProseExcerpts(text);
+}
+function unstructuredEditorialProseExcerpts(text:readonly string[]):string[]{
  return distinct(text.flatMap(p=>p.split(/(?<=[.!?])\s+(?=[가-힣A-Z0-9])|\n+/u)).map(x=>x.trim()).filter(x=>x&&(!statusOnly.test(x)||limitation.test(x))).map(everyday));
 }
 const semanticKeys=['meaning','meaningState','state','reason','explanation','conditions','risks','certainty','direction','action','scope','polarity','predicate'] as const;
@@ -54,8 +57,10 @@ function timeline(r:Row){
  return {...dates,...(layers.length?{layers}:{}),...judgment};
 }
 export function monthlyObservations(sourceRows:Row[],period:Preview['source']['period']){
+ return projectMonthlyObservations(sourceRows,editorialCalendarMonths(period));
+}
+function projectMonthlyObservations(sourceRows:Row[],calendar:ReturnType<typeof editorialCalendarMonths>){
  const output:Row[]=[];
- const calendar=editorialCalendarMonths(period);
  for(const r of sourceRows){
   const layers=rows(r.layers);
   if(!layers.some(l=>l.kind==='monthly'))continue;
@@ -77,6 +82,7 @@ export function projectEditorialContentV1(preview:Preview):Preview{
  const source=preview.source;
  if(!source.evidence.some(e=>e.rows.some(bound)))return preview;
  if(!source.evidence.some(e=>e.rows.some(native)))throw Error('EDITORIAL_NATIVE_TEXT_REQUIRED');
+ let calendar:ReturnType<typeof editorialCalendarMonths>|undefined;
  const entries=new Map<string,Row[]>();
  const withheld=new Set(source.evidence.flatMap(e=>e.rows.filter(r=>native(r)&&r.root===true&&r.state==='withheld').map(r=>r.engineChapter)));
  for(const entry of source.evidence){
@@ -89,7 +95,7 @@ export function projectEditorialContentV1(preview:Preview):Preview{
    if(native(r)){
     const exact=selectExpertRealityParagraphs(r.paragraphs as string[]);
     // The approved event facts travel via bound timing fields. Do not give the model canned timing/actions to copy.
-    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),state:r.state,coverage:r.coverage,paragraphs:exact.length?exact.filter(s=>s.startsWith('[왜] ')):editorialProseExcerpts(r.paragraphs as string[]),limits:(r.paragraphs as string[]).filter(s=>limitation.test(s)&&!exact.includes(s))});continue;
+    selected.push({engineChapter:r.engineChapter,title:everyday(String(r.title)),state:r.state,coverage:r.coverage,paragraphs:exact.length?exact.filter(s=>s.startsWith('[왜] ')):unstructuredEditorialProseExcerpts(r.paragraphs as string[]),limits:(r.paragraphs as string[]).filter(s=>limitation.test(s)&&!exact.includes(s))});continue;
    }
    if(!bound(r))continue;
    const ref=r.ref as Row,meta=r.metadata as Row,v=r.value,p=path(r),last=p.at(-1);
@@ -119,7 +125,7 @@ export function projectEditorialContentV1(preview:Preview):Preview{
       ref.kind==='review-field'&&ref.observation!=='evaluated_withheld'&&p[0]==='time'&&p.includes('observations');
    const sourceRows=Array.isArray(v)?rows(v):record(v)?[v]:[];
    if(meta.claimType==='EXPERT_CHAPTER_MEANING_REVIEW'&&p[0]==='axes'&&p[2]==='records'&&p.length===3){
-    const observations=monthlyObservations(sourceRows,source.period);
+    const observations=projectMonthlyObservations(sourceRows,calendar??=editorialCalendarMonths(source.period));
     if(observations.length)selected.push({...base,monthlyObservations:observations});continue;
    }
    if(changeOrEpisode||selectedDayun){

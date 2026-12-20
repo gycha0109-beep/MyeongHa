@@ -28,8 +28,9 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source){
  const evidence=new Map<string,Row[]>();
  function add(id:unknown,value:Row){
   if(typeof id!=='string'||!id)throw Error('CHARACTER_FIRST_SOURCE_ID_MISSING');
-  const previous=evidence.get(id)??[];
-  if(!previous.includes(value))evidence.set(id,[...previous,value]);
+  const previous=evidence.get(id);
+  if(!previous)evidence.set(id,[value]);
+  else if(!previous.includes(value))previous.push(value);
  }
  let context:Row={};
  let seasonalSections:Row[]=[];

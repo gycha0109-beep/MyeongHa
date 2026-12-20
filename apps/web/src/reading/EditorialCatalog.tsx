@@ -6,7 +6,7 @@ import { SAJU_EDITORIAL_PRODUCTS_V2, type EditorialProductV2 } from '../../../..
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import './editorial-catalog.css';
-const orderUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+import {isMemberOrderReadingId,memberOrderReadingHref} from './reading-product-routes.js';
 
 const price=(p:EditorialProductV2)=>p.id==='year'?5900:p.id==='month'?1900:p.kind==='base'||p.route==='pair'?9900:4900;
 const won=(p:EditorialProductV2)=>price(p).toLocaleString('ko-KR')+'원';
@@ -51,8 +51,8 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
     const body=await response.json();
     if(readMemberSession()?.user?.id!==owner)return;
     if(response.status===409&&body?.error==='BIRTH_PROFILE_REQUIRED'){window.location.assign('birth.html');return;}
-    if(!response.ok||body?.ok!==true||body.data?.productId!==p.id||body.data.amountKrw!==0||!orderUuid.test(body.data.readingId))throw Error('SAJU_ACCESS');
-    window.location.assign('reading-detail.html?memberOrder='+encodeURIComponent(body.data.readingId));
+    if(!response.ok||body?.ok!==true||body.data?.productId!==p.id||body.data.amountKrw!==0||!isMemberOrderReadingId(body.data.readingId))throw Error('SAJU_ACCESS');
+    window.location.assign(memberOrderReadingHref(body.data.readingId));
    }catch{if(readMemberSession()?.user?.id===owner)setEntryMessage('해설을 불러오지 못했습니다.');}
    finally{posting.current=false;setOpening(false);}
  }

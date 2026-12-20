@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {createProductionMemberZeroEditorialProviderV1} from './saju-customer-editorial-openrouter-v1.js';
-const config=()=>({apiKey:'synthetic-only-key',budgetMicroUsd:20000,observe:vi.fn(),transport:vi.fn<typeof fetch>()});
+const config=()=>({apiKey:'synthetic-only-key',budgetMicroUsd:20000,observe:vi.fn(),transport:vi.fn<(input: string|Request|URL, init?: RequestInit)=>Promise<Response>>()});
 const payload={system:'synthetic system',user:JSON.stringify({sections:[{id:'x',evidenceIds:['E1']}]}),promptHash:'synthetic'};
 function runtime(){vi.stubEnv('NODE_ENV','production');vi.stubEnv('MYEONGHA_MEMBER_ZERO_ISSUER_MODE','private-ordinary-checkout-v1');vi.stubEnv('CLOUD_RUN_JOB','myeongha-family-pilot-issuer');}
 afterEach(()=>vi.unstubAllEnvs());

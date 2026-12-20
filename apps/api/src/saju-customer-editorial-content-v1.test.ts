@@ -30,3 +30,26 @@ it('keeps a signed withheld-only chapter in the outline without promoting weaker
  expect(result.source.evidence[0]?.rows[0]).toMatchObject({state:'withheld',paragraphs:[]});
  expect(JSON.stringify(result)).not.toContain('긍정 단정 금지');
 });
+
+
+it('keeps separate monthly evidence and preserves legacy prose when a report reuses one calendar',()=>{
+ const period={startMonth:{year:2026,month:12},monthCount:2};
+ const engineChapter='wealth.acquire';
+ const native={engineChapter,title:'Legacy note',paragraphs:['Keep the signed meaning. Keep the explicit condition.']};
+ const monthly=(start:string,endExclusive:string,target:string)=>({
+  observed:{start,endExclusive},layers:[{kind:'monthly'}],
+  record:{certainty:'confirmed',state:'maintained',target}
+ });
+ const rowA=monthly('2026-12-01T00:00:00Z','2026-12-31T15:00:00Z','first');
+ const rowB=monthly('2026-12-31T15:00:00Z','2027-01-31T15:00:00Z','second');
+ const records=(value:typeof rowA)=>({engineChapter,ref:{path:['axes','example','records'],role:'subject'},metadata:{claimType:'EXPERT_CHAPTER_MEANING_REVIEW'},value:[value]});
+ const preview={source:{period,sections:[{coverage:'linked',evidenceIds:['native','a','b']}],evidence:[
+  {id:'native',rows:[native]},{id:'a',rows:[records(rowA)]},{id:'b',rows:[records(rowB)]},
+ ]}} as unknown as Parameters<typeof projectEditorialContentV1>[0];
+ const result=projectEditorialContentV1(preview);
+ expect(result.source.sections[0]?.evidenceIds).toEqual(['native','a','b']);
+ expect(result.source.evidence[0]?.rows[0]?.paragraphs).toEqual(editorialProseExcerpts(native.paragraphs));
+ expect(result.source.evidence[1]?.rows[0]?.monthlyObservations).toEqual(monthlyObservations([rowA],period));
+ expect(result.source.evidence[2]?.rows[0]?.monthlyObservations).toEqual(monthlyObservations([rowB],period));
+ expect(monthlyObservations([rowA,rowB],period).map(x=>x.month)).toEqual(['2026-12','2027-01']);
+});
