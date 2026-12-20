@@ -88,7 +88,7 @@ try {
   created = true;
   let ready = false;
   for (let i = 0; i < 30; i += 1) {
-    const result = spawnSync('docker', ['exec', container, 'pg_isready', '-U', 'postgres'],
+    const result = spawnSync('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
       { env: minimal, encoding: 'utf8', windowsHide: true });
     if (result.status === 0) { ready = true; break; }
     await sleep(500);
