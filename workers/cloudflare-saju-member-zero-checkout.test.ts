@@ -4,7 +4,7 @@ import {createMemberZeroIssuerControlV1,memberZeroRouteV1,tryHandleCloudflareSaj
 describe('existing production checkout routing, default closed',()=>{
  it('matches only the canonical existing checkout/catalog aliases',()=>{
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me?__myeongha_narrative_route=checkout'))).toBe('checkout');
-  expect(memberZeroRouteV1(new URL('https://test.invalid/api/saju/narrative/access'))).toBe('access');
+  expect(memberZeroRouteV1(new URL('https://test.invalid/api/saju/narrative/access'))).toBe(null);
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/saju/narrative/access?chargeKrw=0'))).toBe(null);
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me'))).toBe(null);
   expect(memberZeroRouteV1(new URL('https://test.invalid/api/me?__myeongha_narrative_route=checkout&price=0'))).toBe(null);

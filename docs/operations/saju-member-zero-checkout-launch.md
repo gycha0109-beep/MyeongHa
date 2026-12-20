@@ -72,16 +72,10 @@ and receipt fencing, Korean PDF, and GLM 5.3 Flash with no model fallback.
 - The reviewed deployment does not promise unsupported research products.
   It must use an official live source for each product exposed to customers.
 
-## Direct official reading without a checkout screen
+## Existing checkout route
 
-`POST /api/saju/narrative/access` accepts only the normal product ID from a
-verified member. The server independently selects the 0 KRW access path and
-never selects the existing paid checkout handler, including on errors. The
-catalog shows its existing “Read report” action only where the live signed
-issuer can deliver that product. The action opens the same owner-bound
-reading and PDF; it does not open a free preview. Existing titles,
-descriptions, list prices and report text remain unchanged.
-
-The direct path is intentionally unavailable without the production issuer
-and a checked ordinary-member report. Do not advertise the supported source
-subset as support for all production catalog products.
+The separate narrative access endpoint is retired. The catalog uses the existing
+checkout endpoint with the zero-charge selection and the normal member identity.
+The server must validate the charge and issuer readiness; unavailable zero-charge
+orders never fall back to a paid transaction. Existing titles, descriptions,
+list prices and owner-bound report access remain unchanged.

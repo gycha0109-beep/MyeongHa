@@ -46,8 +46,8 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
    try{
     const bearer=await getActiveBearer();
     if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)return;
-    const response=await fetch('/api/saju/narrative/access',{method:'POST',credentials:'omit',cache:'no-store',
-      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json'},body:JSON.stringify({productId:p.id})});
+    const response=await fetch('/api/saju/narrative/checkout',{method:'POST',credentials:'omit',cache:'no-store',
+      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json'},body:JSON.stringify({productId:p.id,chargeMode:'zero-krw'})});
     const body=await response.json();
     if(readMemberSession()?.user?.id!==owner)return;
     if(response.status===409&&body?.error==='BIRTH_PROFILE_REQUIRED'){window.location.assign('birth.html');return;}
