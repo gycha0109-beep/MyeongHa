@@ -8,6 +8,7 @@ export default defineConfig({
       ...configDefaults.exclude,
       'scripts/character-optimization/**/*.test.mjs',
       'scripts/character-runtime-lab/**/*.test.mjs',
+      'workers/cloudflare-saju-member-zero-control-core.test.mjs',
     ],
   },
   resolve: {

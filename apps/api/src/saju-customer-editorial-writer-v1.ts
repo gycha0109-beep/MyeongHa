@@ -128,7 +128,12 @@ function createSpecialistEvidenceDictionary(){
  }
  return {encode,finish};
 }
-export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
+export type CustomerEditorialPrompt={
+ system:string;user:string;promptHash:string;
+ allowed:Map<string,string[]>;references:Map<string,Map<string,string[]>>;
+ evidenceMetrics:{expandedEvidenceBytes:number;sharedEvidenceCount:number}|undefined;
+};
+export function prepareCustomerEditorialPrompt(preview:Preview,design:Design):CustomerEditorialPrompt{
  const p=getEditorialProductV2(preview.productId);
  ensure(preview.previewOnly&&preview.maySell===false&&preview.officialIssueAuthorized===false&&preview.releaseAuthorized===false&&preview.character===p.character&&design.productId===p.id&&design.character===p.character,'EDITORIAL_WRITER_SCOPE');
  ensure(preview.source.sections.length===p.sections.length&&design.sections.length===p.sections.length,'EDITORIAL_WRITER_OUTLINE');
@@ -187,7 +192,7 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design){
 const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|불성립|유보 상태|유보로 남|발생 위치가 관찰되지|시간 출처 종료|약 후보 경로|산출·표현|수용·준비|역할·규범|이 자료는.{0,50}판정하지|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
 function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)&&!hasCustomerEditorialJargon(x)}
 export type CustomerEditorialIdentity=Pick<Preview,'productId'>&{source:Pick<Preview['source'],'sourceHash'>};
-export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,output:unknown):CustomerEditorialManuscript{
+export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,prompt:CustomerEditorialPrompt,output:unknown):CustomerEditorialManuscript{
  const p=getEditorialProductV2(preview.productId);
  ensure(record(output)&&Array.isArray(output.sections)&&output.sections.length===p.sections.length,'EDITORIAL_OUTPUT_OUTLINE');
  const outputSections=output.sections as unknown[];
@@ -200,18 +205,20 @@ export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,p
  const sections=p.sections.map(s=>{
   const x=byId.get(s.id);
   ensure(x,'EDITORIAL_OUTPUT_SECTION');
-  const invalid=['summary','keyPoint','reflectionQuestion'].filter(k=>!prose(x[k]));
-  if(!Array.isArray(x.paragraphs)||!x.paragraphs.length||!x.paragraphs.every(prose))invalid.push('paragraphs');
-  if(!Array.isArray(x.evidenceIds))invalid.push('evidenceIds');
+  const {summary,keyPoint,reflectionQuestion,paragraphs,evidenceIds}=x;
+  const validSummary=prose(summary),validKeyPoint=prose(keyPoint),validQuestion=prose(reflectionQuestion);
+  const validParagraphs=Array.isArray(paragraphs)&&paragraphs.length>0&&paragraphs.every(prose);
+  const validEvidence=Array.isArray(evidenceIds);
+  const invalid=Object.entries({summary:validSummary,keyPoint:validKeyPoint,reflectionQuestion:validQuestion,paragraphs:validParagraphs,evidenceIds:validEvidence}).filter(([,valid])=>!valid).map(([field])=>field);
   if(x.basis!==undefined&&(typeof x.basis!=='string'||x.basis.length>500||x.basis.trim()&&!prose(x.basis)))invalid.push('basis');
   if(invalid.length)console.error('EDITORIAL_OUTPUT_VALIDATION_DETAIL '+JSON.stringify({productId:p.id,sectionId:s.id,invalidFields:invalid,internalTerms:invalid.filter(k=>{const v=x[k];return typeof v==='string'?(internal.test(v)||hasCustomerEditorialJargon(v)):Array.isArray(v)&&v.some(z=>typeof z==='string'&&(internal.test(z)||hasCustomerEditorialJargon(z)));})}));
-  ensure(prose(x.summary)&&prose(x.keyPoint)&&prose(x.reflectionQuestion)&&Array.isArray(x.paragraphs)&&x.paragraphs.length>0&&x.paragraphs.every(prose)&&Array.isArray(x.evidenceIds),'EDITORIAL_OUTPUT_SECTION');
+  ensure(validSummary&&validKeyPoint&&validQuestion&&validParagraphs&&validEvidence,'EDITORIAL_OUTPUT_SECTION');
    const months=requested.find(y=>y.id===s.id)?.monthOutline;
-   if(months)ensure(validateDistinctRealityMonths(x.paragraphs as string[],months),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+   if(months)ensure(validateDistinctRealityMonths(paragraphs,months),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
   const permitted=prompt.allowed.get(s.id)??[];
-  ensure(x.evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(x.evidenceIds).size===x.evidenceIds.length&&(permitted.length===0||x.evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
+  ensure(evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(evidenceIds).size===evidenceIds.length&&(permitted.length===0||evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
   ensure(prose(s.title)&&!invalid.includes('basis'),'EDITORIAL_OUTPUT_SECTION');
-  return {id:s.id,title:s.title,summary:x.summary,keyPoint:x.keyPoint,reflectionQuestion:x.reflectionQuestion,paragraphs:x.paragraphs as string[],...(typeof x.basis==='string'&&x.basis.trim()&&x.evidenceIds.length?{basis:x.basis.trim()}:{}),evidenceIds:[...new Set((x.evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
+  return {id:s.id,title:s.title,summary,keyPoint,reflectionQuestion,paragraphs,...(typeof x.basis==='string'&&x.basis.trim()&&evidenceIds.length?{basis:x.basis.trim()}:{}),evidenceIds:[...new Set((evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
  });
  return {version:CUSTOMER_EDITORIAL_WRITER_VERSION,productId:p.id,character:p.character,sourceHash:preview.source.sourceHash,promptHash:prompt.promptHash,sections,previewOnly:true,maySell:false};
 }
@@ -228,7 +235,7 @@ export async function generateCustomerEditorialManuscript(preview:Preview,provid
  const prepared=performance.now();
  return generatePreparedCustomerEditorialManuscript(preview,prompt,provider,prepared-start,observe);
 }
-export async function generatePreparedCustomerEditorialManuscript(preview:CustomerEditorialIdentity,prompt:ReturnType<typeof prepareCustomerEditorialPrompt>,provider:CustomerEditorialProvider,promptMs:number,observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number;expandedEvidenceBytes?:number;sharedEvidenceCount?:number})=>void){
+export async function generatePreparedCustomerEditorialManuscript(preview:CustomerEditorialIdentity,prompt:CustomerEditorialPrompt,provider:CustomerEditorialProvider,promptMs:number,observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number;expandedEvidenceBytes?:number;sharedEvidenceCount?:number})=>void){
  ensure(process.env.NODE_ENV!=='production','EDITORIAL_WRITER_ISOLATED_ONLY');
  const prepared=performance.now();
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
