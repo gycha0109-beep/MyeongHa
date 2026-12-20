@@ -28,7 +28,7 @@ export default defineConfig(({command,mode}) => {
  return {
   root: webRoot,
   appType: 'mpa',
-  define:{__MYEONGHA_MANUAL_EDITORIAL_UI__:JSON.stringify(rehearsal&&process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'),__MYEONGHA_EDITORIAL_REHEARSAL__:JSON.stringify(rehearsal&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'),__MYEONGHA_INDEPENDENT_EDITORIAL_UI__:JSON.stringify(rehearsal&&process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only')},
+  define:{__MYEONGHA_MANUAL_EDITORIAL_UI__:JSON.stringify(rehearsal&&(process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'||(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE==='explicit-synthetic-only'))),__MYEONGHA_EDITORIAL_REHEARSAL__:JSON.stringify(rehearsal&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'),__MYEONGHA_INDEPENDENT_EDITORIAL_UI__:JSON.stringify(rehearsal&&process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only')},
   plugins: [react(), ...(rehearsal?[{name:'isolated-narrative-rehearsal',enforce:'pre' as const,resolveId(id:string){if(id.endsWith('/narrative-rehearsal.js'))return resolve(repositoryRoot,'scripts/local/narrative-rehearsal-client.ts');}}]:[])],
   server: {
     host: '127.0.0.1',
