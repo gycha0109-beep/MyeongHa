@@ -41,6 +41,8 @@ export interface HandlePaymentAttemptServerVerificationRequestInputV1 {
   /** Server-injected private S2, never sourced from the request payload. */
   readonly privateReaderReceiptFulfillmentEnabled?: boolean;
   readonly privateApprovedSajuReceiptFulfillmentEnabled?: true;
+  /** Server-owned Production PortOne-to-narrative grant path. */
+  readonly privateNarrativeCommerceMode?: 'approved_release';
 }
 
 type PaymentAttemptServerVerificationResponseV1 = Readonly<
@@ -228,9 +230,25 @@ export async function handlePaymentAttemptServerVerificationRequestV1(
   const requestId = requireNonEmptyString('request id', input.requestId);
   const serverTime = requireServerTime(input.serverTime);
 
+  if (input.privateNarrativeCommerceMode !== undefined &&
+      (input.privateNarrativeCommerceMode !== 'approved_release' ||
+       input.approvedSajuSandbox === true ||
+       input.privateApprovedSajuReceiptFulfillmentEnabled === true ||
+       input.commercePool === undefined ||
+       input.commercePool === input.pool)) {
+    return jsonError({
+      status: 503,
+      code: 'CAPABILITY_UNAVAILABLE',
+      messageKey: 'payment_attempt.verification_unavailable',
+      retryable: false,
+      requestId,
+    });
+  }
+
   const verifiedEvidence =
     await input.identityEvidenceVerifier.verifyRequestIdentity(input.request);
-  if (verifiedEvidence === null) {
+  if (verifiedEvidence === null ||
+      (input.privateNarrativeCommerceMode === 'approved_release' && verifiedEvidence.kind !== 'member')) {
     return jsonError({
       status: 401,
       code: 'AUTH_REQUIRED',
@@ -278,6 +296,8 @@ export async function handlePaymentAttemptServerVerificationRequestV1(
         input.privateReaderReceiptFulfillmentEnabled === true,
       ...(input.privateApprovedSajuReceiptFulfillmentEnabled === true
         ? { privateApprovedSajuReceiptFulfillmentEnabled: true } : {}),
+      ...(input.privateNarrativeCommerceMode === 'approved_release'
+        ? { privateNarrativeCommerceMode: 'approved_release' as const } : {}),
     });
     // A committed payment must not become an error if optional telemetry is
     // unconfigured, consent is unavailable, or collection is offline. Even a
@@ -294,6 +314,16 @@ export async function handlePaymentAttemptServerVerificationRequestV1(
     }
     if (error instanceof CommercePaymentVerificationErrorV1) {
       return verificationUnavailableResponse(error, requestId);
+    }
+    if (input.privateNarrativeCommerceMode === 'approved_release' &&
+        error instanceof Error && error.message === 'NARRATIVE_SALE_HELD') {
+      return jsonError({
+        status: 503,
+        code: 'CAPABILITY_UNAVAILABLE',
+        messageKey: 'payment_attempt.verification_unavailable',
+        retryable: true,
+        requestId,
+      });
     }
     throw error;
   }

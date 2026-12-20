@@ -59,6 +59,8 @@ export interface CreateProductionPaymentAttemptServerVerificationRuntimeInputV1 
    */
   readonly privateReaderReceiptFulfillmentEnabled?: boolean;
   readonly privateApprovedSajuReceiptFulfillmentEnabled?: true;
+  /** Never inferred from the browser. Use the existing commerce executor. */
+  readonly narrativeFulfillment?: Readonly<{ commercePool: PostgresSubjectPoolV1 }>;
 }
 
 /**
@@ -73,6 +75,13 @@ export function createProductionPaymentAttemptServerVerificationRuntimeV1(
 ): ProductionPaymentAttemptServerVerificationRuntimeV1 {
   if(input.verifiedPurchaseAnalytics!==undefined&&input.onVerifiedReceiptCommitted!==undefined)
     throw Error('Ambiguous purchase analytics observer configuration');
+
+  const narrativeCommercePool = input.narrativeFulfillment?.commercePool;
+  if (input.narrativeFulfillment !== undefined &&
+      (!narrativeCommercePool || narrativeCommercePool === input.pool ||
+       input.privateApprovedSajuReceiptFulfillmentEnabled === true)) {
+    throw Error('Production narrative fulfillment requires the independent commerce executor');
+  }
 
   const userDataConfig = parseProductionUserDataRuntimeConfigV1(input.env);
 
@@ -115,6 +124,10 @@ export function createProductionPaymentAttemptServerVerificationRuntimeV1(
           input.privateReaderReceiptFulfillmentEnabled === true,
         ...(input.privateApprovedSajuReceiptFulfillmentEnabled === true
           ? { privateApprovedSajuReceiptFulfillmentEnabled: true } : {}),
+        ...(narrativeCommercePool === undefined ? {} : {
+          commercePool: narrativeCommercePool,
+          privateNarrativeCommerceMode: 'approved_release' as const,
+        }),
       });
     },
     close() {

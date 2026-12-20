@@ -243,6 +243,19 @@ describe('PortOne V2 webhook payment completion authentication', () => {
     expect(verificationAdapter.verify).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {environment:'sandbox',privateNarrativeCommerceMode:'approved_release'},
+    {environment:'production',privateNarrativeCommerceMode:'approved_release',privateApprovedSajuReceiptFulfillmentEnabled:true},
+  ] as const)('rejects sandbox or dual paid narrative fulfillment before provider or DB work',async settings=>{
+    const h=harness();
+    const verify=vi.fn();
+    await expect(executePortOneV2WebhookPaymentCompletionV1({
+      pool:h.pool,request:request(),config:{...config(),...settings},verificationAdapter:{verify},
+    })).rejects.toMatchObject({code:'INVALID_CONFIGURATION'});
+    expect(h.connect).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it('feeds verified Transaction.Paid into the existing provider-neutral completion chain', async () => {
     const h = harness();
     const verificationAdapter: CommercePaymentVerificationAdapterV1 = {
