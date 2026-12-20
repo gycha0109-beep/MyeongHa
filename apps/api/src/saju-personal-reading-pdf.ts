@@ -20,7 +20,10 @@ export async function renderPersonalReadingPdf(input:PersonalReadingDocument,fon
  if(!input.title.trim()||!input.character.trim()||!input.sections.length||!Number.isFinite(Date.parse(input.issuedAt))||!Number.isFinite(Date.parse(input.referenceAt)))throw Error('READING_PDF_INVALID');
  const identity=Object.entries(characters).find(([name,[key]])=>input.character===name||input.character===key||(key==='doyoon'&&input.character==='doyun'));
  const name=identity?.[0]??input.character,accent=identity?.[1][1]??'#8e6940';
- const [portrait,paper,dark]=await Promise.all([identity?artwork(identity[1][0]):Promise.resolve(undefined),artwork('ink-paper'),artwork('ink-dark')]);
+ const art=await Promise.all([identity?artwork(identity[1][0]):Promise.resolve(undefined),artwork('ink-paper'),artwork('ink-dark')]);
+ // PDFKit caches string sources within each document, but re-embeds a Buffer
+ // on every draw. Stable data URLs reuse one embedded image per artwork.
+ const [portrait,paper,dark]=art.map(bytes=>bytes?'data:image/jpeg;base64,'+bytes.toString('base64'):undefined);
  const doc=new PDFDocument({size:'A5',margin:0,bufferPages:true,autoFirstPage:false,info:{Title:input.title,Author:'MyeongHa',Subject:'Personal reading'}});
  const chunks:Buffer[]=[];
  const done=new Promise<Buffer>((resolve,reject)=>{doc.on('data',b=>chunks.push(Buffer.from(b)));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject)});
