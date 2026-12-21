@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import worker from '../cloudflare/myeongha-worker.mjs';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CLOUDFLARE_DIRECT_API_ROUTES,
   CLOUDFLARE_REWRITE_ROUTES,
@@ -15,7 +16,7 @@ function request(path, method = 'GET', headers = {}) {
 }
 
 describe('Cloudflare Phase 4 strict API dispatcher', () => {
-  it('matches all 12 direct API entries and 24 Cloudflare-owned rewrites with no widening', () => {
+  it('matches all 12 direct API entries and 21 Cloudflare-owned rewrites with no widening', () => {
     const direct = [
       '/api/health', '/api/readiness', '/api/session/bootstrap',
       '/api/auth/sign-in', '/api/auth/sign-up', '/api/auth/sign-out',
@@ -28,7 +29,7 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
     const rewrites = new Map(CLOUDFLARE_REWRITE_ROUTES.map(
       ({ source, destination }) => [source, destination],
     ));
-    expect(rewrites.size).toBe(24);
+    expect(rewrites.size).toBe(21);
     for (const route of CLOUDFLARE_REWRITE_ROUTES) {
       expect(route.source.startsWith('/api/')).toBe(true);
       expect(route.destination.startsWith('/api/')).toBe(true);
@@ -38,12 +39,6 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
       .toBe('/api/birth-profiles?__myeongha_birth_profile_id=:id');
     expect(rewrites.get('/api/me/credits'))
       .toBe('/api/me?__myeongha_chat_credit_wallet=1');
-    expect(rewrites.get('/api/me/credits/portone/test-checkout'))
-      .toBe('/api/me?__myeongha_portone_owner_sandbox_checkout=1');
-    expect(rewrites.get('/api/me/credits/portone/test-prepare'))
-      .toBe('/api/me?__myeongha_portone_owner_sandbox_prepare=1');
-    expect(rewrites.get('/api/me/credits/portone/test-verify'))
-      .toBe('/api/me?__myeongha_portone_owner_sandbox_verify=1');
     expect(rewrites.get('/api/contact'))
       .toBe('/api/me?__myeongha_contact_inquiry=1');
     expect(rewrites.get('/api/life-record'))
@@ -52,9 +47,9 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
       .toBe('/api/me?__myeongha_records_read=memories');
     expect(rewrites.get('/api/chat/:threadId/turns'))
       .toBe('/api/me?__myeongha_chat_turn_send=1&__myeongha_chat_thread_id=:threadId');
-    expect(CLOUDFLARE_REWRITE_ROUTES).toHaveLength(24);
+    expect(CLOUDFLARE_REWRITE_ROUTES).toHaveLength(21);
     expect(new Set(CLOUDFLARE_DIRECT_API_ROUTES.map(route => route.id)).size).toBe(12);
-    expect(new Set(CLOUDFLARE_REWRITE_ROUTES.map(route => route.id)).size).toBe(24);
+    expect(new Set(CLOUDFLARE_REWRITE_ROUTES.map(route => route.id)).size).toBe(21);
     for (const route of CLOUDFLARE_DIRECT_API_ROUTES) {
       const match = matchCloudflareApiRoute(route.path);
       expect(match).toMatchObject({ id: route.id, kind: 'direct' });
@@ -112,6 +107,34 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
       expect(response.status).toBe(404);
       expect(await response.text()).toBe('');
       expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    }
+  });
+
+  it('rejects retired test payment requests without serving assets', async () => {
+    const assets = vi.fn();
+    for (const action of ['checkout', 'prepare', 'verify']) {
+      const path = '/api/me/credits/portone/test-' + action;
+      expect(matchCloudflareApiRoute(path)).toBeNull();
+      for (const method of ['GET', 'POST']) {
+        const response = await worker.fetch(request(path, method), { ASSETS: { fetch: assets } });
+        expect(response.status).toBe(404);
+        expect(await response.text()).toBe('');
+      }
+    }
+    expect(assets).not.toHaveBeenCalled();
+  });
+
+  it('keeps one public catalog without offering test or zero-charge ordering', async () => {
+    const paths=['/api/saju/narrative/catalog','/api/me?__myeongha_narrative_route=catalog'];
+    for(const path of paths){
+      const response=await worker.fetch(request(path),{});
+      expect(response.status).toBe(200);
+      const catalog=await response.json();
+      expect(catalog.release).toEqual({salesEnabled:false,officialIssuanceEnabled:false,state:'held'});
+      expect(catalog).not.toHaveProperty('temporaryCheckout');
+    }
+    for(const path of ['/api/saju/narrative/access','/api/saju/narrative/checkout']){
+      expect((await worker.fetch(request(path,'POST'),{})).status).toBe(404);
     }
   });
 

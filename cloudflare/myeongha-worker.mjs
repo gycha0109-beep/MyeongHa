@@ -1,10 +1,10 @@
-import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
+import {tryHandleCloudflareSajuMemberOrderArchiveV1} from '../workers/cloudflare-saju-member-order-archive.mjs';
+import {handleSajuNarrativeCatalogHttpV1} from '../apps/api/src/saju-narrative-catalog-http-v1.ts';
 import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
 // Single myeongha Worker: static assets, existing web Member Auth and
 // separately governed subject-scoped Auth/DB/Saju API adapters.
 // No API Worker-to-Worker hop and no implicit Vercel proxy.
 import sealedRuntime from './preview-worker.mjs';
-import {isOwnerPortOneSdkRequestV1,serveOwnerPortOneSdkV1} from './owner-portone-sdk-proxy.mjs';
 import {SEYEON_SECURITY_S0_PRODUCTION_V1,
   SEYEON_SECURITY_S0_GOVERNOR_APPROVAL_V1} from '../apps/api/src/seyeon-security-s0-production-policy-v1.js';
 import apiRuntime, {cloudflareEmergencyHoldEnabledV1} from '../workers/cloudflare-static-preview.mjs';
@@ -168,8 +168,14 @@ export default {
       return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
     }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      const memberZero=await tryHandleCloudflareSajuMemberZeroV1(request,env);
-      if(memberZero!==null)return withWorkerVersion(memberZero,env);
+      if ((url.pathname==='/api/saju/narrative/catalog'&&url.search==='')||
+          (url.pathname==='/api/me'&&url.search==='?__myeongha_narrative_route=catalog')) {
+        return withWorkerVersion(handleSajuNarrativeCatalogHttpV1(
+          new Request(new URL('/api/saju/narrative/catalog',url.origin),{method:request.method})
+        ),env);
+      }
+      const memberArchive=await tryHandleCloudflareSajuMemberOrderArchiveV1(request,env);
+      if(memberArchive!==null)return withWorkerVersion(memberArchive,env);
       // Preserve native Member Auth/Rate Limiter priority and single event
       // coverage before governed Ops API fallthrough.
       const route = matchCloudflareApiRoute(url.pathname);
@@ -180,32 +186,6 @@ export default {
           })
         : await apiRuntime.fetch(request, env, ctx);
       return withWorkerVersion(response,env);
-    }
-    // Only this exact read-only path may relay the fixed official PortOne
-    // SDK. No arbitrary URLs, request credentials or checkout data cross it.
-    if (isOwnerPortOneSdkRequestV1(request,url)) {
-      return withWorkerVersion(await serveOwnerPortOneSdkV1(),env);
-    }
-    // This owner-only *test console* static HTML can load the official KCP
-    // SDK without relaxing the production SPA's strict CSP. All sensitive
-    // operations independently require DB-verified Owner Admin and sandbox.
-    if (url.pathname === '/owner-portone-sandbox.html' &&
-        (request.method === 'GET' || request.method === 'HEAD')) {
-      const response = await sealedRuntime.fetch(request, env, ctx);
-      if (response.status !== 200) return withWorkerVersion(response, env);
-      const headers = new Headers(response.headers);
-      headers.set('Content-Security-Policy',
-        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "+
-        "script-src 'self' https://cdn.portone.io; style-src 'self'; "+
-        "connect-src 'self' https://checkout-service.prod.iamport.co https://*.portone.io https://*.kcp.co.kr; "+
-        "img-src 'self' data: https:; font-src 'self'; "+
-        "frame-src https:; form-action 'self' https:");
-      headers.set('Cache-Control','no-store');
-      headers.set('Referrer-Policy','no-referrer');
-      headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
-      return withWorkerVersion(new Response(response.body,{
-        status:response.status,statusText:response.statusText,headers,
-      }),env);
     }
     // Only existing readers/library bookmarks survive; the shop lives in /reading.html.
     const narrativeRedirect = standaloneNarrativeRedirectV1(request, url);

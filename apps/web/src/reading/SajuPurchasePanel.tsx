@@ -118,8 +118,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
   else void purchaseProduct(productId,readingId);
  }
  async function purchaseProduct(productId:string,reading?:string){
-  const zero=catalog?.temporaryCheckout?.chargeKrw===0&&catalog.temporaryCheckout.productIds.includes(productId)&&reading===undefined&&!narrativeRehearsal.editorialEnabled;
-  if(busy||checkoutLock.current||personal!=='ready'||(!zero&&!narrativeRehearsal.editorialEnabled&&catalog?.release.salesEnabled!==true))return;
+  if(busy||checkoutLock.current||personal!=='ready'||(!narrativeRehearsal.editorialEnabled&&(catalog?.release.salesEnabled!==true||catalog.release.officialIssuanceEnabled!==true)))return;
   const base=mode==='reader'&&selected?readerReportFamily(items,selected).base:undefined;
   if(mode==='reader'&&(!base||reading!==base.readingId||!readerDeepCheckoutProduct(base,productId,narrativeChapters(catalog,base.specialtyId).some(c=>c.id===productId&&!c.unavailable&&(narrativeRehearsal.editorialEnabled||c.canPurchase)))))return;
   const n=epoch.current,owner=readMemberSession()?.user?.id;checkoutLock.current=true;setBusy(true);setNotice('');
@@ -142,9 +141,8 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true)await startConfirmedReading([owned],()=>true,()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));
      if(n===epoch.current&&readMemberSession()?.user?.id===owner)window.location.assign(ownedDeepReaderHref(owned));return;
    }
-   const receipt=await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
+   await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{})});confirmed=true;setCheckout(null);
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
-    if(zero&&receipt){window.location.assign(memberOrderReadingHref(receipt.readingId));return;}
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true){const rows=await readNarrativeLibrary(api,bearer.token);await startConfirmedReading(rows,x=>x.editorialProductId===productId&&(!reading||x.readingId===reading),()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));}
    if(n===epoch.current)void reloadPersonal();
   }catch{if(n===epoch.current){if(confirmed){await reloadPersonal();if(readMemberSession()?.user?.id===owner)setNotice('결제가 완료되었습니다. 자동 생성 요청을 확인하지 못한 경우 보관함에서 다시 요청할 수 있습니다.');}else setNotice('구매 요청을 처리하지 못했습니다. 구매 내역을 확인해 주세요.');}}
@@ -238,7 +236,6 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const product=editorialProduct??(specialty?SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===specialty+'.base'):undefined);
  if(!product)return <p role="alert">상품을 찾을 수 없습니다.</p>;
  const price=getEditorialApprovedSinglePriceKrwV2(product.id);
- const zero=catalog?.temporaryCheckout?.chargeKrw===0&&catalog.temporaryCheckout.productIds.includes(product.id)&&!narrativeRehearsal.editorialEnabled;
  return <div className="saju-existing-checkout" data-ui-react-owned>
   {!compact&&<a className="saju-design-edit" href="reading.html#saju-design-products-title">← 전체 상품 보기</a>}
   {!compact&&<h2>{product.title}</h2>}
@@ -246,9 +243,8 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
   {!compact&&<><h3>해설 구성</h3><ol>{requestedProductId===null?NARRATIVE_SECTIONS.map(s=><li key={s[0]}>{narrativeSectionName(s[0],locale)}</li>):product.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>
   <p>{t(READING_RETENTION_DISCLOSURE)}</p></>}
   {personalState}{personal==='ready'&&<p>{birth?'저장된 출생 정보 확인 완료':'출생 정보가 필요합니다.'} · <a href="birth.html">출생 정보 확인</a></p>}
-  {zero&&<p aria-live="polite">결제 금액 0원</p>}
   {catalogState==='error'&&<p role="alert">상품 상태를 불러오지 못했습니다. <button onClick={()=>void reloadCatalog()}>다시 시도</button></p>}
-  {editorialTarget&&(zero||narrativeRehearsal.editorialEnabled||catalog?.release.salesEnabled===true)&&personal==='ready'&&<>
+  {editorialTarget&&(narrativeRehearsal.editorialEnabled||(catalog?.release.salesEnabled===true&&catalog.release.officialIssuanceEnabled===true))&&personal==='ready'&&<>
     {editorialTarget.chapterId===null&&birth&&!editorialOwned.length&&<button className={buttonClass} data-testid="rehearsal-buy-base" disabled={busy} onClick={()=>startCheckout(product.id)}>{narrativeRehearsal.editorialEnabled?'테스트 결제 (실제 청구 없음)':'구매하기'}</button>}
     {editorialTarget.chapterId!==null&&(editorialTarget.chapterId==='health.seasonal'||narrativeChapters(catalog,editorialTarget.specialtyId).some(c=>c.id===editorialTarget.chapterId&&!c.unavailable))&&items.filter(x=>x.editorialProductId===editorialTarget.specialtyId+'.base'&&x.specialtyId===editorialTarget.specialtyId&&x.chapterId===null&&x.status==='ready'&&!x.retention?.expired&&!editorialOwned.some(y=>y.readingId===x.readingId)&&x.engineVersion==='expert_v11_preview').map(x=><button className={buttonClass} key={x.readingId} data-testid="rehearsal-buy-chapter" data-chapter-id={editorialTarget.chapterId} disabled={busy} onClick={()=>startCheckout(product.id,x.readingId)}>심화 해설 {narrativeRehearsal.editorialEnabled?'테스트 결제':'구매하기'} · {new Date(x.purchasedAt).toLocaleDateString(locale)}</button>)}
   </>}

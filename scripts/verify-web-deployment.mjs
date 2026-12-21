@@ -22,6 +22,7 @@ const forbiddenBasenames = new Set([
   'package.json',
   'README.md',
   'dev-server.mjs',
+  'owner-portone-sandbox.html',
   '.env',
 ]);
 
@@ -150,7 +151,7 @@ await assertMissing(resolve('vercel.json'), 'Retired Vercel deployment configura
 // These counts and exact dispatch destinations are application ingress
 // contracts, not a provider-imposed limit on the number of API functions.
 if (CLOUDFLARE_DIRECT_API_ROUTES.length !== 12 ||
-    CLOUDFLARE_REWRITE_ROUTES.length !== 24) {
+    CLOUDFLARE_REWRITE_ROUTES.length !== 21) {
   throw new Error('Cloudflare API route inventory changed without an explicit routing migration.');
 }
 const directPaths = CLOUDFLARE_DIRECT_API_ROUTES.map(route => route.path);
@@ -177,9 +178,6 @@ const requiredRewrites = new Map([
   ['/api/readings', '/api/me?__myeongha_records_read=readings'],
   ['/api/memories', '/api/me?__myeongha_records_read=memories'],
   ['/api/me/credits', '/api/me?__myeongha_chat_credit_wallet=1'],
-  ['/api/me/credits/portone/test-checkout', '/api/me?__myeongha_portone_owner_sandbox_checkout=1'],
-  ['/api/me/credits/portone/test-prepare', '/api/me?__myeongha_portone_owner_sandbox_prepare=1'],
-  ['/api/me/credits/portone/test-verify', '/api/me?__myeongha_portone_owner_sandbox_verify=1'],
   ['/api/chat/:threadId', '/api/me?__myeongha_chat_thread_id=:threadId'],
   ['/api/chat/:threadId/turns', '/api/me?__myeongha_chat_turn_send=1&__myeongha_chat_thread_id=:threadId'],
 ]);
