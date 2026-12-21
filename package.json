@@ -20,7 +20,7 @@
     "verify:cloudflare-db-handoff": "node scripts/operations/verify-cloudflare-db-handoff.mjs",
     "stage:cloudflare-db-credential": "node scripts/operations/stage-cloudflare-db-credential-version.mjs",
     "build": "tsc -p tsconfig.build.json",
-    "build:web": "node scripts/build-web-static.mjs && npm run build -w @myeongha/web",
+    "build:web": "node scripts/build-web-static.mjs && npm run build -w @myeongha/web && node scripts/build-web-commerce-disclosures.mjs",
     "start:saju-owner-test": "node scripts/local/start-approved-saju-owner-sandbox.mjs",
     "start:saju-issuer": "node scripts/local/start-approved-saju-issuers.mjs --serve",
     "saju:local:db": "node scripts/local/run-approved-saju14-local-stack.mjs --check",

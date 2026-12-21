@@ -95,6 +95,7 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
       <summary>추가 해설 <span>{additional.length}종</span></summary>
       <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/>{localReview&&<><button className="editorial-card-action" type="button" onClick={()=>setActive(a.id)}>추가 해설 테스트 결제</button>{active===a.id&&<SajuPurchasePanel key={a.id} mode="detail" productId={a.id} compact/>}</>}</details>)}</div>
      </details>}
+     <p className="editorial-retention-note"><a href="/saju-product.html#payment">결제·제공 안내</a> · <a href="/refund.html">환불·취소 정책</a></p>
      <p className="editorial-retention-note">발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p>
     </div>
    </dialog>
