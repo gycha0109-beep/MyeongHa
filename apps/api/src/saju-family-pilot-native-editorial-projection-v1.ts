@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {assembleEditorialPlanV2,type EditorialPlanScopedReaderV2,type EditorialPlanSourceScopeV2} from './saju-expert-v11-editorial-plan-v2.js';
 import {projectCustomerSpecialistPlanV1,projectCustomerSeasonalPlanV1} from './saju-customer-reading-source-v1.js';
@@ -32,7 +33,7 @@ export function projectNativeFamilyPilotEditorialV1(input:Readonly<{
  const design=loadCustomerEditorialQuestions().get(product.id);need(design);
  const prompt=prepareCustomerEditorialPrompt(preview,design);
  const bytes=Buffer.from(JSON.stringify({version:'myeongha-family-pilot-approved-source-v1',productId:product.id,system:prompt.system,user:prompt.user,
-  chapters:product.sections.map(s=>({id:s.id,references:[...(prompt.references.get(s.id)??[])]}))}));
+  chapters:product.sections.map(s=>({id:s.id,references:[...(prompt.references.get(s.id)??[])].map(([id,refs])=>[id,refs.map(ref=>sourceHash.test(ref)?ref:createHash('sha256').update('native-evidence-v1:'+ref).digest('hex'))])}))}));
  need(bytes.byteLength<=FAMILY_PILOT_PREPARED_SOURCE_MAX_BYTES_V1);
  const roundtrip=readMemberZeroCheckoutPromptV1(bytes,lease);
  need(roundtrip.promptHash===prompt.promptHash&&roundtrip.allowed.size===product.sections.length&&
