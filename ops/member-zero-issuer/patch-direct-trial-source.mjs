@@ -19,6 +19,7 @@ const hash=createHash('sha256').update(readFileSync('/app/dist/pilot-editorial.m
 patch(source,/1a85aa8b29df60399a91d2af65160994d55d50bc/g,app);
 patch(source,/57afe9e9bdc28dae181457950fd6f4f746fb88c27d9edef6de1bf357414c39be/g,hash);
 const dirHash=dir=>{const h=createHash('sha256');for(const f of readdirSync(dir).sort())h.update(f).update(createHash('sha256').update(readFileSync(dir+'/'+f)).digest());return h.digest('hex')};
+patch(source,/nativeReader:view\.reader\}/g,"nativeReader:view.reader,subject:q.subject,referenceDateTime:q.referenceDateTime,verifiedNativeRoot:'/saju-native-2831'}");
 const engineScriptsHash=dirHash('/saju-native-2831/scripts');
 const questionsHash=dirHash('/myeongha-pilot-3460/docs/architecture/saju-editorial-questions-v1');
 patch(source,/72a443132f960207cfe5a13cfdfa45c584e9c080b3396da9605129a0e26a18e6/g,engineScriptsHash);
