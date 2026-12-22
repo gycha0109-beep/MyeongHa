@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client';
+import {installDirectTrialNavigation} from '../reading/direct-trial-access.js';
+installDirectTrialNavigation();
 import { ReadingDetailPage } from './ReadingDetailPage.js';
 
 const readingDetailRoot = document.getElementById('reading-detail-react-root');

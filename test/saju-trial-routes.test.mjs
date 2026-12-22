@@ -10,6 +10,8 @@ describe('temporary Saju experience',()=>{
    const response=await serveSajuTrialRoute(new Request(origin+'/reading-trial-detail.html?topic=money'),{asset,api});
    expect(await response.text()).toBe('<html>same UI</html>');
    expect(new URL(asset.mock.calls[0][0].url).pathname).toBe('/reading-detail.html');
+   expect((await serveSajuTrialRoute(new Request(origin+'/records-trial.html'),{asset,api})).status).toBe(200);
+   expect(new URL(asset.mock.calls[1][0].url).pathname).toBe('/records.html');
    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
    expect(await serveSajuTrialRoute(new Request(origin+'/reading.html'),{asset,api})).toBeNull();
    expect(api).not.toHaveBeenCalled();
@@ -19,6 +21,7 @@ describe('temporary Saju experience',()=>{
    const asset=vi.fn();
    for(const [method,path,canonical] of [
      ['GET','catalog','catalog'],
+     ['GET','member-orders','member-orders'],
      ['POST','checkout','checkout'],
      ['GET','member-order/11111111-1111-1111-1111-111111111111','member-order/11111111-1111-1111-1111-111111111111'],
      ['GET','member-order/11111111-1111-1111-1111-111111111111/pdf','member-order/11111111-1111-1111-1111-111111111111/pdf'],
@@ -31,7 +34,7 @@ describe('temporary Saju experience',()=>{
    expect(await serveSajuTrialRoute(new Request(origin+'/api/saju/narrative/checkout'),{api,asset})).toBeNull();
    expect((await serveSajuTrialRoute(new Request(origin+'/api/saju/trial/reading',{method:'POST'}),{api,asset})).status).toBe(404);
    expect((await serveSajuTrialRoute(new Request(origin+'/api/saju/trial/catalog'),{api,asset,accessKey})).status).toBe(404);
-   expect(api).toHaveBeenCalledTimes(4);
+   expect(api).toHaveBeenCalledTimes(5);
    expect(asset).not.toHaveBeenCalled();
  });
 });
