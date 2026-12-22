@@ -1,4 +1,5 @@
-FROM myeongha-member-zero-source:verified-base
+ARG BASE=asia-southeast1-docker.pkg.dev/myeongha/myeongha/family-pilot-worker@sha256:e43e20d566e74a40ece8c7b6e30321fc858ba7fca75f088b005383f69fff1726
+FROM ${BASE}
 USER root
 ARG APP
 COPY pilot-editorial.mjs /app/dist/pilot-editorial.mjs
