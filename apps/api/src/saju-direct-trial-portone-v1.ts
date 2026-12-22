@@ -1,3 +1,4 @@
+import {isDirectTrialCard} from '../../../packages/domain/src/saju-direct-trial-cards.js';
 import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import {executePostgresSubjectTransactionV1,type PostgresSubjectPoolV1,type PostgresTransactionQueryV1} from './postgres-subject-execution.js';
@@ -34,9 +35,11 @@ export function createDirectTrialPortOneHandler(input:{
    if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return reply(400,{error:'INVALID_REQUEST'});
    const raw=await req.text();if(raw.length>1024)return reply(400,{error:'INVALID_REQUEST'});
    let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{error:'INVALID_REQUEST'});}
-   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==1)return reply(400,{error:'INVALID_REQUEST'});
+   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==(route==='checkout'?2:1))return reply(400,{error:'INVALID_REQUEST'});
    if(route==='checkout'){
     const productId=body.productId;
+    const cardCompany=body.cardCompany;
+    if(!isDirectTrialCard(cardCompany))return reply(400,{error:'TRIAL_STANDARD_CARD_REQUIRED'});
     if(typeof productId!=='string'||!DIRECT_TRIAL_PRODUCT_IDS.has(productId))return reply(404,{error:'SAJU_OFFER_UNAVAILABLE'});
     if(!await input.issuerReady(productId))return reply(503,{error:'SAJU_ISSUER_UNAVAILABLE'});
     // Prove the configured key belongs to an actual previously verified TEST
@@ -52,7 +55,7 @@ export function createDirectTrialPortOneHandler(input:{
     });
     if(row===null)return reply(409,{error:'BIRTH_PROFILE_REQUIRED'});
     if(!row||row.product_id!==productId||row.amount_krw!==price(productId)||!paymentId.test(row.payment_id))return reply(409,{error:'SAJU_OFFER_UNAVAILABLE'});
-    return reply(200,{ok:true,data:{productId,verified:row.verified,readingId:row.reading_id,environment:'sandbox',checkout:{...channel,paymentId:row.payment_id,orderName:getEditorialProductV2(productId).title,totalAmount:row.amount_krw,currency:'CURRENCY_KRW',payMethod:'CARD',products:[{id:ext(productId),name:getEditorialProductV2(productId).title,amount:row.amount_krw,quantity:1}]}}});
+    return reply(200,{ok:true,data:{productId,verified:row.verified,readingId:row.reading_id,environment:'sandbox',checkout:{...channel,paymentId:row.payment_id,orderName:getEditorialProductV2(productId).title,totalAmount:row.amount_krw,currency:'CURRENCY_KRW',payMethod:'CARD',card:{cardCompany},bypass:{kcp_v2:{site_name:'명하',shop_user_id:actor.verifiedAuthUserId}},products:[{id:ext(productId),name:getEditorialProductV2(productId).title,amount:row.amount_krw,quantity:1}]}}});
    }
    const id=body.paymentId;if(typeof id!=='string'||!paymentId.test(id))return reply(400,{error:'INVALID_PAYMENT_ID'});
    const row=await txn(async(client,subject)=>(await client.query<PaymentRow>('select * from public.qry_saju_direct_trial_payment_v1($1::uuid,$2::text)',[subject,id])).rows[0]);
