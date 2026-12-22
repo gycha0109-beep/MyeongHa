@@ -28,7 +28,7 @@ export function projectNativeFamilyPilotEditorialV1(input:Readonly<{
   need(input.subject&&input.referenceDateTime&&input.verifiedNativeRoot==='/saju-native-2831');
   return projectCustomerSeasonalPlanV1(projectCustomerSeasonalSourceV1({...input.subject,referenceDateTime:input.referenceDateTime,period:scope.period},input.verifiedNativeRoot));
  })():projectCustomerSpecialistPlanV1(plan,'single');
- const preview=buildCustomerCharacterFirstPreviewV1(source);
+ const preview=buildCustomerCharacterFirstPreviewV1(source,true);
  const design=loadCustomerEditorialQuestions().get(product.id);need(design);
  const prompt=prepareCustomerEditorialPrompt(preview,design);
  const bytes=Buffer.from(JSON.stringify({version:'myeongha-family-pilot-approved-source-v1',productId:product.id,system:prompt.system,user:prompt.user,

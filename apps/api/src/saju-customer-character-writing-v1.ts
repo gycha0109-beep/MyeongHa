@@ -15,7 +15,7 @@ function rows(value:unknown):Row[]{
 /** Keep the engine's existing source references and coverage; do not turn missing
  * sources, conditional findings or independent partner periods into conclusions.
  * This prepares an isolated writing request, not an official report or sale. */
-export function buildCustomerCharacterFirstPreviewV1(source:Source){
+export function buildCustomerCharacterFirstPreviewV1(source:Source,compactSeasonal=false){
  const writing=getSajuCharacterFirstWritingV1(source.productId);
  if(source.authority!=='isolated_preview_only'||source.officialIssueAuthorized!==false||source.releaseAuthorized!==false||source.maySell!==false)
   throw Error('CHARACTER_FIRST_PREVIEW_AUTHORITY_REQUIRED');
@@ -63,7 +63,7 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source){
   return {id:chapter.id,title:chapter.title,mode:chapter.mode,order:chapter.order,
    evidenceIds:ids,coverage:chapter.coverage,missingSources:chapter.missingSources,
    sourceStatus:chapter.sourceStatus,...(chapter.season?{season:chapter.season}:{}),
-   ...(selected?{seasonalSelection:selected,...(selected.includeNatalContext===true?{natalContext:data.natal}:{})}:{})};
+   ...(selected?{seasonalSelection:compactSeasonal?seasonalSelectionForWriter(selected):selected,...(selected.includeNatalContext===true?{natalContext:compactSeasonal?seasonalNatalForWriter(data.natal):data.natal}:{})}:{})};
  });
  return {version:writing.version,productId:writing.productId,title:writing.title,character:writing.character,
   system:writing.system,source:{scope:source.scope,period:source.period,engineCommit:source.engineCommit,
@@ -78,4 +78,16 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source){
  * only prepares the character's writing request and does not invoke a model. */
 export function prepareCustomerCharacterFirstPreviewV1(input:Parameters<typeof projectCustomerReadingSourceV1>[0]){
  return buildCustomerCharacterFirstPreviewV1(projectCustomerReadingSourceV1(input));
+}
+
+// Keep the native human-readable health findings, exact frames and evidence
+// identities. The full native proof has already been verified; do not duplicate
+// entire graph/claim payloads in each chapter's model context.
+function seasonalNatalForWriter(value:unknown){
+ return rows(value).map(chapter=>({chapterId:chapter.chapterId,scenarios:rows(chapter.scenarios).map(s=>({paragraphs:rows(s.paragraphs).map(p=>({stage:p.stage,text:p.text,claimId:row(p.claim).claimId,recordRefs:p.recordRefs}))}))}));
+}
+function seasonalSelectionForWriter(value:Row){
+ return {...value,selected:rows(value.selected).map(s=>({scenario:s.scenario,healthClaimIds:s.healthClaimIds,
+ frames:rows(s.frames).map(f=>({season:f.season,start:f.start,endExclusive:f.endExclusive,monthlyPillar:f.monthlyPillar,healthClaimIds:f.healthClaimIds})),
+ transitions:rows(s.transitions).map(t=>({at:t.at,from:t.from,to:t.to,healthClaimIds:t.healthClaimIds}))}))};
 }
