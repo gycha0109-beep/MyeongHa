@@ -1,3 +1,4 @@
+import {createDirectTrialPortOneHandler} from '../apps/api/src/saju-direct-trial-portone-v1.ts';
 import {createMemberZeroPrivateUnwrapProviderV1} from '../apps/api/src/saju-member-zero-envelope-key-v1.ts';
 import {createMemberZeroExistingSajuTransportV1} from './cloudflare-saju-member-zero-existing-transport.mjs';
 import {createSajuMemberZeroReaderV1} from '../apps/api/src/saju-member-zero-reader-v1.ts';
@@ -52,12 +53,13 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now,{directTria
 export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings,{directTrial=false}={}){
  const url=new URL(request.url),order=url.search===''&&/^\/api\/saju\/narrative\/member-order\/([a-f0-9-]{36})(\/pdf)?$/u.exec(url.pathname);
  const library=url.search===''&&url.pathname==='/api/saju/narrative/member-orders';
- const route=order||library?'read':memberZeroRouteV1(url);
+ const paymentRoute=directTrial&&url.search===''&&['/api/saju/narrative/payment-confirm','/api/saju/narrative/payment-retry'].includes(url.pathname)?url.pathname.split('/').at(-1):null;
+ const route=order||library?'read':paymentRoute??memberZeroRouteV1(url);
  // Default and kill-switch leave the existing site's routing as it was.
  if(route===null||(!directTrial&&bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract)||isCloudflareSajuKilledV1(bindings))return null;
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
  if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
- if(route==='checkout'&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
+ if((route==='checkout'||paymentRoute)&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
  let service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
  if(route!=='read'&&directTrial){
   try{service=createMemberZeroExistingSajuTransportV1({...bindings,MYEONGHA_MEMBER_ZERO_CONTROL_TRANSPORT:'existing-saju-https-v1'},fetch,{directTrial:true});}catch{return unavailable();}
@@ -102,7 +104,8 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings,{dire
    finally{client.release();}
   };
   const ctl=directTrial?{list:listDirect,ready:async id=>(await listDirect()).includes(id),wake:control.wake}:control;
-  const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
+  if(directTrial&&(route==='checkout'||paymentRoute))return await createDirectTrialPortOneHandler({pool:delegatedPool,identityVerifier,env:bindings,issuerReady:ctl.ready,wakeIssuer:ctl.wake})(request,route);
+ const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   return await handleSajuNarrativeServiceHttpV1(rewritten,{
    identityVerifier,directTrial,
    zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake,directTrial}),
