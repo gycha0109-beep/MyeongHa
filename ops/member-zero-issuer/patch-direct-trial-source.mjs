@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const manifest=JSON.parse(readFileSync('/app/direct-trial-catalog.json','utf8'));
 const keys=Object.keys(manifest);
@@ -18,4 +18,10 @@ if(!/^[a-f0-9]{40}$/.test(app))throw Error('APP_PIN');
 const hash=createHash('sha256').update(readFileSync('/app/dist/pilot-editorial.mjs')).digest('hex');
 patch(source,/1a85aa8b29df60399a91d2af65160994d55d50bc/g,app);
 patch(source,/57afe9e9bdc28dae181457950fd6f4f746fb88c27d9edef6de1bf357414c39be/g,hash);
+const dirHash=dir=>{const h=createHash('sha256');for(const f of readdirSync(dir).sort())h.update(f).update(createHash('sha256').update(readFileSync(dir+'/'+f)).digest());return h.digest('hex')};
+const engineScriptsHash=dirHash('/saju-native-2831/scripts');
+const questionsHash=dirHash('/myeongha-pilot-3460/docs/architecture/saju-editorial-questions-v1');
+patch(source,/72a443132f960207cfe5a13cfdfa45c584e9c080b3396da9605129a0e26a18e6/g,engineScriptsHash);
+patch(source,/b30ed80296a00fb00483311f276b6927aad137f43ca5912b1df62638ad0cb776/g,questionsHash);
 console.log('Direct specialist catalogue:',keys.length,'writer',app,hash);
+
