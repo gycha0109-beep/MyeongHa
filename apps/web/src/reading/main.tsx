@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client';
+import {installDirectTrialNavigation} from './direct-trial-access.js';
+installDirectTrialNavigation();
 import { ReadingPage } from './ReadingPage.js';
 import type { ApprovedSajuCheckoutPanelPorts } from '../commerce/approved-saju-sandbox-checkout.js';
 import {

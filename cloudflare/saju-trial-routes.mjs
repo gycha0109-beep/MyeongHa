@@ -2,6 +2,7 @@
 const pages = new Map([
   ['/reading-trial.html', '/reading.html'],
   ['/reading-trial-detail.html', '/reading-detail.html'],
+  ['/records-trial.html', '/records.html'],
 ]);
 export async function serveSajuTrialRoute(request, { asset, api, accessKey }) {
   const url = new URL(request.url);
@@ -23,7 +24,7 @@ export async function serveSajuTrialRoute(request, { asset, api, accessKey }) {
     return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
   const name=url.pathname.slice('/api/saju/trial/'.length);
   const read=/^member-order\/[a-f0-9-]{36}(?:\/pdf)?$/u.test(name);
-  const valid=(name==='catalog'&&request.method==='GET')||(name==='checkout'&&request.method==='POST')||(read&&request.method==='GET');
+  const valid=((name==='catalog'||name==='member-orders')&&request.method==='GET')||(name==='checkout'&&request.method==='POST')||(read&&request.method==='GET');
   if (!valid || url.search) return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
   url.pathname = '/api/saju/narrative/'+name;
   return await api(new Request(url, request)) ?? new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});

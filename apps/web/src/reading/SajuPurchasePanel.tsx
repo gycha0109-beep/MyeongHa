@@ -18,10 +18,12 @@ import {groupReportLibrary,reportGroupPages,selectedReportPage} from './report-l
 import {ReportLibraryCard,type LibraryCategory} from './ReportLibraryCard.js';
 import { isMemberOrderReadingId, memberOrderReadingHref, readingProductHref } from './reading-product-routes.js';
 import {startConfirmedReading} from './checkout-auto-generation.js';
+import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct-trial-access.js';
 type MemberOrder={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';orderedAt:string};
 async function readMemberOrders(token:string):Promise<MemberOrder[]>{
- const r=await fetch('/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit'});
- if(r.status===404)return [];
+ const trial=isDirectTrialPage();
+ const r=await fetch(trial?'/api/saju/trial/member-orders':'/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token,...(trial?directTrialHeaders():{})},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+ if(r.status===404&&!trial)return [];
  if(!r.ok)throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
  const data=await r.json();
  if(!Array.isArray(data.items))throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
@@ -35,6 +37,7 @@ const statusCopy:Record<NarrativeOwnedItem['status'],string>={purchased:"구매 
 const client=()=>new MyeongHaApiClientV1({origin:window.location.origin});
 const denied=(e:unknown)=>e instanceof MyeongHaApiClientErrorV1&&(e.status===401||e.status===403||e.status===404);
 export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'|'library'|'reader';productId?:string;compact?:boolean}) {
+ const trial=isDirectTrialPage();
  const params=new URLSearchParams(typeof location==='undefined'?'':location.search);
  const requestedProductId=productId??params.get('product');
  const editorialProduct=requestedProductId===null?undefined:SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===requestedProductId);
@@ -74,9 +77,10 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    const bearer=await getActiveBearer();if(!current())return;
    if(bearer?.kind!=='member'){setPersonal('login');return}
    const api=client();const [libraryResult,ordersResult,profile,pairOptions]=await Promise.all([
-    readNarrativeLibrary(api,bearer.token).then(value=>({value}),error=>({error})),
+    trial&&mode==='library'?Promise.resolve({value:[] as NarrativeOwnedItem[]}):readNarrativeLibrary(api,bearer.token).then(value=>({value}),error=>({error})),
     mode==='reader'?Promise.resolve({value:[]}):readMemberOrders(bearer.token).then(value=>({value}),error=>({error})),mode==='detail'?readCurrentBirthProfileV1(api,bearer.token):Promise.resolve(null),specialty==='romance'&&narrativeRehearsal.pairOptions?narrativeRehearsal.pairOptions(api,bearer.token):Promise.resolve(null)]);
    if(!current())return;
+   if(trial&&mode==='library'&&'error' in ordersResult)throw ordersResult.error;
    if('error' in libraryResult&&('error' in ordersResult||mode==='reader'))throw libraryResult.error;
    const library='value' in libraryResult?libraryResult.value:[];
    setMemberOrders('value' in ordersResult?ordersResult.value:[]);
@@ -185,6 +189,19 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const record=(i:NarrativeOwnedItem)=><article key={i.readingId+':'+(i.chapterId??'base')} className={mode==='library'?'records-reading-card':'saju-design-card'}><h3>{itemTitle(i)}</h3><p>{character(i.specialtyId)} · {new Date(i.purchasedAt).toLocaleDateString(locale)}</p><p role="status">{t(i.retention?.expired?'온라인 보관기간 종료':statusCopy[i.status])}</p>{itemControls(i)}</article>;
  const independent=narrativeRehearsal.independent&&(mode==='library'||independentId)&&<IndependentReadingPanel port={narrativeRehearsal.independent} mode={mode} productId={independentId} readingId={readingId} birthReady={personal==='ready'&&!!birth} manualReview={narrativeRehearsal.manualReview===true} showEmpty={libraryCategory==='separate'}/>;
  const confirm=checkout&&<div className="saju-design-card" role="dialog" aria-label="테스트 결제 확인"><h3>결제 확인</h3><p>{SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===checkout.productId)?.title}</p><p>{getEditorialApprovedSinglePriceKrwV2(checkout.productId)?.toLocaleString('ko-KR')??'가격 미확정'}{getEditorialApprovedSinglePriceKrwV2(checkout.productId)!==null?'원':''} · 실제 청구 없음</p><p>{t(READING_RETENTION_DISCLOSURE)}</p><p>결제 확정 후 해설이 자동 생성됩니다. 실제 AI 비용은 보고서당 최대 0.50달러입니다.</p><button className={buttonClass} disabled={busy} onClick={()=>void purchaseProduct(checkout.productId,checkout.readingId)}>테스트 결제 확정</button><button disabled={busy} onClick={()=>setCheckout(null)}>취소</button></div>;
+ const downloadMemberOrder=async(order:MemberOrder)=>{
+  if(busy||order.phase!=='ready')return;
+  const owner=readMemberSession()?.user?.id;if(!owner)return;
+  setBusy(true);setNotice('');
+  try{
+   const bearer=await getActiveBearer();if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)throw Error();
+   const endpoint=(trial?'/api/saju/trial/member-order/':'/api/saju/narrative/member-order/')+encodeURIComponent(order.readingId)+'/pdf';
+   const response=await fetch(endpoint,{headers:{Authorization:'Bearer '+bearer.token,...(trial?directTrialHeaders():{})},cache:'no-store',signal:AbortSignal.timeout(30000)});
+   if(!response.ok||!response.headers.get('content-type')?.startsWith('application/pdf'))throw Error();
+   const blob=await response.blob();if(readMemberSession()?.user?.id!==owner)return;
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='myeongha-reading.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch{setNotice('PDF를 다운로드하지 못했습니다. 다시 시도해 주세요.');}finally{setBusy(false);}
+ };
  const error=notice&&<p role="alert">{t(notice)} <button onClick={()=>void reloadPersonal()}>{t('다시 시도')}</button></p>;
  if(mode==='library'){
   const groups=libraryCategory==='separate'?[]:groupReportLibrary(items);
@@ -210,11 +227,11 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
      </div>}>
      {libraryActions(i)}
     </ReportLibraryCard>;
-   })}{personal==='ready'&&libraryCategory!=='separate'&&memberOrders.map(order=><article key={order.readingId} className="records-reading-card">
-    <h3>{SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===order.productId)?.title}</h3>
-    <p>{new Date(order.orderedAt).toLocaleDateString(locale)} · 결제 금액 0원</p><p role="status">{t(statusCopy[order.phase])}</p>
-    <a className="mh-library-primary" href={memberOrderReadingHref(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':'발급 상태 보기 →'}</a>
-   </article>)}{(libraryCategory==='all'||libraryCategory==='separate')&&independent}</div>
+   })}{personal==='ready'&&libraryCategory!=='separate'&&memberOrders.map(order=><ReportLibraryCard key={order.readingId} productId={order.productId}
+    title={SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===order.productId)?.title??'사주 해설'} status={order.phase} purchasedAt={order.orderedAt}>
+    <a className="mh-library-primary" href={trial?directTrialPageHref('detail','?memberOrder='+encodeURIComponent(order.readingId)):memberOrderReadingHref(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':order.phase==='held'?'생성 실패 · 다시 시도 →':'발급 상태 보기 →'}</a>
+    {order.phase==='ready'&&<button type="button" data-testid="narrative-pdf-download" disabled={busy} onClick={()=>void downloadMemberOrder(order)}>PDF 다운로드</button>}
+   </ReportLibraryCard>)}{(libraryCategory==='all'||libraryCategory==='separate')&&independent}</div>
    {personal==='ready'&&!groups.length&&(libraryCategory==='separate'||!memberOrders.length)&&(libraryCategory==='base'||!independent)&&<div className="mh-library-empty">해당 분류에 구매한 해설서가 없습니다.</div>}{error}</div>;
  }
  if(mode==='reader'){

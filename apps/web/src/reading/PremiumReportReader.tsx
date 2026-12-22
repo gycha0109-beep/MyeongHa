@@ -7,8 +7,8 @@ import './premium-report-reader.css';
 const colors:Record<string,string>={wealth:'#d6b47c',business:'#d29481',career:'#a9bfdc',academic:'#bca9dc',romance:'#df9fb6',marriage:'#d7bea1',interpersonal:'#a3c4ad',family:'#d6b386',health:'#b2c49b',relationship:'#a3c4ad',compatibility:'#df9fb6',year:'#d6b47c',month:'#bca9dc'};
 const rooms:Record<string,string>={doyun:'doyoon',mira:'mira',yeoul:'yeoul'};
 const number=(n:number)=>String(n+1).padStart(2,'0');
-type Props={title:string;productId:string;characterKey?:string|undefined;characterName?:string|undefined;status:string;retention?:NarrativeRetention|undefined;sections:readonly NarrativeReaderSection[]|null;busy:boolean;onPdf?:(()=>void)|undefined;children?:ReactNode;actions?:ReactNode;notice?:ReactNode;reportNavigation?:ReactNode};
-export function PremiumReportReader({title,productId,characterKey,characterName,status,retention,sections,busy,onPdf,children,actions,notice,reportNavigation}:Props){
+type Props={title:string;productId:string;characterKey?:string|undefined;characterName?:string|undefined;status:string;retention?:NarrativeRetention|undefined;sections:readonly NarrativeReaderSection[]|null;busy:boolean;onPdf?:(()=>void)|undefined;children?:ReactNode;actions?:ReactNode;notice?:ReactNode;reportNavigation?:ReactNode;recordsHref?:string};
+export function PremiumReportReader({title,productId,characterKey,characterName,status,retention,sections,busy,onPdf,children,actions,notice,reportNavigation,recordsHref="records.html"}:Props){
  const product=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===productId);
  const key=product?.character??characterKey??'seyeon';
  const reader=findReaderPresentation(key);
@@ -61,7 +61,7 @@ export function PremiumReportReader({title,productId,characterKey,characterName,
  const toc=rows?.map((s,i)=><a key={s.id} href={'#report-section-'+i} aria-current={active===i?'location':undefined} onClick={()=>{setActive(i);setExpanded(false)}}><span>{number(i)}</span><strong title={s.title??s.id}>{s.title??s.id}</strong></a>);
  return <div ref={layoutRef} className="mh-premium-reader" data-ui-react-owned style={{'--pr-accent-source':accent} as CSSProperties}>
   <aside className="pr-sidebar">
-   <a className="pr-back" href="records.html">← <span>보관함 / {title}</span></a>
+   <a className="pr-back" href={recordsHref}>← <span>보관함 / {title}</span></a>
    <div className="pr-book">
     <div className="pr-book-identity">{reader&&<img src={reader.portrait} alt=""/>}<div><h2>{title}</h2><p>{name}</p></div></div>
     <div className="pr-book-edition">전문 해설서 · 개인 소장용</div>
@@ -90,7 +90,7 @@ export function PremiumReportReader({title,productId,characterKey,characterName,
     <div className="pr-divider" aria-hidden="true"><span>✿</span></div>
    </section>)}</div>}
    {notice}{children}
-   <footer className="pr-footer"><span>MYEONGHA · 개인 소장용 해설서</span><a href="records.html">보관함으로 돌아가기 →</a></footer>
+   <footer className="pr-footer"><span>MYEONGHA · 개인 소장용 해설서</span><a href={recordsHref}>보관함으로 돌아가기 →</a></footer>
   </article>
  </div>;
 }
