@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createProductionGuestPromotionRuntimeV1 } from '../apps/api/src/production-guest-promotion-runtime.js';
 
 const ENV = Object.freeze({
@@ -72,6 +72,14 @@ async function expectAuthFailure(input: {
 }
 
 describe('Production Guest promotion auth-before-body boundary', () => {
+  it('does not close the injected Worker-owned connection pool', async () => {
+    const pool = { connect: vi.fn(() => { throw new Error('unexpected connect'); }), close: vi.fn() };
+    const runtime = createProductionGuestPromotionRuntimeV1({ env: ENV, pool });
+    await runtime.close();
+    expect(pool.connect).not.toHaveBeenCalled();
+    expect(pool.close).not.toHaveBeenCalled();
+  });
+
   it('returns method rejection without waiting for unused body cancellation to settle', async () => {
     let cancelCalled = false;
     const request = nonClosingRequest({

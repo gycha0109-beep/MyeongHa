@@ -164,7 +164,7 @@ export default {
     }
     const trial = await serveSajuTrialRoute(request, {
       asset: (req) => servePublicWebAssetV1(req, env, ctx),
-      api: (req) => apiRuntime.fetch(req, env, ctx),
+      api: (req) => apiRuntime.fetch(req, env, {directSajuTrial:true}),
     });
     if (trial !== null) return withWorkerVersion(trial,env);
     // Retired public personal-preview route. Keep calculation and historical

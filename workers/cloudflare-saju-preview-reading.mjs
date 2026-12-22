@@ -65,7 +65,7 @@ export function fenceCloudflareSajuPreviewReadingResponseV1(candidate) {
 // The Vercel handler's public route is reused verbatim. Never invoke the
 // Preview interpreter without independent exact origin, TLS/RLS, DB target
 // and Saju producer admission; no fallthrough to Vercel is possible.
-export async function tryHandleCloudflareApprovedSajuPreviewReadingV1(request, bindings, route) {
+export async function tryHandleCloudflareApprovedSajuPreviewReadingV1(request, bindings, route, directSajuTrial=false) {
   if (route?.id !== 'rewrite.saju.preview') return null;
   // Emergency disable must be checked before Auth/DB, producer config or
   // any Saju request body processing. Both modes share one operator switch.
@@ -104,6 +104,12 @@ export async function tryHandleCloudflareApprovedSajuPreviewReadingV1(request, b
     );
     runtime = createProductionCurrentSubjectSajuPreviewReadingRuntimeV1({
       env: bindings, pool: subjectPool,
+      ...(directSajuTrial ? {sajuFetchImpl:(url,init)=>{
+        const target=new URL(url);
+        if(target.pathname!=='/api/preview/readings')throw Error('Unexpected trial reading target');
+        // Existing authenticated service, no-traffic candidate. Only trial requests use this tag.
+        return fetch('https://candidate-a0730c9924d1---saju-production-anh2svf5aa-as.a.run.app/internal/trial/readings',init);
+      }} : {}),
       sajuAbuseAdmissionEnabled: isSajuAbuseAdmissionEnabledV1(bindings),
     });
     result = await runtime.handleRequest({
