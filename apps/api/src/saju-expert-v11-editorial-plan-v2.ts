@@ -5,6 +5,8 @@ import {admitExpertV11Product,editorialPanelSourceState,requireExpertV11,type Ex
 import {assertV3Isolated,EXPERT_V11_V3_PIN,type V3Engine,type V3Request,type V3Trust,type V3Authorization,type V3VerifiedReader} from './saju-expert-v11-v3-adapter.js';
 
 export const EDITORIAL_PLAN_VERSION_V2='myeongha-specialist-editorial-source-v2' as const;
+export type EditorialPlanSourceScopeV2=Pick<V3Request,'domains'|'chapters'|'period'|'target'>;
+export type EditorialPlanScopedReaderV2=Pick<V3VerifiedReader,'selectChapter'|'resolveMetadata'|'periodFrames'|'resolve'>;
 type Resolved=ReturnType<V3VerifiedReader['resolve']>;
 type SourceField={id:string;engineChapter:ChapterId;ref:FieldRef;metadata:Resolved['metadata'];value:unknown;valuePath?:string[]};
 type NativeText={id:string;engineChapter:ChapterId;title:string;state:string;coverage:string;root:boolean;paragraphs:string[];refs:FieldRef[]};
@@ -150,7 +152,7 @@ export function editorialReviewDayunPathsV2(ref:Pick<FieldRef,'kind'|'path'>,val
  * Raw signed values are retained in a deduplicated internal table, not sent wholesale to an LLM.
  * A source_available status means a scoped original source exists; its verdict may be withheld.
  */
-export function assertEditorialScopeV2(product:EditorialProductV2,engineProduct:ExpertV11Product,request:V3Request){
+export function assertEditorialScopeV2(product:EditorialProductV2,engineProduct:ExpertV11Product,request:EditorialPlanSourceScopeV2){
  requireExpertV11(product.route==='specialist'||product.route==='seasonal','EDITORIAL_SEPARATE_SOURCE_REQUIRED');
  requireExpertV11(product.domain===engineProduct.domain&&request.domains.length===1&&request.domains[0]===product.domain,'EDITORIAL_DOMAIN_MISMATCH');
  const expected=product.kind==='base'||product.route==='seasonal'?null:product.id;
@@ -161,7 +163,7 @@ export function assertEditorialScopeV2(product:EditorialProductV2,engineProduct:
   admitExpertV11Product(engineProduct,request.target.relationshipContext);
  }
 }
-export function assembleEditorialPlanV2(product:EditorialProductV2,engineProduct:ExpertV11Product,request:V3Request,sourceHash:string,reader:V3VerifiedReader):Plan{
+export function assembleEditorialPlanV2(product:EditorialProductV2,engineProduct:ExpertV11Product,request:EditorialPlanSourceScopeV2,sourceHash:string,reader:EditorialPlanScopedReaderV2):Plan{
  assertEditorialScopeV2(product,engineProduct,request);
  const selected=new Map(product.engineIds.map(id=>{const key=chapterId(id),selection=reader.selectChapter(key);
   requireExpertV11(selection.chapterId===key&&selection.domainId===product.domain,'EDITORIAL_NATIVE_SELECTION');

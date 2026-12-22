@@ -238,6 +238,12 @@ export async function generateCustomerEditorialManuscript(preview:Preview,provid
 }
 export async function generatePreparedCustomerEditorialManuscript(preview:CustomerEditorialIdentity,prompt:CustomerEditorialPrompt,provider:CustomerEditorialProvider,promptMs:number,observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number;expandedEvidenceBytes?:number;sharedEvidenceCount?:number})=>void){
  ensure(process.env.NODE_ENV!=='production','EDITORIAL_WRITER_ISOLATED_ONLY');
+ return writeAdmittedCustomerEditorialManuscript(preview,prompt,provider,promptMs,observe);
+}
+/** Shared December reader-audit manuscript path. Callers must independently
+ * authenticate the order and verify its source before invoking this pure writer.
+ * It issues no entitlement, transport credential, or publication permission. */
+export async function writeAdmittedCustomerEditorialManuscript(preview:CustomerEditorialIdentity,prompt:CustomerEditorialPrompt,provider:CustomerEditorialProvider,promptMs:number,observe?: (timing:{promptMs:number;providerMs:number;validationMs:number;promptBytes:number;expandedEvidenceBytes?:number;sharedEvidenceCount?:number})=>void){
  const prepared=performance.now();
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
  const returned=performance.now();

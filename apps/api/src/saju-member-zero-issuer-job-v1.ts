@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {encryptSajuNarrativeArtifactBodyV1,type SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
-import {admitCustomerEditorialOutput,type CustomerEditorialProvider,type prepareCustomerEditorialPrompt} from './saju-customer-editorial-writer-v1.js';
+import {admitCustomerEditorialOutput,writeAdmittedCustomerEditorialManuscript,type CustomerEditorialProvider,type prepareCustomerEditorialPrompt} from './saju-customer-editorial-writer-v1.js';
 import {verifyFamilyPilotPreparedSourceV1,type FamilyPilotSourceTrustV1,type FamilyPilotExactLeaseV1} from './saju-family-pilot-prepared-proof-v1.js';
 import {expertV11Digest} from './saju-expert-v11-service-adapter.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
@@ -46,16 +46,18 @@ export function createSajuMemberZeroIssuerJobV1(input:{
   fetchSignedSource(request:SourceRequest,wire:Uint8Array,authority:JobLease):Promise<SourceProof>;
   // Configure independently of the old single-subject QA signer.
   trust:Omit<FamilyPilotSourceTrustV1,'releaseRef'>;
-  providerForBudget(budgetMicroUsd:number):CustomerEditorialProvider;
+  providerForBudget(budgetMicroUsd:number,timeoutMs:number):CustomerEditorialProvider;
   renderPdf(report:ReturnType<typeof admitCustomerEditorialOutput>,timing:{issuedAt:string;referenceAt:string;period:SourceRequest['period']}):Promise<Uint8Array>;
   keyProvider:SajuNarrativeArtifactKeyProviderV1;
   persist(lease:JobLease,sealed:{sourceHash:string;encrypted:Awaited<ReturnType<typeof encryptSajuNarrativeArtifactBodyV1>>}):Promise<boolean>;
   hold(lease:JobLease):Promise<void>;
+  observeFailure?(stage:string,code:string):void;
   now:()=>number;
 }){
  if(input.trust.audience!=='myeongha-member-zero-live-v1')throw Error('SAJU_ZERO_ISSUER_AUDIENCE');
  return async ():Promise<'idle'|'ready'|'held'>=>{
   const job=await input.claimOne();if(!job)return 'idle';
+  let stage='lease';
   try{
    requireValue(job.releaseRef==='member-zero-v1:'+job.readingId&&Number.isSafeInteger(job.providerBudgetMicroUsd)&&
     job.providerBudgetMicroUsd>0&&job.providerBudgetMicroUsd<=250000);
@@ -67,27 +69,36 @@ export function createSajuMemberZeroIssuerJobV1(input:{
     referenceAt:new Date(now).toISOString(),period:{startMonth:{year:civil.getUTCFullYear(),month:civil.getUTCMonth()+1},monthCount:12}};
    const wire=Buffer.from(JSON.stringify(request));
    const sourceRequestHash=createHash('sha256').update(wire).digest('hex');
+   stage='source';
    const bundle=await input.fetchSignedSource(request,wire,job);
    const authority=verifyFamilyPilotPreparedSourceV1({...bundle,trust:{...input.trust,releaseRef:job.releaseRef},
     lease:{...lease,sourceRequestHash},nowMs:input.now()});
    requireValue(authority&&authority.expiresAtMs-input.now()>=150000);
+   stage='prompt';
    const prompt=readMemberZeroCheckoutPromptV1(bundle.preparedSourceBytes,lease);
    const privateFields=/"(?:birthDate|birthTime|dateOfBirth|birthRevisionId|birthplace|personRef|subjectId)"\s*:/iu;
    requireValue(![prompt.user,prompt.system].some(text=>privateFields.test(text)||text.includes(birth.birthDate)));
-   const provider=input.providerForBudget(job.providerBudgetMicroUsd);
-   const raw=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
+   stage='writer';
+   const timeoutMs=Math.min(300000,authority.expiresAtMs-input.now()-15000);
+   requireValue(timeoutMs>=120000);
+   const provider=input.providerForBudget(job.providerBudgetMicroUsd,timeoutMs);
    const sourceHash=authority.nativeSourceHash;
-   const report=admitCustomerEditorialOutput({productId,source:{sourceHash}},prompt,raw);
+   const report=await writeAdmittedCustomerEditorialManuscript({productId,source:{sourceHash}},prompt,provider,0);
+   stage='pdf';
    const issuedAt=new Date(input.now()).toISOString();
    const pdf=Buffer.from(await input.renderPdf(report,{issuedAt,referenceAt:request.referenceAt,period:request.period}));
    requireValue(pdf.length>=12&&pdf.length<=650000&&pdf.subarray(0,5).toString()==='%PDF-'&&pdf.subarray(-128).includes(Buffer.from('%%EOF')));
    requireValue(input.now()<authority.expiresAtMs);
+   stage='archive';
    const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity:{
     subjectId,readingId,artifactId:readingId,originatingGrantId:readingId,target:{kind:'base'},sourcePayloadHash:sourceHash,editionRef:'member-zero-v1:'+productId,
    },plaintext:JSON.stringify({version:'member-zero-report-pdf-v1',sections:report.sections,pdfBase64:pdf.toString('base64')}),keyProvider:input.keyProvider});
    requireValue(await input.persist(job,{sourceHash,encrypted}));
    return 'ready';
-  }catch{
+  }catch(error){
+   const message=error instanceof Error?error.message:'';
+   const code=/^[A-Z][A-Z_0-9]{3,80}$/u.test(message)?message:error instanceof Error&&error.name==='TimeoutError'?'TIMEOUT':'UNCLASSIFIED';
+   input.observeFailure?.(stage,code);
    await input.hold(job);return 'held';
   }
  };

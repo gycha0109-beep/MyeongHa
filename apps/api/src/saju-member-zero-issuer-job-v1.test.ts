@@ -27,7 +27,7 @@ function setup(wrong=false,pdf=Buffer.from('%PDF-1.7\nfixture\n%%EOF\n'),budget=
   claimOne:async()=>count++===0?{...lease,releaseRef:trust.releaseRef,providerBudgetMicroUsd:budget}:null,
   trust,now:()=>now,fetchSignedSource:async(_,bytes)=>source(bytes,wrong),
   readExactLeasedBirth:async()=>({calendarType:'solar',birthDate:'1990-02-03',birthTime:null,timeKnown:false,isLeapMonth:null,sex:null}),
-  providerForBudget:(limit)=>async({user})=>{calls++;expect(limit).toBe(70000);expect(user).not.toContain('1990-02-03');return {sections:product.sections.map(s=>({id:s.id,summary:'먼저 순서를 잡으세요.',keyPoint:'쓴 만큼을 먼저 정리하세요.',reflectionQuestion:'최근엔 어떤 선택을 하셨나요?',paragraphs:['들어온 돈과 남은 돈을 따로 보세요.'],evidenceIds:['E1']}))};},
+  providerForBudget:(limit,timeoutMs)=>async({user})=>{calls++;expect(limit).toBe(70000);expect(timeoutMs).toBe(225000);expect(user).not.toContain('1990-02-03');return {sections:product.sections.map(s=>({id:s.id,summary:'먼저 순서를 잡으세요.',keyPoint:'쓴 만큼을 먼저 정리하세요.',reflectionQuestion:'최근엔 어떤 선택을 하셨나요?',paragraphs:['들어온 돈과 남은 돈을 따로 보세요.'],evidenceIds:['E1']}))};},
   keyProvider:keys,renderPdf:async()=>pdf,
   persist:async(_,x)=>{encrypted=JSON.stringify(x.encrypted);return true;},
   hold:async()=>{held++;},

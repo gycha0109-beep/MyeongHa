@@ -4,7 +4,7 @@ export const CUSTOMER_EDITORIAL_MODEL='deepseek/deepseek-v4.1-flash-1017';
 const CONTEXT_LIMIT=1048576;
 // A conservative byte-based upper bound, including schema and protocol overhead.
 function promptBound(input:{system:string;user:string}){return Buffer.byteLength(input.system,'utf8')+Buffer.byteLength(input.user,'utf8')+Buffer.byteLength(JSON.stringify(structuredFormat(input.user)),'utf8')+4096;}
-type Config={apiKey:string;budgetMicroUsd:number;transport?:typeof fetch;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
+type Config={apiKey:string;budgetMicroUsd:number;timeoutMs?:number;transport?:typeof fetch;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
 function ensure(ok:unknown,code:string):asserts ok{if(!ok)throw Error(code)}
 export function structuredFormat(user:string){
  const p=JSON.parse(user);
@@ -60,7 +60,7 @@ export function createIsolatedCustomerEditorialOpenRouterProvider(config:Config)
 /** Private ordinary-order job only. No provider or model fallback. */
 export function createProductionMemberZeroEditorialProviderV1(config:Config):CustomerEditorialProvider{
  ensure(process.env.NODE_ENV==='production'&&process.env.MYEONGHA_MEMBER_ZERO_ISSUER_MODE==='private-ordinary-checkout-v1'&&
-   process.env.CLOUD_RUN_JOB==='myeongha-family-pilot-issuer'&&config.budgetMicroUsd<=250000,
+   process.env.CLOUD_RUN_JOB==='myeongha-family-pilot-issuer'&&config.budgetMicroUsd<=250000&&(config.timeoutMs===undefined||Number.isSafeInteger(config.timeoutMs)&&config.timeoutMs>=120000&&config.timeoutMs<=300000),
   'MEMBER_ZERO_PROVIDER_NOT_APPROVED');
  return createBoundedOpenRouterEditorialProvider(config,true);
 }
@@ -75,7 +75,7 @@ function createBoundedOpenRouterEditorialProvider(config:Config,memberZero=false
   ensure(maxTokens>=1024&&maxTokens+inputBound<=CONTEXT_LIMIT,'EDITORIAL_PROVIDER_INPUT_LIMIT');
   ensure(Math.ceil(inputBound*prices.prompt+maxTokens*prices.completion)<=config.budgetMicroUsd-spent,'EDITORIAL_PROVIDER_BUDGET_LIMIT');
   const body=JSON.stringify({model,messages:[{role:'system',content:input.system},{role:'user',content:input.user}],temperature:0.7,max_tokens:maxTokens,stream:false,response_format:structuredFormat(input.user),reasoning:memberZero?{effort:'low',exclude:true}:{enabled:false},provider:{max_price:prices,allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true}});
-  const response=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+config.apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(150000)});
+  const response=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+config.apiKey,'content-type':'application/json'},body,signal:AbortSignal.timeout(config.timeoutMs??150000)});
   ensure(response.ok&&response.body&&response.headers.get('content-type')?.toLowerCase().includes('application/json'),'EDITORIAL_PROVIDER_HTTP_FAILURE');
   const reader=response.body.getReader(),chunks:Uint8Array[]=[];
   let size=0;

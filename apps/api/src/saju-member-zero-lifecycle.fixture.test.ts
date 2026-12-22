@@ -29,7 +29,7 @@ function source(input:Uint8Array,changeAttempt=false){
 
 /** Includes real service handlers, admission, sealed persistence, and readback.
  * PostgreSQL, host auth, prepared-source production, and provider I/O are fixture ports. */
-it('walks ordinary member access from a committed zero checkout to its archived web report and PDF',async()=>{
+it('walks the existing reading-trial page checkout to its archived web report and PDF',async()=>{
  const ownerAuth='11111111-2222-4222-8222-111111111111',otherAuth='22222222-2222-4222-8222-222222222222';
  const events:string[]=[];
  let phase:'empty'|'queued'|'generating'|'ready'|'held'='empty',committed=false;
@@ -48,7 +48,7 @@ it('walks ordinary member access from a committed zero checkout to its archived 
     return {rows:[{subjectId:currentSubject,subjectKind:'member'}]};
    }
    if(sql.includes('qry_self_birth_profile'))return {rows:params[0]===subjectId?[{revision:birthRevisionId}]:[]};
-   if(sql.includes('cmd_saju_member_zero_checkout')){
+   if(sql.includes('cmd_saju_direct_trial_checkout')){
     expect(params).toEqual([subjectId,birthRevisionId,productId]);
     if(phase==='empty'){phase='queued';events.push('ordered');}
     return {rows:[order()]};
@@ -104,15 +104,15 @@ it('walks ordinary member access from a committed zero checkout to its archived 
  });
  const wake=vi.fn(async()=>{expect(committed).toBe(true);events.push('wake');return true;});
  let admissionAvailable=true;
- const paid=vi.fn(),zeroCheckout=createSajuMemberZeroCheckoutV1({pool,issuerReady:async()=>admissionAvailable,wakeIssuer:wake});
+ const zeroCheckout=createSajuMemberZeroCheckoutV1({pool,issuerReady:async()=>admissionAvailable,wakeIssuer:wake,directTrial:true});
  const reader=createSajuMemberZeroReaderV1({pool,identityVerifier,keyProvider});
  const origin='https://myeongha.invalid';
  const request=(path:string,actor:'owner'|'other'|null='owner',body?:object)=>new Request(origin+path,{
   method:body?'POST':'GET',headers:{...(actor?{Authorization:'Bearer fixture-'+actor}:{}),...(body?{'Content-Type':'application/json'}:{})},
   ...(body?{body:JSON.stringify(body)}:{}),
  });
- const buy=(actor:'owner'|null='owner',route='access',body:object={productId})=>handleSajuNarrativeServiceHttpV1(
-  request('/api/saju/narrative/'+route,actor,body),{identityVerifier,zeroCheckout,checkout:{purchase:paid}});
+ const buy=(actor:'owner'|null='owner',route='checkout',body:object={productId})=>handleSajuNarrativeServiceHttpV1(
+  request('/api/saju/narrative/'+route,actor,body),{identityVerifier,zeroCheckout});
  const orderPath='/api/saju/narrative/member-order/'+readingId;
  const read=(actor:'owner'|'other'|null='owner',pdf=false)=>reader(request(orderPath+(pdf?'/pdf':''),actor),readingId,pdf);
  const list=(actor:'owner'|'other')=>reader(request('/api/saju/narrative/member-orders',actor),null,false);
@@ -129,7 +129,7 @@ it('walks ordinary member access from a committed zero checkout to its archived 
  expect(archive?.ciphertext.toString('utf8')).not.toContain('고정비부터');
  const replay=await buy('owner','checkout',{productId,chargeMode:'zero-krw'});
  expect(await replay.json()).toEqual({ok:true,data:{readingId,productId,amountKrw:0,phase:'ready'}});
- expect(wake).toHaveBeenCalledTimes(1);expect(paid).not.toHaveBeenCalled();
+ expect(wake).toHaveBeenCalledTimes(1);expect((await buy('owner','access')).status).toBe(404);
  expect(await (await list('owner')).json()).toEqual({items:[{readingId,productId,phase:'ready',orderedAt:new Date(now).toISOString()}]});
  // Closing issuer admission must not revoke an already-issued archive.
  admissionAvailable=false;
