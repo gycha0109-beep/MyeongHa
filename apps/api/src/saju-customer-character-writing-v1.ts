@@ -43,7 +43,11 @@ export function buildCustomerCharacterFirstPreviewV1(source:Source,compactSeason
  }else if(writing.route==='seasonal'){
   seasonalSections=rows(data.sections);
   for(const scenario of rows(data.sourceRows)){
-   for(const value of rows(scenario.paragraphs))add(row(value.claim).claimId,{...value,scenario:scenario.index});
+   for(const value of rows(scenario.paragraphs)){
+ const claim=row(value.claim);
+ const evidence=compactSeasonal?{stage:value.stage,text:value.text,scenario:scenario.index,claimId:claim.claimId,recordRefs:value.recordRefs}: {...value,scenario:scenario.index};
+ add(claim.claimId,evidence);
+ }
   }
  }else{
   for(const value of rows(data.sources))add(value.id,value);
@@ -84,7 +88,7 @@ export function prepareCustomerCharacterFirstPreviewV1(input:Parameters<typeof p
 // identities. The full native proof has already been verified; do not duplicate
 // entire graph/claim payloads in each chapter's model context.
 function seasonalNatalForWriter(value:unknown){
- return rows(value).map(chapter=>({chapterId:chapter.chapterId,scenarios:rows(chapter.scenarios).map(s=>({paragraphs:rows(s.paragraphs).map(p=>({stage:p.stage,text:p.text,claimId:row(p.claim).claimId,recordRefs:p.recordRefs}))}))}));
+ return rows(value).map(chapter=>({chapterId:chapter.chapterId,scenarios:rows(chapter.scenarios).map(s=>({paragraphs:rows(s.paragraphs).map(p=>({stage:p.stage,text:p.text,claimId:row(p.claim).claimId}))}))}));
 }
 function seasonalSelectionForWriter(value:Row){
  return {...value,selected:rows(value.selected).map(s=>({scenario:s.scenario,healthClaimIds:s.healthClaimIds,
