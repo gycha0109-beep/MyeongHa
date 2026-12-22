@@ -71,7 +71,7 @@ function StatusPanel({ view }: { view: BirthView }) {
       {view.kind === 'loading' ? '현재 저장된 출생 정보를 확인하는 중입니다…' : null}
       {view.kind === 'error' ? view.message : null}
       {view.kind === 'success' ? (
-        <><strong>{`명식록 revision ${view.receipt.revisionNo}이 저장되었습니다.`}</strong><br /><a className="button button-primary" href="my.html#my-birth-title" style={{ marginTop: 12, marginRight: 8 }}>My에서 확인하기 →</a><a className="button button-secondary" href="reading.html" style={{ marginTop: 12, marginRight: 8 }}>사주에서 결과 보기 →</a></>
+        <><strong>{`명식록 revision ${view.receipt.revisionNo}이 저장되었습니다.`}</strong><br /><a className="button button-primary" href="my.html#my-birth-title" style={{ marginTop: 12, marginRight: 8 }}>My에서 확인하기 →</a><a className="button button-secondary" href={new URLSearchParams(window.location.search).get("trial")==="1"?"reading-trial.html":"reading.html"} style={{ marginTop: 12, marginRight: 8 }}>사주에서 결과 보기 →</a></>
       ) : null}
     </div>
   );
@@ -85,7 +85,7 @@ function ExistingPanel({ view }: { view: BirthView }) {
       <h2 style={{ margin: '8px 0 10px' }}>이미 저장된 출생 정보가 있습니다.</h2>
       <p className="lead" style={{ fontSize: '1rem' }}>현재 production에는 기존 입력을 수정하는 PATCH transport가 연결되어 있지 않습니다. 이 화면에서는 두 번째 본인 Birth Profile을 만들지 않습니다.</p>
       <p className="fine" id="birth-existing-revision">{current?.revisionNo ? `현재 저장된 revision ${current.revisionNo}을 My에서 확인할 수 있습니다.` : current ? '현재 저장된 출생 정보를 My에서 확인할 수 있습니다.' : ''}</p>
-      <div className="birth-submit" style={{ gap: 10, flexWrap: 'wrap' }}><a className="button button-primary" href="my.html#my-birth-title">My에서 확인하기 →</a><a className="button button-secondary" href="reading.html">사주에서 결과 보기 →</a></div>
+      <div className="birth-submit" style={{ gap: 10, flexWrap: 'wrap' }}><a className="button button-primary" href="my.html#my-birth-title">My에서 확인하기 →</a><a className="button button-secondary" href={new URLSearchParams(window.location.search).get("trial")==="1"?"reading-trial.html":"reading.html"}>사주에서 결과 보기 →</a></div>
     </article>
   );
 }
