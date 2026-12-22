@@ -1,3 +1,4 @@
+import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 // Synced from the independent Saju producer candidate: gycha0109-beep/Saju
 // ebd9bd58e8ef36c8295f928b2d5adf6c6c905c2a, family-pilot-prepared-source-proof-v1.ts.
 import { createHash, verify, type KeyObject } from 'node:crypto';
@@ -17,8 +18,8 @@ const sha1 = /^[a-f0-9]{40}$/u;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 const token = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u;
 const signatureRe = /^[A-Za-z0-9_-]{86}$/u;
-const PRODUCTS = ['wealth.base', 'business.base', 'romance.base'] as const;
-type Product = typeof PRODUCTS[number];
+const PRODUCTS = DIRECT_TRIAL_PRODUCT_IDS;
+type Product = string;
 export type FamilyPilotExactLeaseV1 = Readonly<{
  subjectId:string;readingId:string;attemptId:string;birthRevisionId:string;productId:Product;
  /** Digest of the exact engine request (including immutable calculation inputs
@@ -84,7 +85,7 @@ export function verifyFamilyPilotPreparedSourceV1(input:Readonly<{
      !ED(t.engine.verificationKey)||!ED(t.release.verificationKey)||
      t.engine.verificationKey.export({type:'spki',format:'der'}).equals(t.release.verificationKey.export({type:'spki',format:'der'}))||
      ![l.subjectId,l.readingId,l.attemptId,l.birthRevisionId].every(x=>match(x,uuid))||
-     !PRODUCTS.includes(l.productId)||!match(l.sourceRequestHash,hex))return null;
+     !PRODUCTS.has(l.productId)||!match(l.sourceRequestHash,hex))return null;
   const bindingHash=familyPilotProofDigestV1({subjectId:l.subjectId,readingId:l.readingId,attemptId:l.attemptId,
    birthRevisionId:l.birthRevisionId,productId:l.productId,sourceRequestHash:l.sourceRequestHash});
   const e=readEnvelope(input.engineProof,t.engine,FAMILY_PILOT_ENGINE_PROOF_V1,engineFields,

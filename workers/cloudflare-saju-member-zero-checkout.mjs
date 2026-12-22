@@ -14,7 +14,7 @@ import {handleSajuNarrativeServiceHttpV1} from '../apps/api/src/saju-narrative-s
 const contract='myeongha-member-zero-issuer-v1';
 const off=()=>new Response(null,{status:404,headers:{'Cache-Control':'private, no-store'}});
 const unavailable=()=>Response.json({error:'SAJU_CHECKOUT_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'private, no-store'}});
-const products=new Set(['wealth.base','business.base','romance.base']);
+const products=new Set(["wealth.base","business.base","career.base","academic.base","romance.base","marriage.base","interpersonal.base","family.base","health.base","wealth.acquire","wealth.accumulate","wealth.manage","wealth.invest","business.aptitude","business.start","business.manage","business.partner","business.expand","career.aptitude","career.employment","career.change","career.promotion","career.honor","academic.learning","academic.exam","academic.admission","academic.major","romance.new","romance.develop","marriage.spouse","marriage.timing","marriage.conjugal","interpersonal.benefactor","interpersonal.support","interpersonal.cooperate","interpersonal.compete","family.parents","family.siblings","family.children","family.relations","health.seasonal"]);
 
 export function memberZeroRouteV1(url){
  if(url.pathname==='/api/me'){
@@ -35,14 +35,14 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now,{directTria
   try{
    for(;;){
     const {value,done}=await reader.read();if(done)break;
-    size+=value.byteLength;if(size>512){await reader.cancel();return [];}
+    size+=value.byteLength;if(size>4096){await reader.cancel();return [];}
     // The exact protocol accepts ASCII product identifiers and JSON only.
     if(value.some(byte=>byte>127))return [];
     payload+=new TextDecoder('ascii').decode(value);
    }
   }finally{reader.releaseLock();}
   const ids=JSON.parse(payload);
-  return Array.isArray(ids)&&ids.length>0&&ids.length<=products.size&&ids.every(id=>products.has(id))?[...new Set(ids)]:[];
+  return Array.isArray(ids)&&ids.length>0&&ids.length<=products.size&&ids.every(id=>products.has(id))?[...new Set(ids)].filter(id=>directTrial||['wealth.base','business.base','romance.base'].includes(id)):[];
  }
  return {list,ready:async(productId)=> (await list()).includes(productId),wake:async()=>{
   const r=await call('/wake','POST');return r.status===202&&r.headers.get('X-Myeongha-Issuer-Contract')===contract;
@@ -86,10 +86,25 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings,{dire
    });
    return await createSajuMemberZeroReaderV1({pool:delegatedPool,identityVerifier,keyProvider})(request,order?.[1]??null,!!order?.[2]);
   }
-  const ctl=createMemberZeroIssuerControlV1(service,Date.now,{directTrial});
+  const control=createMemberZeroIssuerControlV1(service,Date.now,{directTrial});
+  // The existing control endpoint remains its original three-product readiness
+  // heartbeat. The direct-only catalogue is read from its actual active DB offers.
+  const listDirect=async()=>{
+   if(!(await control.list()).length)return [];
+   const client=await delegatedPool.connect();
+   try{
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE myeongha_api_executor');
+    const result=await client.query('select product_id from public.qry_saju_direct_trial_offers_v1()');
+    await client.query('COMMIT');
+    return result.rows.map(r=>r.product_id).filter(id=>products.has(id));
+   }catch(error){try{await client.query('ROLLBACK');}catch{}throw error;}
+   finally{client.release();}
+  };
+  const ctl=directTrial?{list:listDirect,ready:async id=>(await listDirect()).includes(id),wake:control.wake}:control;
   const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   return await handleSajuNarrativeServiceHttpV1(rewritten,{
-   identityVerifier,
+   identityVerifier,directTrial,
    zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake,directTrial}),
    zeroCheckoutProducts:ctl.list,
   });

@@ -24,10 +24,11 @@ function monthlySeason(frame:Frame){
 type Request={personRef:string;birth:Birth;referenceDateTime:string;period:Period};
 /** Only the existing health reader and exact native monthly branch boundaries are used.
  * Seasonal selection is not a new health judgment or medical risk classifier. */
-export function projectCustomerSeasonalSourceV1(q:Request){
- assertV3Isolated();loadPinnedExpertV11V3();
+export function projectCustomerSeasonalSourceV1(q:Request,verifiedNativeRoot?:string){
+ if(verifiedNativeRoot===undefined){assertV3Isolated();loadPinnedExpertV11V3();}
+ else requireExpertV11(verifiedNativeRoot==='/saju-native-2831','SEASON_NATIVE_ROOT');
  requireExpertV11(q.period.monthCount===12,'SEASON_FULL_PERIOD_REQUIRED');
- const root=pinnedExpertV11V3Root(),req=createRequire(join(root,'package.json'));
+ const root=verifiedNativeRoot??pinnedExpertV11V3Root(),req=createRequire(join(root,'package.json'));
  const pair=req(join(root,'dist/reading/expert-compatibility-context.js')) as {prepareExpertCompatibilityPerson(ref:string,birth:Birth,reference:string,period:Period):NativePerson};
  const health=req(join(root,'dist/reading/expert-health-domain.js')) as {executeExpertHealthChapters(ids:readonly string[],snapshot:NativePerson['snapshot'],assessment:NativePerson['assessment'],chronology:NativePerson['chronology']):Health[]};
  const person=pair.prepareExpertCompatibilityPerson(q.personRef,q.birth,q.referenceDateTime,q.period);

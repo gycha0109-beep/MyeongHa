@@ -1,9 +1,10 @@
+import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {randomBytes} from 'node:crypto';
 import type {SajuNarrativeArtifactKeyProviderV1,SajuNarrativeArtifactCryptoIdentityV1} from './saju-narrative-artifact-crypto-v1.js';
 const id=/^member-zero-[a-z0-9-]{1,56}$/u;
 const prefix='member-zero-rsa-v1:';
 const alg={name:'RSA-OAEP',hash:'SHA-256'} as const;
-const products=new Set(['member-zero-v1:wealth.base','member-zero-v1:business.base','member-zero-v1:romance.base']);
+const products=new Set([...DIRECT_TRIAL_PRODUCT_IDS].map(id=>'member-zero-v1:'+id));
 const fail=()=>{throw Error('MEMBER_ZERO_ARTIFACT_KEY_INVALID');};
 function parse(raw:string,privateKey:boolean):JsonWebKey{
  const k=JSON.parse(raw) as JsonWebKey;

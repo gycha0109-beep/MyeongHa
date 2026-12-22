@@ -6,7 +6,7 @@ import {PremiumReportReader} from './PremiumReportReader.js';
 import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct-trial-access.js';
 
 type Report={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';sections?:NarrativeReaderSection[];pdfAvailable?:true};
-const allowed=new Set(['wealth.base','business.base','romance.base']);
+import {DIRECT_TRIAL_PRODUCT_IDS as allowed} from '../../../../packages/domain/src/saju-direct-trial-products.js';
 const statusText={queued:'생성 대기 중',generating:'해설 생성 중',held:'생성 실패',ready:'ready'} as const;
 const actor=()=>{try{return readMemberSession()?.user?.id}catch{return undefined}};
 async function bounded<T>(promise:Promise<T>,ms=15000):Promise<T>{

@@ -75,18 +75,7 @@ export function projectCustomerReadingSourceV1(input:Input):Result{
  }
  if(product.route==='seasonal'){
   requireExpertV11('seasonal' in input&&product.id==='health.seasonal','CUSTOMER_READING_SOURCE_ROUTE');
-  const source=projectCustomerSeasonalSourceV1(input.seasonal);
-  assertSameOutline(product,source.sections);
-  const chapters=source.sections.map((section,index)=>{
-   const catalog=product.sections[index]!,evidenceIds=[...new Set(section.selected.flatMap(row=>row.healthClaimIds))];
-   const coverage:Coverage=section.coverage==='native_health_record_linked'&&evidenceIds.length>0?'linked':'missing';
-   return {id:section.id,title:section.title,order:index+1,mode:section.mode,engineTopics:[...catalog.engineIds],sourceGroups:[...catalog.sources],
-    evidenceIds,missingSources:coverage==='missing'?['health.time']:[],coverage,sourceStatus:section.coverage,...(section.season?{season:section.season}:{})};
-  });
-  return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,
-   scope:'single',period:source.period,engineCommit:source.engineCommit,sourceHash:source.sourceHash,chapters,coverageSummary:coverageSummary(chapters),
-   sourceData:{snapshotId:source.snapshotId,calculationHash:source.calculationHash,natal:source.natal,sourceRows:source.sourceRows,sections:source.sections},sourceAuthority:'isolated_research_preview',
-   authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
+  return projectCustomerSeasonalPlanV1(projectCustomerSeasonalSourceV1(input.seasonal));
  }
  requireExpertV11((product.route==='pair'||product.route==='temporal')&&'independent' in input&&independentProductId(product.id),'CUSTOMER_READING_SOURCE_ROUTE');
  const source=projectCustomerIndependentReadingSourceV1({...input.independent,productId:product.id});
@@ -116,3 +105,18 @@ export function prepareCustomerBusinessPartnerPreviewV1(selection:unknown,author
  return projectCustomerReadingSourceV1({productId:'business.partner',businessPartner:bindBusinessPartnerSelectionV1(selection,authorized)});
 }
 
+
+export function projectCustomerSeasonalPlanV1(source:ReturnType<typeof projectCustomerSeasonalSourceV1>):Result{
+ const product=getEditorialProductV2('health.seasonal');
+  assertSameOutline(product,source.sections);
+  const chapters=source.sections.map((section,index)=>{
+   const catalog=product.sections[index]!,evidenceIds=[...new Set(section.selected.flatMap(row=>row.healthClaimIds))];
+   const coverage:Coverage=section.coverage==='native_health_record_linked'&&evidenceIds.length>0?'linked':'missing';
+   return {id:section.id,title:section.title,order:index+1,mode:section.mode,engineTopics:[...catalog.engineIds],sourceGroups:[...catalog.sources],
+    evidenceIds,missingSources:coverage==='missing'?['health.time']:[],coverage,sourceStatus:section.coverage,...(section.season?{season:section.season}:{})};
+  });
+  return {version:'myeongha-customer-reading-source-v1',productId:product.id,title:product.title,character:product.character,route:product.route,
+   scope:'single',period:source.period,engineCommit:source.engineCommit,sourceHash:source.sourceHash,chapters,coverageSummary:coverageSummary(chapters),
+   sourceData:{snapshotId:source.snapshotId,calculationHash:source.calculationHash,natal:source.natal,sourceRows:source.sourceRows,sections:source.sections},sourceAuthority:'isolated_research_preview',
+   authority:'isolated_preview_only',officialIssueAuthorized:false,releaseAuthorized:false,maySell:false};
+}

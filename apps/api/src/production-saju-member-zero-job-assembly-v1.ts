@@ -1,3 +1,4 @@
+import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {renderPersonalReadingPdf} from './saju-personal-reading-pdf.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import type {PostgresTransactionQueryV1} from './postgres-subject-execution.js';
@@ -41,7 +42,7 @@ export function assembleProductionMemberZeroJobV1(input:{
     release_ref:string;provider_budget_micro_usd:number}>('select * from public.internal_saju_member_zero_claim_v1()');
    need(rows.length<=1);
    const r=rows[0];if(!r)return null;
-   const productId=r.product_id;need(productId==='wealth.base'||productId==='business.base'||productId==='romance.base');
+   const productId=r.product_id;need(DIRECT_TRIAL_PRODUCT_IDS.has(productId));
    return {subjectId:r.subject_id,readingId:r.reading_id,attemptId:r.attempt_id,birthRevisionId:r.birth_revision_id,
     productId,releaseRef:r.release_ref,providerBudgetMicroUsd:r.provider_budget_micro_usd};
   }),
@@ -77,7 +78,7 @@ export function assembleProductionMemberZeroJobV1(input:{
   },
   async renderPdf(report,{issuedAt,referenceAt,period}){
    const {year,month}=period.startMonth,end=new Date(Date.UTC(year,month+10,1));
-   const character={'baekheon':'백헌','taegyeom':'태겸','seyeon':'세연'}[report.character as 'baekheon'|'taegyeom'|'seyeon'];need(character);
+   const character: string|undefined=({baekheon:'백헌',taegyeom:'태겸',yeoul:'여울',mira:'미라',seyeon:'세연',rahyeon:'라현',doyun:'도윤',seorin:'서린',yunho:'윤호'} as Record<string,string>)[report.character];need(character);
    return renderPersonalReadingPdf({title:getEditorialProductV2(report.productId).title,character,issuedAt,referenceAt,
     periodLabel:year+'년 '+month+'월 ~ '+end.getUTCFullYear()+'년 '+(end.getUTCMonth()+1)+'월',preview:false,sections:report.sections},font);
   },

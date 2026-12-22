@@ -14,7 +14,7 @@ import {
 } from '../../../packages/domain/src/index.js';
 
 export function buildSajuNarrativeCatalogResponseV1(zeroCheckoutProducts:readonly string[] = []) {
-  const supported = new Set(SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base').map(p=>p.id));
+  const supported = new Set(SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.route==='specialist'||p.route==='seasonal').map(p=>p.id));
   const zero = [...new Set(zeroCheckoutProducts.filter(id=>supported.has(id)))];
   return Object.freeze({
     policyVersion: 'myeongha-specialist-narrative-product-policy-v1',
