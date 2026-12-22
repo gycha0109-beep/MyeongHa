@@ -10,7 +10,7 @@ function patch(file,pattern,replacement){
  const s=readFileSync(file,'utf8');if(!pattern.test(s))throw Error('TRIAL_PIN_MISMATCH:'+file);writeFileSync(file,s.replace(pattern,replacement));
 }
 for(const file of ['/app/dist/production/family-pilot-native-request-v1.js','/app/dist/production/family-pilot-engine-proof-producer-v1.js','/saju-native-2831/scripts/expert-v11-service-delivery-v3.mjs'])patch(file,oldMap,(_,prefix)=>prefix+JSON.stringify(manifest));
-for(const file of ['/app/dist/production/family-pilot-prepared-source-proof-v1.js','/app/scripts/pilot-runtime/member-zero-authority.mjs'])patch(file,oldList,JSON.stringify(keys));
+for(const file of ['/app/dist/production/family-pilot-prepared-source-proof-v1.js','/app/dist/production/family-pilot-release-authorizer-v1.js','/app/scripts/pilot-runtime/member-zero-authority.mjs'])patch(file,oldList,JSON.stringify(keys));
 // Pin the freshly built current writer; the compiled native engine remains unchanged.
 const source='/app/scripts/family-pilot-private-source.mjs';
 const app=process.env.APP;
