@@ -138,7 +138,7 @@ export function createPwnedPasswordCompromiseGuardV1(input?: {
               'User-Agent': 'MyeongHa-Password-Compromise-Guard/1.0',
             },
             cache: 'no-store',
-            redirect: 'error',
+            redirect: 'manual',
             signal: controller.signal,
           },
         );

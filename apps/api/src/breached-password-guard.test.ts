@@ -28,6 +28,7 @@ describe('Password Compromise Guard v1', () => {
     expect(observedUrl).toBe('https://api.pwnedpasswords.com/range/5BAA6');
     expect(observedUrl).not.toContain('1E4C9B93F3F0682250B6CF8331B7EE68FD8');
     expect(observedInit?.method).toBe('GET');
+    expect(observedInit?.redirect).toBe('manual');
     expect(observedInit?.headers).toMatchObject({
       Accept: 'text/plain',
       'Add-Padding': 'true',
@@ -50,6 +51,15 @@ describe('Password Compromise Guard v1', () => {
 
     const guard = createPwnedPasswordCompromiseGuardV1({ fetchImpl });
     await expect(guard.check('password')).resolves.toEqual({ status: 'clear' });
+  });
+
+  it('rejects redirects without following them', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, {
+      status: 302, headers: { Location: 'https://example.invalid/' },
+    }));
+    const guard = createPwnedPasswordCompromiseGuardV1({ fetchImpl });
+    await expect(guard.check('password')).resolves.toEqual({ status: 'unavailable' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('fails unavailable on malformed range data instead of treating it as clear', async () => {
