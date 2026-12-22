@@ -25,8 +25,8 @@ export function memberZeroRouteV1(url){
  if(url.search!=='')return null;
  return url.pathname==='/api/saju/narrative/catalog'?'catalog':url.pathname==='/api/saju/narrative/checkout'?'checkout':null;
 }
-export function createMemberZeroIssuerControlV1(service,now=Date.now){
- const call=(path,method)=>service.fetch(new Request('https://member-zero-issuer.internal'+path,{method,signal:AbortSignal.timeout(path==='/wake'?6000:2500)}));
+export function createMemberZeroIssuerControlV1(service,now=Date.now,{directTrial=false}={}){
+ const call=(path,method)=>service.fetch(new Request('https://member-zero-issuer.internal'+path,{method,signal:AbortSignal.timeout(directTrial?20000:path==='/wake'?6000:2500)}));
  async function list(){
   const r=await call('/offers','GET'),t=Date.parse(r.headers.get('X-Myeongha-Ready-Until')??'');
   if(r.status!==200||r.headers.get('X-Myeongha-Issuer-Contract')!==contract||!(t>now()&&t<=now()+300000))return [];
@@ -86,7 +86,7 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings,{dire
    });
    return await createSajuMemberZeroReaderV1({pool:delegatedPool,identityVerifier,keyProvider})(request,order?.[1]??null,!!order?.[2]);
   }
-  const ctl=createMemberZeroIssuerControlV1(service);
+  const ctl=createMemberZeroIssuerControlV1(service,Date.now,{directTrial});
   const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   return await handleSajuNarrativeServiceHttpV1(rewritten,{
    identityVerifier,
