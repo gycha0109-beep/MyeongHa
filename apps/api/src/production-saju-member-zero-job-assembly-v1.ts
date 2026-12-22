@@ -81,7 +81,8 @@ export function assembleProductionMemberZeroJobV1(input:{
    return renderPersonalReadingPdf({title:getEditorialProductV2(report.productId).title,character,issuedAt,referenceAt,
     periodLabel:year+'년 '+month+'월 ~ '+end.getUTCFullYear()+'년 '+(end.getUTCMonth()+1)+'월',preview:false,sections:report.sections},font);
   },
-  providerForBudget:budgetMicroUsd=>createProductionMemberZeroEditorialProviderV1({apiKey:input.dedicatedEditorialApiKey,
+  observeFailure:(stage,code)=>console.warn(JSON.stringify({event:'member-zero-issue-failure',stage,code})),
+  providerForBudget:(budgetMicroUsd,timeoutMs)=>createProductionMemberZeroEditorialProviderV1({apiKey:input.dedicatedEditorialApiKey,timeoutMs,
    budgetMicroUsd,...(input.providerTransport?{transport:input.providerTransport}:{}),observe:({costMicroUsd})=>input.observeCost(costMicroUsd)}),
  });
 }
