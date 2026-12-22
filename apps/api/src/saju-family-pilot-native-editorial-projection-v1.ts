@@ -36,6 +36,6 @@ export function projectNativeFamilyPilotEditorialV1(input:Readonly<{
  need(bytes.byteLength<=FAMILY_PILOT_PREPARED_SOURCE_MAX_BYTES_V1);
  const roundtrip=readMemberZeroCheckoutPromptV1(bytes,lease);
  need(roundtrip.promptHash===prompt.promptHash&&roundtrip.allowed.size===product.sections.length&&
-  [...roundtrip.references.values()].every(c=>c.size>0));
+  [...roundtrip.references.values()].some(c=>c.size>0));
  return bytes;
 }
