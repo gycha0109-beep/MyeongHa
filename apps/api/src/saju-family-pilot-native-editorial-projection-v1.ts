@@ -18,9 +18,8 @@ export function projectNativeFamilyPilotEditorialV1(input:Readonly<{
 }>){
  const {lease,scope,nativeSourceHash,nativeReader}=input;
  const product=getEditorialProductV2(lease.productId);
- need((['wealth.base','business.base','romance.base'] as readonly string[]).includes(lease.productId)&&
-  product.route==='specialist'&&product.kind==='base'&&scope.period.monthCount===12&&!scope.target&&sourceHash.test(nativeSourceHash));
- const engineProduct={domain:product.domain as ExpertV11Product['domain'],chapterId:null};
+ need((product.route==='specialist'||product.route==='seasonal')&&scope.period.monthCount===12&&!scope.target&&sourceHash.test(nativeSourceHash));
+ const engineProduct={domain:product.domain as ExpertV11Product['domain'],chapterId:product.kind==='base'||product.route==='seasonal'?null:product.id as ExpertV11Product['chapterId']};
  const plan=assembleEditorialPlanV2(product,engineProduct,scope,nativeSourceHash,nativeReader);
  const preview=buildCustomerCharacterFirstPreviewV1(projectCustomerSpecialistPlanV1(plan,'single'));
  const design=loadCustomerEditorialQuestions().get(product.id);need(design);

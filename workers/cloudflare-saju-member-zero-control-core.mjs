@@ -2,7 +2,7 @@
  * browser request arrive here. RPC bindings are the transport authorization. */
 const id=/^[a-z][a-z0-9-]{2,62}$/u;
 const projectNumber=/^[0-9]{8,16}$/u;
-const productIds=new Set(['wealth.base','business.base','romance.base']);
+const productIds=new Set(["wealth.base","business.base","career.base","academic.base","romance.base","marriage.base","interpersonal.base","family.base","health.base","wealth.acquire","wealth.accumulate","wealth.manage","wealth.invest","business.aptitude","business.start","business.manage","business.partner","business.expand","career.aptitude","career.employment","career.change","career.promotion","career.honor","academic.learning","academic.exam","academic.admission","academic.major","romance.new","romance.develop","marriage.spouse","marriage.timing","marriage.conjugal","interpersonal.benefactor","interpersonal.support","interpersonal.cooperate","interpersonal.compete","family.parents","family.siblings","family.children","family.relations","health.seasonal"]);
 const sts='https://sts.googleapis.com/v1/token';
 const iam='https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/';
 const run='https://run.googleapis.com/v2/projects/';

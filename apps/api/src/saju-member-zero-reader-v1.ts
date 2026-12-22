@@ -1,10 +1,11 @@
+import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {executePostgresSubjectTransactionV1,type PostgresSubjectPoolV1} from './postgres-subject-execution.js';
 import {decryptSajuNarrativeArtifactBodyV1,type SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 import type {SajuNarrativeServiceIdentityVerifierV1} from './saju-narrative-service-http-v1.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
 
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
-const products=new Set(['wealth.base','business.base','romance.base']);
+const products=DIRECT_TRIAL_PRODUCT_IDS;
 const pending=new Set(['queued','generating','held']);
 const headers={'Cache-Control':'private, no-store, max-age=0','Vary':'Authorization','X-Content-Type-Options':'nosniff'};
 const reply=(status:number,data:object)=>Response.json(data,{status,headers});

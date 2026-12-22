@@ -1,0 +1,152 @@
+{
+  "wealth.base": [
+    "wealth.acquire",
+    "wealth.accumulate",
+    "wealth.manage",
+    "wealth.invest"
+  ],
+  "business.base": [
+    "business.aptitude",
+    "business.start",
+    "business.manage",
+    "business.partner",
+    "business.expand"
+  ],
+  "career.base": [
+    "career.aptitude",
+    "career.employment",
+    "career.change",
+    "career.promotion",
+    "career.honor"
+  ],
+  "academic.base": [
+    "academic.learning",
+    "academic.exam",
+    "academic.admission",
+    "academic.major"
+  ],
+  "romance.base": [
+    "romance.new",
+    "romance.develop"
+  ],
+  "marriage.base": [
+    "marriage.spouse",
+    "marriage.timing",
+    "marriage.conjugal"
+  ],
+  "interpersonal.base": [
+    "interpersonal.benefactor",
+    "interpersonal.support",
+    "interpersonal.cooperate",
+    "interpersonal.compete"
+  ],
+  "family.base": [
+    "family.parents",
+    "family.siblings",
+    "family.children",
+    "family.relations"
+  ],
+  "health.base": [
+    "health.historical",
+    "health.balance",
+    "health.time"
+  ],
+  "wealth.acquire": [
+    "wealth.acquire"
+  ],
+  "wealth.accumulate": [
+    "wealth.accumulate"
+  ],
+  "wealth.manage": [
+    "wealth.manage"
+  ],
+  "wealth.invest": [
+    "wealth.invest"
+  ],
+  "business.aptitude": [
+    "business.aptitude"
+  ],
+  "business.start": [
+    "business.start"
+  ],
+  "business.manage": [
+    "business.manage"
+  ],
+  "business.partner": [
+    "business.partner"
+  ],
+  "business.expand": [
+    "business.expand"
+  ],
+  "career.aptitude": [
+    "career.aptitude"
+  ],
+  "career.employment": [
+    "career.employment"
+  ],
+  "career.change": [
+    "career.change"
+  ],
+  "career.promotion": [
+    "career.promotion"
+  ],
+  "career.honor": [
+    "career.honor"
+  ],
+  "academic.learning": [
+    "academic.learning"
+  ],
+  "academic.exam": [
+    "academic.exam"
+  ],
+  "academic.admission": [
+    "academic.admission"
+  ],
+  "academic.major": [
+    "academic.major"
+  ],
+  "romance.new": [
+    "romance.new"
+  ],
+  "romance.develop": [
+    "romance.develop"
+  ],
+  "marriage.spouse": [
+    "marriage.spouse"
+  ],
+  "marriage.timing": [
+    "marriage.timing"
+  ],
+  "marriage.conjugal": [
+    "marriage.conjugal"
+  ],
+  "interpersonal.benefactor": [
+    "interpersonal.benefactor"
+  ],
+  "interpersonal.support": [
+    "interpersonal.support"
+  ],
+  "interpersonal.cooperate": [
+    "interpersonal.cooperate"
+  ],
+  "interpersonal.compete": [
+    "interpersonal.compete"
+  ],
+  "family.parents": [
+    "family.parents"
+  ],
+  "family.siblings": [
+    "family.siblings"
+  ],
+  "family.children": [
+    "family.children"
+  ],
+  "family.relations": [
+    "family.relations"
+  ],
+  "health.seasonal": [
+    "health.historical",
+    "health.balance",
+    "health.time"
+  ]
+}

@@ -1,3 +1,4 @@
+import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {executePostgresSubjectTransactionV1,type PostgresSubjectPoolV1} from './postgres-subject-execution.js';
 import type {NarrativeCheckoutPortV1} from './saju-narrative-service-http-v1.js';
 
@@ -20,7 +21,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
   if(!identity||typeof identity!=='object'||!('kind' in identity)||identity.kind!=='member'||
     !('verifiedAuthUserId' in identity)||typeof identity.verifiedAuthUserId!=='string'||
     !UUID.test(identity.verifiedAuthUserId))return reply(401,{error:'AUTHENTICATION_REQUIRED'});
-  if(selection.chargeMode!=='zero-krw'||!products.has(selection.productId)||selection.readingId!==undefined||selection.consentId!==undefined)
+  if(selection.chargeMode!=='zero-krw'||!(input.directTrial?DIRECT_TRIAL_PRODUCT_IDS:products).has(selection.productId)||selection.readingId!==undefined||selection.consentId!==undefined)
    return reply(404,{error:'SAJU_OFFER_UNAVAILABLE'});
   try{
    if(!await input.issuerReady(selection.productId))return reply(503,{error:'SAJU_ISSUER_UNAVAILABLE'});

@@ -55,13 +55,13 @@ export interface NarrativeCheckoutPortV1 {
   // Server-owned order, verified payment and grant; never accept a client price or payment assertion.
   purchase(identityEvidence:unknown, selection:NarrativeCheckoutSelectionV1):Promise<Response>;
 }
-export function parseNarrativeCheckoutSelectionV1(value:unknown):NarrativeCheckoutSelectionV1|null {
+export function parseNarrativeCheckoutSelectionV1(value:unknown,directTrial=false):NarrativeCheckoutSelectionV1|null {
   if(!isRecord(value)||Object.keys(value).some(k=>!['productId','readingId','consentId','chargeMode'].includes(k)))return null;
   const product=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===value.productId);
   if(!product)return null;
   const reading=value.readingId,consent=value.consentId,charge=value.chargeMode;
   if(charge!==undefined&&charge!=='zero-krw')return null;
-  if(product.kind==='deep' ? typeof reading!=='string'||!UUID.test(reading) : reading!==undefined)return null;
+  if(product.kind==='deep'&&!directTrial ? typeof reading!=='string'||!UUID.test(reading) : reading!==undefined)return null;
   if(product.route==='pair' ? typeof consent!=='string'||!UUID.test(consent) : consent!==undefined)return null;
   return Object.freeze({productId:product.id,...(typeof reading==='string'?{readingId:reading}:{}),...(typeof consent==='string'?{consentId:consent}:{}),...(charge==='zero-krw'?{chargeMode:'zero-krw' as const}:{})});
 }
@@ -69,6 +69,7 @@ export interface SajuNarrativeServiceHttpDependenciesV1 {
   readonly checkout?: NarrativeCheckoutPortV1;
   /** Explicit 0 KRW scope. Never falls through to ordinary or paid checkout. */
   readonly zeroCheckout?: NarrativeCheckoutPortV1;
+  readonly directTrial?: boolean;
   /** Active prices based on the same issuer and DB budget used to reserve a job. */
   readonly zeroCheckoutProducts?: () => Promise<readonly string[]>;
   readonly identityVerifier: SajuNarrativeServiceIdentityVerifierV1;
@@ -202,7 +203,7 @@ export async function handleSajuNarrativeServiceHttpV1(
       try{for(;;){const next=await stream.read();if(next.done)break;n+=next.value.byteLength;if(n>4096){await stream.cancel();return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}chunks.push(next.value);}}finally{stream.releaseLock();}
       const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
       let selection:NarrativeCheckoutSelectionV1|null;
-      try{selection=parseNarrativeCheckoutSelectionV1(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch{return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}
+      try{selection=parseNarrativeCheckoutSelectionV1(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),dependencies.directTrial===true);}catch{return json(400,{error:'INVALID_CHECKOUT_REQUEST'});}
       if(!selection)return json(400,{error:'INVALID_CHECKOUT_REQUEST'});
       // When the existing checkout is configured exclusively for zero charge,
       // the server determines the charge mode from its mounted adapter.
