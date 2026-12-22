@@ -24,7 +24,7 @@ async function refreshCheckoutForMember() {
   currentMember = memberId;
   approvedCheckout = undefined;
   root.render(<ReadingPage />);
-  if (memberId === null) return;
+  if (memberId === null || window.location.pathname === '/reading-trial.html') return;
 
   const ports = await loadApprovedSajuSandboxCheckoutPortsV1(async () => {
     const bearer = await getActiveBearer();

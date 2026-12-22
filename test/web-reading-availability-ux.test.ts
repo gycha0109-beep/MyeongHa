@@ -18,7 +18,8 @@ const PREVIEW = [
 describe('Web Saju Product discovery: honest route availability', () => {
   it('retires public previews while preserving parsing for historical topic URLs', async () => {
     const runtime = await load('reading-character.js');
-    expect(runtime).toContain("const previewEligible = false;");
+    expect(runtime).toContain("const previewEligible = trialPage &&");
+    expect(runtime).toContain("window.location.pathname === '/reading-trial-detail.html'");
     for (const [href, readingText] of PREVIEW) {
       const route = resolveReadingDetailRoute(href.slice(href.indexOf('?')));
       expect(route).toMatchObject({ valid: true });

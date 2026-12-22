@@ -1,3 +1,4 @@
+import {serveSajuTrialRoute} from './saju-trial-routes.mjs';
 import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
 import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
 // Single myeongha Worker: static assets, existing web Member Auth and
@@ -161,6 +162,11 @@ export default {
         malformedApiRoot(url.pathname)) {
       return sealedRuntime.fetch(request, env, ctx);
     }
+    const trial = await serveSajuTrialRoute(request, {
+      asset: (req) => servePublicWebAssetV1(req, env, ctx),
+      api: (req) => apiRuntime.fetch(req, env, ctx),
+    });
+    if (trial !== null) return withWorkerVersion(trial,env);
     // Retired public personal-preview route. Keep calculation and historical
     // owner-specific reports untouched and deny before Auth/DB/provider work.
     if (url.pathname === '/api/me/saju/preview-reading' ||
