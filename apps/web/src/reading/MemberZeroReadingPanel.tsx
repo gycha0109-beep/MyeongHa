@@ -3,11 +3,13 @@ import {getActiveBearer,PRODUCT_AUTH_STORAGE_V1,readMemberSession} from '../../p
 import {getEditorialProductV2} from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import type {NarrativeReaderSection} from '../../../../packages/api-client/src/saju-narrative-surface.js';
 import {PremiumReportReader} from './PremiumReportReader.js';
+import {directTrialHeaders} from './direct-trial-access.js';
 
 type Report={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';sections?:NarrativeReaderSection[];pdfAvailable?:true};
 const allowed=new Set(['wealth.base','business.base','romance.base']);
 export function MemberZeroReadingPanel({readingId}:{readingId:string}){
- const url='/api/saju/narrative/member-order/'+encodeURIComponent(readingId);
+ const trial=typeof window!=='undefined'&&window.location.pathname==='/reading-trial-detail.html';
+ const url=(trial?'/api/saju/trial/member-order/':'/api/saju/narrative/member-order/')+encodeURIComponent(readingId);
  const [state,setState]=useState<{owner:string;report:Report}|null>(null);
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
@@ -26,7 +28,7 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
     try{
      const bearer=await getActiveBearer();
      if(bearer?.kind!=='member'||actor()!==start)return;
-     const r=await fetch(url,{headers:{authorization:'Bearer '+bearer.token},cache:'no-store'});
+     const r=await fetch(url,{headers:{authorization:'Bearer '+bearer.token,...(trial?directTrialHeaders():{})},cache:'no-store'});
      const value=await r.json() as Report;
      if(disposed||actor()!==start)return;
      if(!r.ok||!allowed.has(value.productId)||value.readingId!==readingId||
@@ -51,7 +53,7 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
   const owner=actor();if(!owner||busy||report?.phase!=='ready')return;setBusy(true);setNotice('');
   try{
    const bearer=await getActiveBearer();if(bearer?.kind!=='member'||actor()!==owner)return;
-   const r=await fetch(url+'/pdf',{headers:{authorization:'Bearer '+bearer.token},cache:'no-store'});
+   const r=await fetch(url+'/pdf',{headers:{authorization:'Bearer '+bearer.token,...(trial?directTrialHeaders():{})},cache:'no-store'});
    if(!r.ok||r.headers.get('content-type')!=='application/pdf')throw Error();
    const data=await r.blob();if(actor()!==owner||document.visibilityState!=='visible')return;
    const objectUrl=URL.createObjectURL(data),a=document.createElement('a');a.href=objectUrl;a.download='myeongha-reading.pdf';a.click();
@@ -63,6 +65,6 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
   title={getEditorialProductV2(report.productId).title} productId={report.productId} status="ready"
   sections={report.sections} notice={notice||undefined} busy={busy}
   actions={report.pdfAvailable===true?<button type="button" className="pr-pdf" disabled={busy} onClick={()=>void pdf()}>PDF 다운로드</button>:null}/>;
- return <section className="saju-design-products" aria-label="사주 해설"><a href="reading.html">← 내 사주로 돌아가기</a>
+ return <section className="saju-design-products" aria-label="사주 해설"><a href={trial?"reading-trial.html":"reading.html"}>← 내 사주로 돌아가기</a>
   <p role="status">{notice||(report?.phase==='held'?'해설 발급을 확인 중입니다.':report?'해설을 준비 중입니다.':'해설을 확인 중입니다.')}</p></section>;
 }

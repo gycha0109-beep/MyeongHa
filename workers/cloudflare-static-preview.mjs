@@ -116,7 +116,7 @@ export function handleCloudflareStaticPreviewRequest(request) {
 }
 
 const cloudflareRuntime = {
-  async fetch(request, bindings, route, options) {
+  async fetch(request, bindings, route) {
     const url = new URL(request.url);
     // One emergency flag disables Auth/DB/Saju without contacting a provider
     // or acquiring a connection. Chat stays behind its independent 503 fence.
@@ -164,7 +164,7 @@ const cloudflareRuntime = {
       if (approvedAuthResponse !== null) return approvedAuthResponse;
       const approvedCalculationResponse = await tryHandleCloudflareApprovedSajuCalculationV1(request, bindings, route);
       if (approvedCalculationResponse !== null) return approvedCalculationResponse;
-      const approvedPreviewReadingResponse = await tryHandleCloudflareApprovedSajuPreviewReadingV1(request, bindings, route, options?.directSajuTrial===true);
+      const approvedPreviewReadingResponse = await tryHandleCloudflareApprovedSajuPreviewReadingV1(request, bindings, route);
       if (approvedPreviewReadingResponse !== null) return approvedPreviewReadingResponse;
       const walletResponse = await tryHandleCloudflareChatCreditWalletV1(request, bindings, route);
       if (walletResponse !== null) return walletResponse;
@@ -190,13 +190,13 @@ const cloudflareRuntime = {
 };
 
 export default {
-  fetch(request, bindings, options) {
+  fetch(request, bindings) {
     const route = matchCloudflareApiRoute(new URL(request.url).pathname);
-    if (route === null) return cloudflareRuntime.fetch(request, bindings, route, options);
+    if (route === null) return cloudflareRuntime.fetch(request, bindings, route);
     return executeSecurityObservedRequestV1({
       request,
       routeId: route.id,
-      execute: () => cloudflareRuntime.fetch(request, bindings, route, options),
+      execute: () => cloudflareRuntime.fetch(request, bindings, route),
     });
   },
 };

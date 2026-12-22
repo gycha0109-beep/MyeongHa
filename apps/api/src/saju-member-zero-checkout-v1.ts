@@ -14,6 +14,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
  // There is intentionally no default, test key, or environment-only bypass.
  issuerReady:(productId:string)=>Promise<boolean>;
  wakeIssuer:()=>Promise<boolean>;
+ directTrial?: boolean;
 }):NarrativeCheckoutPortV1{
  return {async purchase(identity,selection){
   if(!identity||typeof identity!=='object'||!('kind' in identity)||identity.kind!=='member'||
@@ -33,6 +34,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
      const birth=profiles[0]?.revision;
      if(!birth||!UUID.test(birth))return {kind:'birth_required' as const};
      const {rows}=await client.query<{reading_id:string;product_id:string;phase:string;amount_krw:number}>(
+      input.directTrial?'select * from public.cmd_saju_direct_trial_checkout_v1($1::uuid,$2::uuid,$3::text)':
       'select * from public.cmd_saju_member_zero_checkout_v1($1::uuid,$2::uuid,$3::text)',[id,birth,selection.productId]);
      if(rows.length===0)return {kind:'unavailable' as const};
      const row=rows[0];

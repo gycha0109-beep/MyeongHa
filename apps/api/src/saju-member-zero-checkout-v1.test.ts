@@ -2,18 +2,18 @@ import {describe,expect,it,vi} from 'vitest';
 import {createSajuMemberZeroCheckoutV1} from './saju-member-zero-checkout-v1.js';
 import {handleSajuNarrativeServiceHttpV1} from './saju-narrative-service-http-v1.js';
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const setup=({ready=true,revision=id(3),amount=0,rows=true,phase='queued'}={})=>{
+const setup=({ready=true,revision=id(3),amount=0,rows=true,phase='queued',directTrial=false}={})=>{
  const calls:string[]=[];
  const query=vi.fn(async(sql:string)=>{
   calls.push(sql);
   if(sql.includes('begin_member_subject_context'))return {rows:[{subjectId:id(2),subjectKind:'member'}]};
   if(sql.includes('qry_self_birth_profile'))return {rows:[{revision}]};
-  if(sql.includes('cmd_saju_member_zero_checkout'))return {rows:rows?[{reading_id:id(4),product_id:'wealth.base',phase,amount_krw:amount}]:[]};
+  if(sql.includes('cmd_saju_member_zero_checkout')||sql.includes('cmd_saju_direct_trial_checkout'))return {rows:rows?[{reading_id:id(4),product_id:'wealth.base',phase,amount_krw:amount}]:[]};
   return {rows:[]};
  });
  const release=vi.fn(),wake=vi.fn(async()=>{calls.push('WAKE');return true;});
  const issuerReady=vi.fn(async()=>ready);
- const checkout=createSajuMemberZeroCheckoutV1({pool:{connect:async()=>({query,release}) as never},issuerReady,wakeIssuer:wake});
+ const checkout=createSajuMemberZeroCheckoutV1({pool:{connect:async()=>({query,release}) as never},issuerReady,wakeIssuer:wake,directTrial});
  const valid={kind:'member',verifiedAuthUserId:id(1)};
  const run=(body:object,identity:unknown=valid)=>handleSajuNarrativeServiceHttpV1(new Request('https://myeongha.invalid/api/saju/narrative/checkout',{
   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chargeMode:'zero-krw',...body}),
@@ -55,6 +55,13 @@ describe('ordinary member temporarily receives a real 0 KRW quote',()=>{
   expect(x.query).toHaveBeenCalledWith(expect.stringContaining('cmd_saju_member_zero_checkout'),[id(2),id(3),'wealth.base']);
   expect(x.calls.slice(-2)).toEqual(['COMMIT','WAKE']);
   expect(r.headers.get('cache-control')).toContain('no-store');
+ });
+ it('uses the separate trial transaction without changing ordinary checkout',async()=>{
+  const x=setup({directTrial:true}); const r=await x.run({productId:'wealth.base'});
+  expect(r.status).toBe(200);
+  expect(x.query).toHaveBeenCalledWith(expect.stringContaining('cmd_saju_direct_trial_checkout'),[id(2),id(3),'wealth.base']);
+  expect(x.calls.some(s=>s.includes('cmd_saju_member_zero_checkout'))).toBe(false);
+  expect(x.calls.slice(-2)).toEqual(['COMMIT','WAKE']);
  });
  it('does not accept client amount or an invitation field',async()=>{
   const x=setup();

@@ -49,17 +49,19 @@ export function createMemberZeroIssuerControlV1(service,now=Date.now){
  }};
 }
 
-export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
+export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings,{directTrial=false}={}){
  const url=new URL(request.url),order=url.search===''&&/^\/api\/saju\/narrative\/member-order\/([a-f0-9-]{36})(\/pdf)?$/u.exec(url.pathname);
  const library=url.search===''&&url.pathname==='/api/saju/narrative/member-orders';
  const route=order||library?'read':memberZeroRouteV1(url);
  // Default and kill-switch leave the existing site's routing as it was.
- if(route===null||bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract||isCloudflareSajuKilledV1(bindings))return null;
+ if(route===null||(!directTrial&&bindings?.MYEONGHA_CLOUDFLARE_MEMBER_ZERO_MODE!==contract)||isCloudflareSajuKilledV1(bindings))return null;
  const origin=approvedCloudflareAuthOriginV1(request,bindings);
  if(!origin||!approvedCloudflareStage5HandoffV1(bindings,origin,false))return off();
  if(route==='checkout'&&request.method==='POST'&&!approvedCloudflareSameOriginPostV1(request,origin))return off();
  let service=bindings?.MYEONGHA_MEMBER_ZERO_ISSUER_CONTROL;
- if(route!=='read'&&bindings?.MYEONGHA_MEMBER_ZERO_CONTROL_TRANSPORT!==undefined){
+ if(route!=='read'&&directTrial){
+  try{service=createMemberZeroExistingSajuTransportV1({...bindings,MYEONGHA_MEMBER_ZERO_CONTROL_TRANSPORT:'existing-saju-https-v1'},fetch,{directTrial:true});}catch{return unavailable();}
+ }else if(route!=='read'&&bindings?.MYEONGHA_MEMBER_ZERO_CONTROL_TRANSPORT!==undefined){
   try{
    if(service!==undefined)return unavailable();
    service=createMemberZeroExistingSajuTransportV1(bindings);
@@ -88,7 +90,7 @@ export async function tryHandleCloudflareSajuMemberZeroV1(request,bindings){
   const rewritten=new Request(new URL('/api/saju/narrative/'+route,origin),request);
   return await handleSajuNarrativeServiceHttpV1(rewritten,{
    identityVerifier,
-   zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake}),
+   zeroCheckout:createSajuMemberZeroCheckoutV1({pool:delegatedPool,issuerReady:ctl.ready,wakeIssuer:ctl.wake,directTrial}),
    zeroCheckoutProducts:ctl.list,
   });
  }catch{return unavailable();}finally{try{await pool?.close();}catch{/* transaction already decided */}}

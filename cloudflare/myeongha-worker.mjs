@@ -164,7 +164,8 @@ export default {
     }
     const trial = await serveSajuTrialRoute(request, {
       asset: (req) => servePublicWebAssetV1(req, env, ctx),
-      api: (req) => apiRuntime.fetch(req, env, {directSajuTrial:true}),
+      accessKey: env.MYEONGHA_DIRECT_TRIAL_KEY,
+      api: (req) => tryHandleCloudflareSajuMemberZeroV1(req, env, {directTrial:true}),
     });
     if (trial !== null) return withWorkerVersion(trial,env);
     // Retired public personal-preview route. Keep calculation and historical

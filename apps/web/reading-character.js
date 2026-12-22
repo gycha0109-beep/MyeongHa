@@ -103,7 +103,7 @@ const SAJU_PREVIEW_READING_ENDPOINT = trialPage ? '/api/saju/trial/reading' : '/
 const OFFICIAL_READING_RECORD_ENDPOINT = '/api/readings';
 const PREVIEW_NOTICE_SECTION_TITLE = '프리뷰 안내';
 const STRUCTURE_PREFIX = '근거 구조:';
-const previewEligible = trialPage && persistedReadingHandoff.state === 'none' && engineRequest?.state === 'ready' && new Set(['직업운', '재물운', '연애운', '사업운']).has(engineRequest.readingText);
+const previewEligible = false;
 
 const root = document.body;
 const routeState = document.querySelector('[data-reading-route-state]');

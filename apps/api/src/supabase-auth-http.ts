@@ -40,6 +40,8 @@ const ALLOWED_AUTH_NEXT_PAGES = new Set([
   'hall.html',
   'reading.html',
   'reading-detail.html',
+  'reading-trial.html',
+  'reading-trial-detail.html',
   'chat-hub.html',
   'chat.html',
   'records.html',
