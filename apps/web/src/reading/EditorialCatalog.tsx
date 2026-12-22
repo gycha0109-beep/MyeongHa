@@ -28,12 +28,18 @@ const standalone:Record<string,{color:string;copy:string;glyph:string}>={
  year:{color:'#c5a36a',copy:'올해의 전체 흐름과 주요 시기',glyph:'歲'},
  month:{color:'#a99bc8',copy:'이달의 흐름과 생활 방향',glyph:'月'},
 };
+const trialTopics: Readonly<Record<string,string>> = Object.freeze({
+ 'wealth.base':'money', 'business.base':'business', 'career.base':'career', 'romance.base':'love',
+});
+const onTrialPage=()=>typeof window!=='undefined'&&window.location.pathname==='/reading-trial.html';
 function Outline({product:p}:{product:EditorialProductV2}){
  return <ol className="editorial-outline">{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
 }
 function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[];direct?:boolean}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [active,setActive]=useState<string|null>(null);
+ const trial=onTrialPage();
+ const trialHref=trial&&trialTopics[p.id]?'reading-trial-detail.html?topic='+trialTopics[p.id]:null;
  const localReview=narrativeRehearsal.manualReview===true;
  const posting=useRef(false);
  const [opening,setOpening]=useState(false);
@@ -89,7 +95,7 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
       <div className="editorial-detail-copy"><h2 id={titleId}>{p.title}</h2><p className="editorial-detail-reader">{reader?.name??p.character}</p><p>{theme.copy}</p><small>{scope(p)}</small></div>
       {reader&&<img src={reader.portrait} alt="" loading="lazy" decoding="async"/>}
      </div>
-     <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview?setActive(p.id):void enter()}>{localReview?"테스트 결제":direct?"결제하기":"판매 준비 중"}</button><small>{localReview?"실제 카드 청구 없이 검수합니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small>{entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}</section>
+     <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled={opening||(trial?!trialHref:(!localReview&&!direct))} onClick={()=>trialHref?window.location.assign(trialHref):localReview?setActive(p.id):void enter()}>{trial?(trialHref?'해설 보기':'체험 준비 중'):localReview?"테스트 결제":direct?"결제하기":"판매 준비 중"}</button><small>{trial?(trialHref?'결제 없이 실제 사주 풀이를 확인합니다.':'현재 이 상품은 체험할 수 없습니다.'):localReview?"실제 카드 청구 없이 검수합니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small>{entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}</section>
      <details ref={outline} className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
      {additional.length>0&&<details ref={additions} className="editorial-detail-addons">
       <summary>추가 해설 <span>{additional.length}종</span></summary>
@@ -104,7 +110,7 @@ function Card({product:p,additional=[],direct=false}:{product:EditorialProductV2
 export function EditorialCatalog(){
  const [direct,setDirect]=useState<readonly string[]>([]);
  useEffect(()=>{
-  if(narrativeRehearsal.manualReview)return;
+  if(narrativeRehearsal.manualReview||onTrialPage())return;
   const ctrl=new AbortController();
   void (async()=>{
    try{
@@ -119,7 +125,7 @@ export function EditorialCatalog(){
  },[]);
  const base=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base'), deep=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='deep'), separate=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='separate');
  return <div className="editorial-catalog" data-local-catalog-review={narrativeRehearsal.manualReview?true:undefined}>
-  <div className="editorial-catalog-intro"><p>당신의 삶을 더 깊이, 더 구체적으로 해석하는 전문 해설서입니다.</p><span className="editorial-sale-badge">{narrativeRehearsal.manualReview?"ⓘ 테스트 결제 가능":"ⓘ 지금은 판매 준비 중입니다."}</span></div>
+  <div className="editorial-catalog-intro"><p>당신의 삶을 더 깊이, 더 구체적으로 해석하는 전문 해설서입니다.</p><span className="editorial-sale-badge">{onTrialPage()?'ⓘ 개인 사주 체험':narrativeRehearsal.manualReview?"ⓘ 테스트 결제 가능":"ⓘ 지금은 판매 준비 중입니다."}</span></div>
   <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
   <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)}/>)}</div></section>
   <p className="editorial-retention-note">표시 가격은 판매 예정가입니다. 신규 해설서는 발급 완료일부터 1년간 온라인 보관되며 PDF를 무료로 다운로드할 수 있습니다.</p>

@@ -97,11 +97,13 @@ const reader = readerCatalog[presentationReaderHint];
 const route = resolveReadingDetailRoute(params);
 const engineRequest = route.valid ? resolveSajuButtonEngineRequest(route) : null;
 const currentYear = new Date().getFullYear();
-const SAJU_PREVIEW_READING_ENDPOINT = '/api/me/saju/preview-reading';
+const trialPage = window.location.pathname === '/reading-trial-detail.html';
+const trialHubHref = trialPage ? 'reading-trial.html' : 'reading.html';
+const SAJU_PREVIEW_READING_ENDPOINT = trialPage ? '/api/saju/trial/reading' : '/api/me/saju/preview-reading';
 const OFFICIAL_READING_RECORD_ENDPOINT = '/api/readings';
 const PREVIEW_NOTICE_SECTION_TITLE = '프리뷰 안내';
 const STRUCTURE_PREFIX = '근거 구조:';
-const previewEligible = false;
+const previewEligible = trialPage && persistedReadingHandoff.state === 'none' && engineRequest?.state === 'ready' && new Set(['직업운', '재물운', '연애운', '사업운']).has(engineRequest.readingText);
 
 const root = document.body;
 const routeState = document.querySelector('[data-reading-route-state]');
@@ -111,6 +113,9 @@ const stateTitle = document.querySelector('[data-reading-state-title]');
 const stateCopy = document.querySelector('[data-reading-state-copy]');
 const backLink = document.querySelector('[data-reading-back-link]');
 const routeAction = document.querySelector('[data-reading-route-action]');
+if (trialPage) {
+  document.querySelectorAll('a[href="reading.html"]').forEach(link => {link.setAttribute('href',trialHubHref);});
+}
 
 root.dataset.reader = presentationReaderHint;
 root.dataset.readerSelection = params.has('reader') || params.has('character') ? 'explicit' : 'default';
@@ -384,7 +389,7 @@ function renderPreviewFailure(title, copy, state = 'preview_unavailable', retrya
   if (stateTitle) stateTitle.textContent = title;
   if (stateCopy) stateCopy.textContent = copy;
   if (state === 'preview_requires_profile' && routeAction) {
-    routeAction.setAttribute('href', previewSetupHrefV1(params));
+    routeAction.setAttribute('href', trialPage ? trialHubHref : previewSetupHrefV1(params));
     routeAction.textContent = '출생정보 입력 후 이 사주 읽기 보기 →';
   } else if (retryable && routeAction) {
     routeAction.href = window.location.href;
@@ -774,10 +779,10 @@ function activatePreviewReading(preview) {
     // Saju Preview has no server-authoritative Reader identity. Do not promote
     // the presentation Reader hint into Chat character authority or a stored
     // Reading-to-Chat continuation claim. General Chat remains independently selectable.
-    if (chatLink) chatLink.setAttribute('href', 'reading.html');
+    if (chatLink) chatLink.setAttribute('href', trialHubHref);
     if (recordsLink) {
       // A live Preview does not create a persisted Official Reading.
-      recordsLink.setAttribute('href', isStoredRecord ? 'records.html?tab=saju' : 'reading.html');
+      recordsLink.setAttribute('href', isStoredRecord ? 'records.html?tab=saju' : trialHubHref);
     }
     if (recordsLinkLabel) {
       recordsLinkLabel.textContent = readingSceneProgressV1(activeIndex, steps.length, {
