@@ -1,4 +1,5 @@
 import { handleCurrentSubjectSajuCalculationRequestV1 } from './current-subject-saju-calculation-http.js';
+import {createSajuCalculationCacheV1} from './saju-calculation-cache-v1.js';
 import type { SajuAbuseAdmissionGateV1 } from './saju-abuse-admission-http.js';
 import { PostgresSajuAbuseAdmissionPortV1 } from './postgres-saju-abuse-admission.js';
 import type { PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
@@ -92,6 +93,9 @@ export function createProductionCurrentSubjectSajuCalculationRuntimeV1(
     ...(input.sajuFetchImpl === undefined ? {} : { fetchImpl: input.sajuFetchImpl }),
   });
 
+  const engineRelease=input.env.MYEONGHA_SAJU_CALCULATION_CACHE_RELEASE;
+  const calculationCache=engineRelease?createSajuCalculationCacheV1({pool:poolLease.pool,engineRelease,secret:userDataConfig.guestFingerprintSecret}):undefined;
+
   return Object.freeze({
     async handleRequest(requestInput: ProductionCurrentSubjectSajuCalculationRequestV1) {
       const observedIdentityEvidenceVerifier = createSajuAbuseObservedIdentityVerifierV1({
@@ -111,6 +115,7 @@ export function createProductionCurrentSubjectSajuCalculationRuntimeV1(
         identityEvidenceVerifier: observedIdentityEvidenceVerifier,
         pool: poolLease.pool,
         sajuAdapter,
+        ...(calculationCache===undefined?{}:{calculationCache}),
         ...(sajuAbuseAdmission === undefined ? {} : { sajuAbuseAdmission }),
       });
 
