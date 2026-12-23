@@ -4,7 +4,7 @@ export const CUSTOMER_EDITORIAL_MODEL='deepseek/deepseek-v4.1-flash-1017';
 const CONTEXT_LIMIT=1048576;
 // A conservative byte-based upper bound, including schema and protocol overhead.
 function promptBound(input:{system:string;user:string}){return Buffer.byteLength(input.system,'utf8')+Buffer.byteLength(input.user,'utf8')+Buffer.byteLength(JSON.stringify(structuredFormat(input.user)),'utf8')+4096;}
-type Config={apiKey:string;budgetMicroUsd:number;timeoutMs?:number;transport?:typeof fetch;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
+type Config={apiKey:string;budgetMicroUsd:number;timeoutMs?:number;transport?:typeof fetch;captureRaw?:(raw:string)=>void;observe:(result:{model:string;costMicroUsd:number;promptHash:string})=>void};
 function ensure(ok:unknown,code:string):asserts ok{if(!ok)throw Error(code)}
 export function structuredFormat(user:string){
  const p=JSON.parse(user);
@@ -21,7 +21,7 @@ export function structuredFormat(user:string){
  const prose={summary:string,keyPoint:string,reflectionQuestion:string,paragraphs:array(string),...(p.chapterBasis===true?{basis:string}:{})};
  const schema=isNotes?object({notes:array(object({evidenceIds:citations,text:string}))}):keyed
   ?object({sectionsById:object(Object.fromEntries(sections.map((s:{id:string;evidenceIds:string[];monthOutline?:string[]})=>{
-    const monthly=s.monthOutline?.length?{monthlyReadings:object(Object.fromEntries(s.monthOutline.map(m=>[m,string])))}:{};
+    const monthly=s.monthOutline?.length?{monthlyReadings:array(object({month:{type:'string',enum:s.monthOutline},reading:string}))}:{};
     const ids=[...new Set(s.evidenceIds)];
     return [s.id,object({...prose,...monthly,evidenceIds:ids.length?array({type:'string',enum:ids}):{...array(string),maxItems:0}})];
    })))})
@@ -42,11 +42,18 @@ export function normalizeEditorialProviderOutput(user:string,raw:unknown):unknow
   const section=keyed[id];
   ensure(section&&typeof section==='object'&&!Array.isArray(section)&&!Object.hasOwn(section,'id'),'EDITORIAL_OUTPUT_OUTLINE');
   const {monthlyReadings,...unchanged}=section as Record<string,unknown>;
-  if(!monthOutline?.length){ensure(monthlyReadings===undefined,'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');return {...unchanged,id};}
-  const monthMap=monthlyReadings as Record<string,unknown>|null;
-  ensure(monthMap&&typeof monthMap==='object'&&!Array.isArray(monthMap)&&Object.keys(monthMap).length===monthOutline.length&&monthOutline.every(m=>Object.hasOwn(monthMap,m)&&typeof monthMap[m]==='string')&&Array.isArray(unchanged.paragraphs),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+  if(!monthOutline?.length)return {...unchanged,id};
+  ensure(Array.isArray(unchanged.paragraphs),'EDITORIAL_OUTPUT_SECTION');
+  // Accept empty/partial monthly output as well as the older keyed wire. Use the
+  // approved month outline for headings; never fabricate a missing reading.
+  const monthMap=new Map<string,string[]>();
+  const entries=Array.isArray(monthlyReadings)?monthlyReadings.flatMap(v=>v&&typeof v==='object'?[[v.month,v.reading]]:[]):monthlyReadings&&typeof monthlyReadings==='object'?Object.entries(monthlyReadings):[];
+  for(const [month,reading] of entries){
+   if(typeof month!=='string'||typeof reading!=='string'||!monthOutline.includes(month)||!reading.trim())continue;
+   const bodies=monthMap.get(month)??[];bodies.push(reading.trim());monthMap.set(month,bodies);
+  }
   return {...unchanged,id,paragraphs:[...unchanged.paragraphs,...monthOutline.map(month=>{
-   const body=(monthMap[month] as string).trim();
+   const body=monthMap.get(month)?.join('\n\n');
    return body?month+' — '+body:month;
   })]};
  })};
@@ -79,8 +86,12 @@ function createBoundedOpenRouterEditorialProvider(config:Config,memberZero=false
   ensure(response.ok&&response.body&&response.headers.get('content-type')?.toLowerCase().includes('application/json'),'EDITORIAL_PROVIDER_HTTP_FAILURE');
   const reader=response.body.getReader(),chunks:Uint8Array[]=[];
   let size=0;
-  try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>2_000_000){await reader.cancel();throw Error('EDITORIAL_PROVIDER_RESPONSE_LIMIT')}chunks.push(next.value)}}finally{reader.releaseLock()}
-  const result=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
+  try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>2_000_000){await reader.cancel();throw Error('EDITORIAL_PROVIDER_RESPONSE_LIMIT')}chunks.push(next.value)}}catch(error){config.captureRaw?.(Buffer.concat(chunks).toString('utf8'));throw error;}finally{reader.releaseLock()}
+  const envelope=Buffer.concat(chunks,size).toString('utf8');
+  let result;
+  try{result=JSON.parse(envelope)}catch{config.captureRaw?.(envelope);throw Error('EDITORIAL_PROVIDER_JSON_PARSE')}
+  const content=result?.choices?.[0]?.message?.content;
+  config.captureRaw?.(typeof content==='string'?content:envelope);
   const cost=result?.usage?.cost;
   ensure(result?.model===model&&typeof cost==='number'&&Number.isFinite(cost)&&cost>=0,'EDITORIAL_PROVIDER_USAGE_INVALID');
   const costMicroUsd=Math.ceil(cost*1_000_000);
@@ -88,7 +99,9 @@ function createBoundedOpenRouterEditorialProvider(config:Config,memberZero=false
   config.observe({model,costMicroUsd,promptHash:input.promptHash});
   ensure(spent<=config.budgetMicroUsd,'EDITORIAL_PROVIDER_BUDGET_EXCEEDED');
   ensure(Array.isArray(result.choices)&&result.choices.length===1&&result.choices[0]?.finish_reason==='stop'&&typeof result.choices[0]?.message?.content==='string','EDITORIAL_PROVIDER_INCOMPLETE');
-  return normalizeEditorialProviderOutput(input.user,JSON.parse(result.choices[0].message.content));
+  ensure(content.trim(),'EDITORIAL_OUTPUT_EMPTY');
+  let parsed:unknown;try{parsed=JSON.parse(content)}catch{throw Error('EDITORIAL_PROVIDER_JSON_PARSE')}
+  return normalizeEditorialProviderOutput(input.user,parsed);
  }
  return async input=>{
   ensure(!dispatched,'EDITORIAL_PROVIDER_ALREADY_DISPATCHED');

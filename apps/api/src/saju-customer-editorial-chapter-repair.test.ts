@@ -30,7 +30,10 @@ describe('chapter-locked editorial writing',()=>{
   expect(result.sections[0]?.paragraphs[2]).toBe('2027년 2월 — 계약 조항을 먼저 살펴보세요.');
   expect(result.sections[0]?.paragraphs.at(-1)).toBe('2027년 12월');
   const incomplete={...map};delete incomplete['2027년 3월'];
-  expect(()=>normalizeEditorialProviderOutput(input,{sectionsById:{'business.time':{paragraphs:[],monthlyReadings:incomplete}}})).toThrow('EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+  const partial=normalizeEditorialProviderOutput(input,{sectionsById:{'business.time':{paragraphs:[],monthlyReadings:incomplete}}});
+  expect(partial).toMatchObject({sections:[{paragraphs:months.map((m,i)=>i===1?m+' — 계약 조항을 먼저 살펴보세요.':m)}]});
+  const repeated=normalizeEditorialProviderOutput(input,{sectionsById:{'business.time':{paragraphs:[],monthlyReadings:[{month:months[0],reading:'같은 흐름입니다.'},{month:months[1],reading:'같은 흐름입니다.'}]}}});
+  expect(repeated).toMatchObject({sections:[{paragraphs:[months[0]+' — 같은 흐름입니다.',months[1]+' — 같은 흐름입니다.',...months.slice(2)]}]});
  });
  it('gives the writer plain-language evidence without mutating dates, status or original source IDs',()=>{
   const row={claimId:'verified-1',state:'conditional',from:'2027-06-05T05:00:00+09:00',pillar:'병오',paragraphs:['시주 천간의 갑 편재와 연주의 편인이 작용합니다.','세운에서 해당 국소 작용이 나타납니다.']};
