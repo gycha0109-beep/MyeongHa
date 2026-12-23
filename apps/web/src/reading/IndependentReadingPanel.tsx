@@ -1,3 +1,4 @@
+import { bindPersonalReadLifecycle } from './personal-read-lifecycle.js';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {MyeongHaApiClientV1} from '../../../../packages/api-client/src/http.js';
 import {type IndependentNarrativePort,type IndependentProductId,type IndependentOwnedItem,type IndependentOptions} from '../../../../packages/api-client/src/saju-independent-editorial-surface.js';
@@ -31,7 +32,11 @@ export function IndependentReadingPanel({port,mode,productId,readingId,birthRead
    if(mode==='reader'&&item?.status==='ready'&&!item.retention?.expired){const content=await port.read(api,bearer.token,item);if(current())setSections(content)}
   }catch{if(current()){setRows([]);setSections(null);setState('error')}}
  },[port,mode,productId,readingId]);
- useEffect(()=>{void reload();const change=()=>void reload(),visibility=()=>{if(document.visibilityState==='visible')change();else{epoch.current++;setRows([]);setSections(null);setOptions(null);setState('loading')}};window.addEventListener('storage',change);window.addEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent,change);window.addEventListener('focus',change);window.addEventListener('pageshow',change);document.addEventListener('visibilitychange',visibility);return()=>{epoch.current++;window.removeEventListener('storage',change);window.removeEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent,change);window.removeEventListener('focus',change);window.removeEventListener('pageshow',change);document.removeEventListener('visibilitychange',visibility)}},[reload]);
+ useEffect(()=>bindPersonalReadLifecycle({
+  reload:reload,clear:()=>{epoch.current++;setRows([]);setSections(null);setOptions(null);setState('loading')},
+  currentKey:()=>{const current=readMemberSession();return current?.user?.id?current.user.id+':'+current.accessToken:null},
+  authEvent:PRODUCT_AUTH_STORAGE_V1.changedEvent,storageKey:PRODUCT_AUTH_STORAGE_V1.memberSession,
+ }),[reload]);
  const active=rows.some(r=>narrativeActiveJob(r.status));
  useEffect(()=>{if(!active||busy)return;const timer=window.setTimeout(()=>void reload(),5000);return()=>window.clearTimeout(timer)},[active,busy,rows,reload]);
  useEffect(()=>{if(mode!=='reader'||!selected||selected.status!=='ready'||selected.retention?.expired)return;const owner=readMemberSession()?.user?.id,n=epoch.current;let pending=false;const timer=window.setInterval(async()=>{if(pending||document.visibilityState!=='visible')return;pending=true;try{const bearer=await getActiveBearer();if(!owner||readMemberSession()?.user?.id!==owner||bearer?.kind!=='member')throw Error('OWNER_CHANGED');const items=await port.library(new MyeongHaApiClientV1({origin:location.origin}),bearer.token);if(n===epoch.current&&!items.some(x=>x.readingId===selected.readingId&&x.productId===selected.productId&&x.jobId===selected.jobId&&x.status==='ready'&&!x.retention?.expired))void reload()}catch{if(n===epoch.current){setSections(null);setRows([]);setState('error')}}finally{pending=false}},10000);return()=>window.clearInterval(timer)},[selected,mode,port,reload]);
