@@ -17,12 +17,11 @@ describe('Home Golden Master showcase structure', () => {
       '요즘, 무엇이 가장',
       '궁금하세요?',
       '사주 관심 주제',
-      '직업 · 커리어',
-      '재물',
-      '연애 · 관계',
-      '당신의 이야기를',
-      '지금, 확인해 보세요',
-      '이번 달 사주 읽기',
+      '나에게 필요한 해설',
+      '내 사주 확인하기',
+      '내 해설서 보관함',
+      '일상 속 명하',
+      '이번 달 사주 해설',
     ]) {
       expect(homeSource).toContain(label);
     }
@@ -30,9 +29,9 @@ describe('Home Golden Master showcase structure', () => {
     expect(homeSource).not.toContain('전체 사주');
     expect(homeSource).not.toContain('mhx-recent-card');
     expect(homeSource).not.toContain('최근 이야기');
-    expect(homeSource).toContain('사주 해설 상품');
-    expect(homeSource).toContain('resolveReadingAvailabilityV1(topic.href).label');
-    expect(homeSource).toContain('전문 해설 둘러보기');
+    expect(homeSource).toContain('전체 해설 보기');
+    expect(homeSource).toContain('className="mhx-sale-status">판매 준비 중');
+    expect(homeSource).toContain("readingProductHref({view:'detail',product:id})");
     expect(homeSource).not.toContain('이달의 운세 전체보기');
     expect(homeSource).not.toContain('오늘의 흐름은 사주 화면에서 직접 펼쳐볼 수 있습니다.');
     expect(homeSource).toContain('golden-master.css');

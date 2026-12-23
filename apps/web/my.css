@@ -436,3 +436,4 @@ html[data-theme="dark"] .my-settings-section::before { opacity: .07; }
 .my-shared-memory-actions button:hover:not(:disabled) { border-color: var(--my-wine); }
 .my-shared-memory-actions button:disabled { opacity: .5; cursor: not-allowed; }
 .my-shared-memory-error { color: #a02c3f; font-weight: 650; }
+#my-birth-title {scroll-margin-top:112px}

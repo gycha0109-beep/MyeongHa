@@ -152,8 +152,8 @@ body.product-page .editorial-catalog .editorial-independent-grid .editorial-card
  box-shadow:0 20px 75px #0007;overflow:auto;overscroll-behavior:contain;
  font-family:var(--mh-sans,"Noto Sans KR",sans-serif);
 }
-.editorial-catalog [data-editorial-product="marriage.base"] > .editorial-detail-dialog {--detail-accent:#b98694}
-.editorial-catalog [data-editorial-product="wealth.base"] > .editorial-detail-dialog {--detail-accent:#829b86}
+.editorial-catalog :is([data-editorial-product="marriage.base"],[data-detail-product="marriage.base"]) > .editorial-detail-dialog {--detail-accent:#b98694}
+.editorial-catalog :is([data-editorial-product="wealth.base"],[data-detail-product="wealth.base"]) > .editorial-detail-dialog {--detail-accent:#829b86}
 html[data-theme="dark"] .editorial-catalog .editorial-detail-dialog {
  --detail-surface:#252527;--detail-base:#1a1b1c;--detail-header:#1c1e20;
  --detail-ink:#faf9f6;--detail-muted:#d2d7d3;--detail-line:#4b4e4d;

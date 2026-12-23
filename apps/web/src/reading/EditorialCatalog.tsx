@@ -1,4 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
+import { createPortal } from 'react-dom';
+import { editorialProductPresentation,editorialProductGlyph } from './editorial-product-presentation.js';
 import { narrativeRehearsal } from '../../../../packages/api-client/src/narrative-rehearsal.js';
 import { TrialCheckoutPanel } from './TrialCheckoutPanel.js';
 import { SajuPurchasePanel } from './SajuPurchasePanel.js';
@@ -8,28 +10,11 @@ import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import './editorial-catalog.css';
 import {directTrialHeaders} from './direct-trial-access.js';
-import {isMemberOrderReadingId,memberOrderReadingHref} from './reading-product-routes.js';
+import {isMemberOrderReadingId,memberOrderReadingHref,publicEditorialProductId} from './reading-product-routes.js';
 
 const price=getEditorialDisplayPriceKrwV2;
 const won=(p:EditorialProductV2)=>price(p).toLocaleString('ko-KR')+'원';
 const scope=(p:EditorialProductV2)=>p.route==='pair'?'두 사람의 명식 · 향후 12개월':p.id==='year'?'해당 연도':p.id==='month'?'해당 월':'원국·대운 및 향후 12개월';
-const themes:Record<string,{color:string;copy:string}> = {
- wealth:{color:'#c5a36a',copy:'재물을 얻고 지키는 흐름, 자신에게 맞는 자산의 방향'},
- business:{color:'#be7967',copy:'사업의 가능성과 운영, 적합한 시기와 확장 방향'},
- career:{color:'#829ab7',copy:'직업의 방향과 적성, 커리어의 성장과 전환'},
- academic:{color:'#a99bc8',copy:'학습 성향과 진로 선택, 학업의 성장 방향'},
- romance:{color:'#c78da3',copy:'인연의 흐름과 관계의 발전, 사랑의 방향'},
- marriage:{color:'#c6ae92',copy:'배우자와의 인연, 결혼의 흐름과 부부관계'},
- interpersonal:{color:'#83aa99',copy:'도움과 협력, 경쟁 속에서 읽는 관계의 흐름'},
- family:{color:'#bd9d75',copy:'가족과 가까운 인연, 관계의 지지와 부담'},
- health:{color:'#96ad86',copy:'생활의 균형과 건강 관리에 관한 전통 명리 해석'},
-};
-const standalone:Record<string,{color:string;copy:string;glyph:string}>={
- relationship:{color:'#83aa99',copy:'두 사람의 관계와 상호작용',glyph:'緣'},
- compatibility:{color:'#c78da3',copy:'두 사람의 궁합과 조화',glyph:'合'},
- year:{color:'#c5a36a',copy:'올해의 전체 흐름과 주요 시기',glyph:'歲'},
- month:{color:'#a99bc8',copy:'이달의 흐름과 생활 방향',glyph:'月'},
-};
 const onTrialPage=()=>typeof window!=='undefined'&&window.location.pathname==='/reading-trial.html';
 function Outline({product:p}:{product:EditorialProductV2}){
  return <ol className="editorial-outline" style={{'--detail-chapter-rows':Math.ceil(p.sections.length/2)} as CSSProperties}>{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
@@ -39,6 +24,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
  const [active,setActive]=useState<string|null>(null);
  const trial=onTrialPage();
  const localReview=narrativeRehearsal.manualReview===true;
+ const [publicLink]=useState(()=>!localReview&&!trial&&typeof window!=='undefined'&&location.pathname==='/reading.html'&&publicEditorialProductId(location.search)===p.id);
  const posting=useRef(false);
  const [opening,setOpening]=useState(false);
  const [entryMessage,setEntryMessage]=useState('');
@@ -63,8 +49,8 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
  const additions=useRef<HTMLDetailsElement>(null);
  const outline=useRef<HTMLDetailsElement>(null);
  const reader=findReaderPresentation(p.character);
- const theme=themes[p.domain??'']??standalone[p.id]??themes.wealth!;
- const glyph=standalone[p.id]?.glyph;
+ const theme=editorialProductPresentation(p);
+ const glyph=editorialProductGlyph(p.id);
  const titleId='editorial-detail-'+p.id.replaceAll('.','-');
  const open=(showAdditions=false)=>{
    const el=dialog.current;if(!el||el.open)return;
@@ -75,18 +61,8 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
    if(additions.current)additions.current.open=showAdditions;
  };
  useEffect(()=>{if(!localReview&&!trial)return;const q=new URLSearchParams(location.search);const id=q.get("product")??(q.get("specialty")?q.get("specialty")+".base":null);if(id===p.id||additional.some(a=>a.id===id)){open(id!==p.id);if(id)setActive(id);}},[localReview,trial,p.id]);
- return <article className="saju-editorial-card" data-editorial-product={p.id} style={{'--editorial-accent':theme.color} as CSSProperties}>
-   <button type="button" className="editorial-card-main" onClick={()=>open()} aria-label={p.title+' 상세 보기'}>
-    <div className="editorial-card-heading">
-     {p.kind==='base'&&reader?<img className="editorial-portrait" src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<><span className="editorial-symbol" aria-hidden="true">{glyph}</span><span className="editorial-glyph-watermark" aria-hidden="true">{glyph}</span></>}
-     <div className="editorial-heading-copy"><h3>{p.title}</h3><span className="editorial-byline">{reader?.name??p.character}</span></div>
-     <span className="editorial-card-arrow" aria-hidden="true">›</span>
-    </div>
-    <p className="editorial-description">{theme.copy}</p>
-    <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
-   </button>
-   <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
-   <dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+ useEffect(()=>{if(publicLink)open();},[publicLink]);
+ const detailDialog=<dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
      <div className="editorial-detail-visual" aria-hidden="true">
@@ -109,7 +85,20 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
      </div>
     </div>
 
-   </dialog>
+   </dialog>;
+ return <article className="saju-editorial-card" data-editorial-product={p.id} style={{'--editorial-accent':theme.color} as CSSProperties}>
+   <button type="button" className="editorial-card-main" onClick={()=>open()} aria-label={p.title+' 상세 보기'}>
+    <div className="editorial-card-heading">
+     {p.kind==='base'&&reader?<img className="editorial-portrait" src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<><span className="editorial-symbol" aria-hidden="true">{glyph}</span><span className="editorial-glyph-watermark" aria-hidden="true">{glyph}</span></>}
+     <div className="editorial-heading-copy"><h3>{p.title}</h3><span className="editorial-byline">{reader?.name??p.character}</span></div>
+     <span className="editorial-card-arrow" aria-hidden="true">›</span>
+    </div>
+    <p className="editorial-description">{theme.copy}</p>
+    <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
+   </button>
+   <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
+   {publicLink ? createPortal(<div className="editorial-catalog editorial-public-detail" style={{'--editorial-accent':theme.color} as CSSProperties}><div data-detail-product={p.id}>{detailDialog}</div></div>,document.body) : detailDialog}
+
  </article>;
 }
 export function EditorialCatalog(){

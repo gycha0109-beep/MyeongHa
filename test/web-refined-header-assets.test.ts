@@ -41,7 +41,7 @@ describe('shared refined header', () => {
     for (const page of routes) {
       const html = await read(page + '.html');
       const header = html.slice(html.indexOf('<header class="product-header'), html.indexOf('</header>'));
-      const controls = ['product-theme-toggle','product-icon-button','product-profile','ui-locale-picker'];
+      const controls = page==='hall' ? ['product-theme-toggle','product-profile','ui-locale-picker'] : ['product-theme-toggle','product-icon-button','product-profile','ui-locale-picker'];
       for (const item of controls) expect((header.match(new RegExp('class="' + item + '"','g')) ?? []).length).toBe(1);
       const positions = controls.map(item => header.indexOf('class="' + item + '"'));
       expect(positions.every((value,index) => value >= 0 && (index === 0 || value > positions[index-1]!))).toBe(true);
@@ -49,7 +49,8 @@ describe('shared refined header', () => {
       expect(header).not.toContain('product-report-link');
       expect(header).not.toContain('contact.html?report=content');
       expect(header).toContain('title="다크 모드"');
-      expect(header).toContain('title="알림"');
+      if(page==='hall') expect(header).not.toContain('product-icon-button');
+      else expect(header).toContain('title="알림"');
       expect(header).toContain('title="마이페이지"');
       expect(header).toContain('title="언어 변경"');
       expect(header).not.toContain('data-unread="true"');

@@ -22,6 +22,24 @@ function registerStaticCopy(source, localized) {
 for (const [source, row] of RECORDS_HUB_STATIC_UI_COPY_V1) registerStaticCopy(source, row);
 for (const [source, row] of JA_TW_TO_EN_CN_STATIC_UI_COPY_V1) registerStaticCopy(source, row);
 for (const [source, row] of EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1) registerStaticCopy(source, row);
+// Approved Home structure labels and shared product presentation copy.
+registerStaticCopy("내 사주를 확인하고, 궁금한 주제의 전문 해설을 찾아보세요.", {'en-US':"Check your birth chart and explore expert readings on the topics that matter to you.",'zh-CN':"查看自己的八字命盘，探索感兴趣主题的专业解读。",'ja-JP':"自分の命式を確認し、気になるテーマの専門鑑定を探しましょう。",'zh-TW':"查看自己的八字命盤，探索感興趣主題的專業解讀。"});
+registerStaticCopy("내 사주 확인하기", {'en-US':"View my birth chart",'zh-CN':"查看我的命盘",'ja-JP':"自分の命式を確認",'zh-TW':"查看我的命盤"});
+registerStaticCopy("내 해설서 보관함", {'en-US':"My reading library",'zh-CN':"我的解读收藏",'ja-JP':"マイ鑑定書ライブラリ",'zh-TW':"我的解讀收藏"});
+registerStaticCopy("나에게 필요한 해설", {'en-US':"Readings for your interests",'zh-CN':"你感兴趣的解读",'ja-JP':"気になるテーマの鑑定",'zh-TW':"你感興趣的解讀"});
+registerStaticCopy("주제와 해설자를 한 번에 선택하세요.", {'en-US':"Choose a topic and its specialist.",'zh-CN':"一次选择主题和解读师。",'ja-JP':"テーマと鑑定者を選びましょう。",'zh-TW':"一次選擇主題和解讀師。"});
+registerStaticCopy("전문 해설자", {'en-US':"Specialist",'zh-CN':"专业解读师",'ja-JP':"専門鑑定者",'zh-TW':"專業解讀師"});
+registerStaticCopy("전체 해설 보기", {'en-US':"View all readings",'zh-CN':"查看全部解读",'ja-JP':"すべての鑑定を見る",'zh-TW':"查看全部解讀"});
+registerStaticCopy("해설 보기", {'en-US':"View reading",'zh-CN':"查看解读",'ja-JP':"鑑定を見る",'zh-TW':"查看解讀"});
+registerStaticCopy("일상 속 명하", {'en-US':"Everyday MyeongHa",'zh-CN':"日常命河",'ja-JP':"日常の命河",'zh-TW':"日常命河"});
+registerStaticCopy("가벼운 오늘의 한마디 · 공식 사주 운세와는 별개입니다.", {'en-US':"A little thought for today, separate from official Saju readings.",'zh-CN':"今日一句轻松的话，与正式八字解读无关。",'ja-JP':"今日のひとこと。正式な四柱推命の鑑定とは別です。",'zh-TW':"今日一句輕鬆的話，與正式八字解讀無關。"});
+registerStaticCopy("이번 달 사주 해설", {'en-US':"Monthly Saju reading",'zh-CN':"本月八字解读",'ja-JP':"今月の四柱推命鑑定",'zh-TW':"本月八字解讀"});
+registerStaticCopy("판매 준비 중 · 구성 살펴보기", {'en-US':"Coming soon · View contents",'zh-CN':"准备发售中 · 查看内容",'ja-JP':"販売準備中 · 内容を見る",'zh-TW':"準備發售中 · 查看內容"});
+registerStaticCopy("출생 정보 관리", {'en-US':"Manage birth details",'zh-CN':"管理出生信息",'ja-JP':"出生情報を管理",'zh-TW':"管理出生資訊"});
+registerStaticCopy("저장된 명식 정보 확인", {'en-US':"Check saved birth information",'zh-CN':"查看已保存的出生信息",'ja-JP':"保存された出生情報を確認",'zh-TW':"查看已儲存的出生資訊"});
+registerStaticCopy("직업의 방향과 적성, 커리어의 성장과 전환", {'en-US':"Career direction, aptitude, growth and transitions",'zh-CN':"职业方向、资质、职业成长与转变",'ja-JP':"仕事の方向性や適性、キャリアの成長と転機",'zh-TW':"職業方向、資質、職涯成長與轉變"});
+registerStaticCopy("재물을 얻고 지키는 흐름, 자신에게 맞는 자산의 방향", {'en-US':"How you earn and protect wealth, and the financial direction that suits you",'zh-CN':"获取与守护财富的走向、适合你的资产方向",'ja-JP':"財を築き守る流れと、自分に合う資産の方向性",'zh-TW':"獲取與守護財富的走向、適合你的資產方向"});
+registerStaticCopy("인연의 흐름과 관계의 발전, 사랑의 방향", {'en-US':"The flow of connections, relationship growth and direction in love",'zh-CN':"缘分走势、关系发展与爱情方向",'ja-JP':"縁の流れ、関係の発展と恋愛の方向性",'zh-TW':"緣分走勢、關係發展與愛情方向"});
 registerStaticCopy('로그인이 필요합니다', { 'ja-JP': 'ログインが必要です', 'zh-TW': '請先登入', 'en-US': 'Sign in required', 'zh-CN': '请先登录' });
 registerStaticCopy('연결자와 대화를 나누려면 먼저 로그인해 주세요. 로그인 후 이 대화 화면으로 돌아옵니다.', { 'ja-JP': '案内人と話すにはログインしてください。ログイン後、この会話画面に戻ります。', 'zh-TW': '請先登入以與引路人對話。登入後將返回此對話畫面。', 'en-US': 'Sign in to talk with your guide. You will return to this chat afterward.', 'zh-CN': '请先登录以与引路人对话。登录后将返回此对话页面。' });
 registerStaticCopy('로그인하고 대화하기', { 'ja-JP': 'ログインして会話する', 'zh-TW': '登入並開始對話', 'en-US': 'Sign in to chat', 'zh-CN': '登录并开始对话' });

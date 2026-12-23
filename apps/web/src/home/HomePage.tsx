@@ -2,42 +2,15 @@ import { useEffect, useState } from 'react';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import { resolveCharacterDisplayNameV1 } from '../../character-display-locale.js';
 import { getUiLocale } from '../../ui-i18n.js';
-import { resolveReadingAvailabilityV1 } from '../reading/reading-availability.js';
+import { getEditorialProductV2, getEditorialDisplayPriceKrwV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { editorialProductPresentation } from '../reading/editorial-product-presentation.js';
+import { readingProductHref } from '../reading/reading-product-routes.js';
 import { FortuneCookie } from './FortuneCookie.js';
 
-const readingTopics = [
-  {
-    title: '직업 · 커리어',
-    description: '일과 선택의 길이 궁금할 때',
-    glyph: '⌁',
-    href: 'reading-detail.html?topic=career',
-    motif: 'career',
-  },
-  {
-    title: '재물',
-    description: '재물과 자원의 흐름을 알고 싶을 때',
-    glyph: '財',
-    href: 'reading-detail.html?topic=money',
-    motif: 'wealth',
-  },
-  {
-    title: '연애 · 관계',
-    description: '관계의 흐름과 인연이 궁금할 때',
-    glyph: '緣',
-    href: 'reading-detail.html?topic=love',
-    motif: 'love',
-  },
-] as const;
-
-// The existing browser presentation catalog supplies names and art only.
-// It does not grant Character publication or conversation access.
-const featuredReaders = ['seyeon', 'baekheon', 'yeoul']
-  .map((key) => findReaderPresentation(key))
-  .filter((reader): reader is NonNullable<typeof reader> => reader !== null);
+const featuredProducts = ['career.base', 'wealth.base', 'romance.base'] as const;
 
 export function HomePage() {
   const [locale, setLocale] = useState(() => getUiLocale());
-
   useEffect(() => {
     const syncLocale = () => setLocale(getUiLocale());
     document.addEventListener('myeongha:localechange', syncLocale);
@@ -48,84 +21,81 @@ export function HomePage() {
   return (
     <div className="mhx-home">
       <section className="mhx-hero" aria-labelledby="mhx-hero-title">
-        <div className="mhx-hero-art" aria-hidden="true"><span className="mhx-moon" /></div>
         <div className="mhx-hero-inner">
           <p className="mhx-eyebrow">흐르는 시간을, 더 나은 이야기로</p>
           <h1 id="mhx-hero-title" className="mhx-hero-heading">
             <span className="mhx-hero-heading-line">요즘, 무엇이 가장</span>
             <em className="mhx-hero-heading-line">궁금하세요?</em>
           </h1>
-          <p className="mhx-hero-subtitle">궁금한 주제를 선택하면, 명하가 당신의 이야기를 시작합니다.</p>
-          <div className="mhx-topics" aria-label="사주 관심 주제">
-            {readingTopics.map((topic) => (
-              <a key={topic.motif} className="mhx-topic" data-motif={topic.motif} href="reading.html#saju-design-products-title">
-                <span className="mhx-topic-icon" aria-hidden="true">{topic.glyph}</span>
-                <span className="mhx-topic-copy">
-                  <strong>{topic.title}</strong>
-                  <small>{topic.description}</small>
-                  <small className="mhx-topic-status">{resolveReadingAvailabilityV1(topic.href).label}</small>
-                </span>
-                <span className="mhx-topic-arrow" aria-hidden="true">›</span>
-              </a>
-            ))}
-          </div>
+          <p className="mhx-hero-subtitle">내 사주를 확인하고, 궁금한 주제의 전문 해설을 찾아보세요.</p>
           <div className="mhx-hero-actions">
-            <a className="mhx-primary-link" href="reading.html">
-              사주 해설 상품 <span aria-hidden="true">→</span>
-            </a>
-            <p>간단한 정보로 지금, 당신의 사주를 미리 만나보세요.<small>정식 읽기 제공 여부는 상세 화면에서 확인할 수 있습니다.</small></p>
+            <a className="mhx-primary-link" href="reading.html">내 사주 확인하기 <span aria-hidden="true">→</span></a>
+            <a className="mhx-secondary-link" href="records.html">내 해설서 보관함 <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <p className="mhx-hero-quote">“당신의 하루에도,<br />좋은 이야기가 함께하길.”</p>
+        <span className="mhx-hero-signature" aria-hidden="true">M Y E O N G H A</span>
       </section>
 
       <section className="mhx-characters" aria-labelledby="mhx-characters-title">
-        <div className="mhx-characters-intro">
-          <span className="mhx-small-label">✧ 명하의 전문 해설</span>
-          <h2 id="mhx-characters-title">당신의 삶을 읽는<br />아홉 가지 시선</h2>
-          <p>각기 다른 전문 분야에서 사주를 해설하는 명하의 캐릭터를 만나보세요.</p>
-          <a className="mhx-primary-link mhx-compact-link" href="reading.html#saju-design-products-title">전문 해설 둘러보기 <span aria-hidden="true">→</span></a>
+        <div className="mhx-section-head">
+          <div>
+            <h2 id="mhx-characters-title" className="mhx-section-title">나에게 필요한 해설</h2>
+            <p>주제와 해설자를 한 번에 선택하세요.</p>
+          </div>
+          <div className="mhx-section-actions">
+            <span className="mhx-sale-status">판매 준비 중</span>
+            <a className="mhx-all-link" href="reading.html#saju-design-products-title">전체 해설 보기 <span aria-hidden="true">→</span></a>
+          </div>
         </div>
-        <div className="mhx-character-list">
-          {featuredReaders.map((reader) => (
-            <article className="mhx-character" key={reader.key}>
-              <div className="mhx-character-art" data-character={reader.key}>
-                <img src={reader.portrait} alt={resolveCharacterDisplayNameV1(reader.key, locale) ?? reader.name} data-ui-react-owned loading="lazy" decoding="async" />
-                <div className="mhx-character-caption">
-                  <h3 data-ui-react-owned>{resolveCharacterDisplayNameV1(reader.key, locale) ?? reader.name}</h3>
-                  <span>{reader.title}</span>
+        <div className="mhx-topics" aria-label="사주 관심 주제">
+          {featuredProducts.map((id) => {
+            const product = getEditorialProductV2(id);
+            if (!product) return null;
+            const key = product.character;
+            const reader = findReaderPresentation(key);
+            if (!reader) return null;
+            const presentation = editorialProductPresentation(product);
+            const name = resolveCharacterDisplayNameV1(reader.key, locale) ?? reader.name;
+            return (
+              <a key={id} className="mhx-topic" data-product={id} href={readingProductHref({view:'detail',product:id})}>
+                <div className="mhx-character-art" data-character={reader.key} aria-hidden="true">
+                  <img src={reader.portrait} alt="" loading="lazy" decoding="async" />
                 </div>
-              </div>
-              <div className="mhx-character-footer">
-                <p>{reader.tone}</p>
-                <a href="reading.html#saju-design-products-title">전문 해설 보기 <span aria-hidden="true">→</span></a>
-              </div>
-            </article>
-          ))}
+                <div className="mhx-topic-copy">
+                  <span className="mhx-reader-name"><span data-ui-react-owned>{name}</span> · 전문 해설자</span>
+                  <h3>{product.title}</h3>
+                  <p>{presentation.copy}</p>
+                  <div className="mhx-card-bottom">
+                    <strong className="mhx-card-price">{getEditorialDisplayPriceKrwV2(product).toLocaleString('ko-KR')}원</strong>
+                    <span className="mhx-detail-link">해설 보기 <span aria-hidden="true">→</span></span>
+                  </div>
+                </div>
+              </a>
+            );
+          })}
         </div>
       </section>
 
       <section className="mhx-section" aria-labelledby="mhx-today-title">
-        <h2 id="mhx-today-title" className="mhx-section-title">지금, 확인해 보세요</h2>
+        <h2 id="mhx-today-title" className="mhx-section-title">일상 속 명하</h2>
         <div className="mhx-content-grid">
           <button type="button" className="mhx-content-card" onClick={() => document.dispatchEvent(new Event('myeongha:open-fortune-cookie'))}>
-            <span className="mhx-content-icon" data-tone="sun" aria-hidden="true">☼</span>
-            <span className="mhx-content-copy"><strong>오늘의 포춘쿠키</strong><small>가벼운 한마디를 뽑아보세요. 공식 사주 운세와는 별개입니다.</small></span>
+            <span className="mhx-content-icon" aria-hidden="true">☼</span>
+            <span className="mhx-content-copy"><strong>오늘의 포춘쿠키</strong><small>가벼운 오늘의 한마디 · 공식 사주 운세와는 별개입니다.</small></span>
             <span className="mhx-content-arrow" aria-hidden="true">›</span>
           </button>
-          <a className="mhx-content-card" href="reading.html">
-            <span className="mhx-content-icon" data-tone="month" aria-hidden="true">▦</span>
-            <span className="mhx-content-copy"><strong>이번 달 사주 읽기</strong><small>월간 해석은 준비 중입니다. 내 명식과 다른 주제를 먼저 살펴보세요.</small></span>
+          <a className="mhx-content-card" href={readingProductHref({view:'detail',product:'month'})}>
+            <span className="mhx-content-icon" aria-hidden="true">月</span>
+            <span className="mhx-content-copy"><strong>이번 달 사주 해설</strong><small>판매 준비 중 · 구성 살펴보기</small></span>
             <span className="mhx-content-arrow" aria-hidden="true">›</span>
           </a>
-          <a className="mhx-content-card" href="birth.html">
-            <span className="mhx-content-icon" data-tone="profile" aria-hidden="true">♙</span>
-            <span className="mhx-content-copy"><strong>나의 사주</strong><small>내 출생 정보를 확인하고 사주를 시작해 보세요.</small></span>
+          <a className="mhx-content-card" href="my.html#my-birth-title">
+            <span className="mhx-content-icon" aria-hidden="true">♙</span>
+            <span className="mhx-content-copy"><strong>출생 정보 관리</strong><small>저장된 명식 정보 확인</small></span>
             <span className="mhx-content-arrow" aria-hidden="true">›</span>
           </a>
         </div>
       </section>
-
       <FortuneCookie />
     </div>
   );

@@ -1,8 +1,8 @@
-﻿import {describe,it,expect,vi} from 'vitest';
+import {describe,it,expect,vi} from 'vitest';
 vi.mock('../../reader-picker-dialog.js',()=>({createDelegatePicker:()=>{throw Error('PREVIEW_PICKER_OPENED')}}));
 import {standaloneNarrativeRedirectV1} from '../../../../cloudflare/standalone-narrative-redirect.mjs';
 import {existsSync,readFileSync} from 'node:fs';
-import {memberOrderReadingHref,memberOrderReadingId,readingProductHref,readingProductDetailSelected,readingProductReaderSelected} from './reading-product-routes.js';
+import {memberOrderReadingHref,memberOrderReadingId,readingProductHref,readingProductDetailSelected,readingProductReaderSelected,publicEditorialProductId} from './reading-product-routes.js';
 describe('existing Saju customer pages',()=>{
  it('keeps checkout on Saju and sends only owned reading selectors to the existing report route',()=>{
   expect(readingProductHref({view:'detail',product:'month'})).toBe('reading.html?view=detail&product=month');
@@ -12,6 +12,10 @@ describe('existing Saju customer pages',()=>{
   expect(readingProductDetailSelected('?topic=money')).toBe(false);
   expect(readingProductReaderSelected('?view=reader&reading=id')).toBe(true);
   expect(readingProductReaderSelected('?readingId=id')).toBe(false);
+ });
+ it('admits only public catalog base or separate metadata in the detail URL',()=>{
+  for(const id of ['career.base','wealth.base','romance.base','month'])expect(publicEditorialProductId('?view=detail&product='+id)).toBe(id);
+  for(const search of ['?view=detail&product=invalid','?view=detail&product=career.base&product=wealth.base','?view=reader&product=wealth.base','?product=wealth.base','?view=detail&specialty=wealth','?view=detail&product=wealth.deep.unknown','?view=detail&product='])expect(publicEditorialProductId(search)).toBeNull();
  });
  it('round-trips a member order without changing paid reader or malformed URL handling',()=>{
   const id='026fca90-edb9-421a-8e32-69e8e272bfad';

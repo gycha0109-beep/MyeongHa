@@ -183,7 +183,7 @@ function Detail({ panel, account, birth }: { panel: Exclude<MyPanel, null>; acco
       ) : null}
       {panel === 'birth' ? (
         <>
-          <h3><MyText source="출생 정보" /></h3>
+          <h3 id="my-birth-title"><MyText source="출생 정보" /></h3>
           {birth.kind === 'loading' ? <p><MyText source="저장된 출생 정보를 확인하는 중입니다…" /></p> : null}
           {birth.kind === 'unavailable' ? <p>{uiLabel(birth.message)}</p> : null}
           {birth.kind === 'ready' && !input ? <p><MyText source="저장된 본인 출생 정보가 없습니다." /> <a className="my-detail-link" href="birth.html"><MyText source="출생 정보 입력하기" /> <MyGlyph name="arrow" /></a></p> : null}
@@ -229,7 +229,8 @@ function Choice({ title, description, glyph, open, onClick }: {
 
 function MyPageBody() {
   const uiLabel = useMyText();
-  const [activePanel, setActivePanel] = useState<MyPanel>(null);
+  const [activePanel, setActivePanel] = useState<MyPanel>(() => typeof window!=='undefined' && location.hash==='#my-birth-title' ? 'birth' : null);
+  useEffect(()=>{if(location.hash==='#my-birth-title')document.getElementById('my-birth-title')?.scrollIntoView({block:'start'});},[]);
   const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
   const [birth, setBirth] = useState<BirthState>({ kind: 'loading' });
   const payload = account.kind === 'ready' ? account.payload : null;
