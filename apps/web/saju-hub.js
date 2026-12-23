@@ -245,6 +245,7 @@ function setState(state, message = '') {
   retry.hidden = state !== 'error';
   const empty = byId('saju-empty');
   const hub = byId('saju-hub');
+  status.dataset.state = state;
   status.hidden = state !== 'loading' && !message;
   status.textContent = message || '내 사주를 확인하는 중입니다…';
   empty.hidden = state !== 'empty';

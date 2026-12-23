@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RECORDS_HUB_STATIC_UI_COPY_V1 } from './ui-records-hub-copy.js';
 
 const html = [
   readFileSync(new URL('./reading.html', import.meta.url), 'utf8'),
@@ -9,16 +8,12 @@ const html = [
 ].join('\n');
 
 describe('Saju hub target product discovery', () => {
-  it('localizes the example report aria-label without modifying official result source', () => {
-    const translations = RECORDS_HUB_STATIC_UI_COPY_V1.get('공식 보고서 구성 예시. 개인별 해석이 아닙니다.');
-    expect(html).toContain('aria-label="공식 보고서 구성 예시. 개인별 해석이 아닙니다."');
-    for (const locale of ['ja-JP', 'zh-TW', 'en-US', 'zh-CN'] as const) {
-      expect(translations?.[locale]).toBeTruthy();
-      expect(translations?.[locale]).not.toMatch(/[가-힣]/u);
-    }
+  it('does not render the obsolete report outline sample', () => {
+    expect(html).not.toContain('className="saju-design-example"');
+    expect(html).not.toContain('saju-design-example-title');
   });
 
-  it('keeps full product discovery and report structure, independent of runtime activation gates', () => {
+  it('keeps full product discovery independent of runtime activation gates', () => {
     expect(html).toContain('사주 해석 상품');
     for (const topic of [
       '직업·커리어운', '사업운', '재물운', '나의 인연·관계운', '올해의 사주', '이번 달의 사주',
@@ -33,7 +28,17 @@ describe('Saju hub target product discovery', () => {
     expect(html).toContain("availability?.kind === 'preview'");
     expect(html).toContain('개인 명식 프리뷰');
     expect(html).toContain('정식 풀이 연결 준비 중');
-    expect(html).toContain('보고서 구성 미리보기');
+    expect(html).not.toContain('보고서 구성 미리보기');
+  });
+
+  it('renders an accessible indeterminate loading card only during actual loading', () => {
+    const css = readFileSync(new URL('./saju-preview-landing.css', import.meta.url), 'utf8');
+    const hub = readFileSync(new URL('./saju-hub.js', import.meta.url), 'utf8');
+    expect(html).toContain('id="saju-status" data-state="loading" role="status"');
+    expect(hub).toContain('status.dataset.state = state');
+    expect(hub).toContain("status.hidden = state !== 'loading' && !message");
+    expect(css).toContain('.saju-status[data-state="loading"]');
+    expect(css).toContain('prefers-reduced-motion:reduce');
   });
 
   it('keeps current chart, free preview and distinct actual route availability', () => {

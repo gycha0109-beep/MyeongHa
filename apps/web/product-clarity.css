@@ -18,7 +18,7 @@ body.product-page :is(.gm-lede, .records-lead, .my-lead, .face-description, .saj
   font-size: 1rem;
   line-height: 1.75;
 }
-body.product-page :is(.saju-design-product-card ul, .saju-design-product-card .saju-design-product-scope, .saju-design-example-copy p, .saju-design-example-sheet p) {
+body.product-page :is(.saju-design-product-card ul, .saju-design-product-card .saju-design-product-scope) {
   font-family: var(--mh-sans);
   font-size: .9375rem;
   line-height: 1.75;
@@ -35,13 +35,6 @@ html[data-theme="dark"] body.product-page .saju-design-chart-tabs button:not(.is
   background: #443740;
   border-color: #8f6772;
 }
-/* The original white-on-pale-rose badge was below readable contrast. */
-body.product-page .saju-design-example h2 span {
-  color: #fff9f5;
-  background: #76394f;
-  font-size: .8125rem;
-}
-html[data-theme="dark"] body.product-page .saju-design-example h2 span { background: #8f4d61; }
 body.product-page .saju-design-product-card a {
   display: grid;
   place-items: center;
