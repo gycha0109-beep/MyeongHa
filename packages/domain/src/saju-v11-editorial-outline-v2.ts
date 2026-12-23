@@ -1,3 +1,4 @@
+import { SAJU_EDITORIAL_BASE_PRICE_KRW_V2 } from './saju-editorial-products-v2.js';
 import { SAJU_EXPERT_V11_PRODUCTS } from './saju-expert-v11-product-registry.generated.js';
 
 export const EDITORIAL_OUTLINE_VERSION = 'myeongha-editorial-outline-20261208-v2' as const;
@@ -16,7 +17,7 @@ function add(id:string,name:string,character:Character,domain:Domain|null,kind:E
  const chapters=focus.map(([title,topics,groups,advice],i)=>Object.freeze({id:id+'.'+String(i+1).padStart(2,'0'),title,topics:Object.freeze([...topics]),groups:Object.freeze([...groups]),advice:advice===true}));
  rows.push(Object.freeze({id,name,character,domain,kind,chapters:Object.freeze(chapters),nativeChapters:Object.freeze(nativeChapters),priceKrw,releaseAuthorized:false}));
 }
-function base(domain:Domain,name:string,character:Character,focus:readonly Focus[]){add(domain+'.base',name,character,domain,'base',focus,9900)}
+function base(domain:Domain,name:string,character:Character,focus:readonly Focus[]){add(domain+'.base',name,character,domain,'base',focus,SAJU_EDITORIAL_BASE_PRICE_KRW_V2)}
 const w=['wealth.acquire','wealth.accumulate','wealth.manage','wealth.invest'] as const;
 const b=['business.aptitude','business.start','business.manage','business.partner','business.expand'] as const;
 const c=['career.aptitude','career.employment','career.change','career.promotion','career.honor'] as const;
