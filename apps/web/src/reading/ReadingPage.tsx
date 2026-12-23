@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { initializeSajuHub } from '../../saju-hub.js';
 import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
 import type { ApprovedSajuCheckoutPanelPorts } from '../commerce/approved-saju-sandbox-checkout.js';
@@ -33,8 +34,8 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
     document.addEventListener('myeongha:saju-element-selected', onElementSelected);
     return () => document.removeEventListener('myeongha:saju-element-selected', onElementSelected);
   }, []);
-  useEffect(() => {
-    void import('../../saju-hub.js');
+  useLayoutEffect(() => {
+    initializeSajuHub();
   }, []);
 
   return (

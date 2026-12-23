@@ -1,4 +1,5 @@
-import { ensureActiveBearer, getActiveBearer, invalidateGuestSession, invalidateMemberSession } from './product-auth.js';
+import { currentSajuSessionIdentity, clearSajuTabChart, readSajuTabChart, writeSajuTabChart } from './saju-tab-chart-cache.js';
+import { ensureActiveBearer, getActiveBearer, invalidateGuestSession, invalidateMemberSession, readMemberSession, PRODUCT_AUTH_STORAGE_V1 } from './product-auth.js';
 import { getUiLocale } from './ui-i18n.js';
 import { resumePreviewHrefV1 } from './reading-preview-continuation.js';
 import { readCurrentSajuBirthProfileV1, matchCurrentSajuBirthProfileV1 } from './saju-current-birth-authority.js';
@@ -45,6 +46,7 @@ function removeSessionValue(key) {
 }
 
 function clearBirthSession() {
+  clearSajuTabChart();
   removeSessionValue(BIRTH_PROFILE_ID_KEY);
 }
 
@@ -250,6 +252,10 @@ function setState(state, message = '') {
   status.textContent = message || '당신의 사주를 펼치고 있습니다…';
   empty.hidden = state !== 'empty';
   const reviewCatalog = hub.querySelector('[data-local-catalog-review]');
+  if (state !== 'ready') {
+    lastRenderedSajuSnapshot = null;
+    lastRenderedBirthProfile = null;
+  }
   hub.hidden = state !== 'ready' && !reviewCatalog;
   hub.classList.toggle('saju-local-catalog-only',state !== 'ready' && Boolean(reviewCatalog));
 }
@@ -500,7 +506,6 @@ function retranslateCalculatedSaju() {
   renderBirthDetails(lastRenderedBirthProfile, locale);
   byId('saju-flow-year').textContent = sajuCurrentYearLabelV1(new Date().getFullYear(),locale);
 }
-document.addEventListener('myeongha:localechange', retranslateCalculatedSaju);
 
 function renderCalculation(calculation, profile) {
   lastRenderedBirthProfile = profile;
@@ -550,25 +555,77 @@ function showCalculationUnavailable() {
   setState('error', '출생정보는 저장되어 있습니다. 다시 입력하지 말고 계산 재시도 버튼으로 결과를 확인해 주세요.');
 }
 
+let loadGeneration = 0;
+let displayedMemberSession = null;
+let expiryTimer;
+function memberSessionSafely() {
+  try { return readMemberSession(); } catch { return null; }
+}
+function watchDisplayedSession(session) {
+  clearTimeout(expiryTimer);
+  displayedMemberSession = currentSajuSessionIdentity(session);
+  if (displayedMemberSession) {
+    expiryTimer = setTimeout(onAuthChanged, Math.max(0, displayedMemberSession.expiresAt - Date.now()));
+  }
+}
+function onAuthChanged() {
+  if (!displayedMemberSession) return;
+  const current = currentSajuSessionIdentity(memberSessionSafely());
+  if (!current || current.userId !== displayedMemberSession.userId || current.sessionId !== displayedMemberSession.sessionId) {
+    clearSajuTabChart();
+    watchDisplayedSession(null);
+    setState('empty');
+    void loadExistingSaju();
+  } else {
+    watchDisplayedSession(memberSessionSafely());
+  }
+}
+function stillCurrentBearer(bearer) {
+  const current = memberSessionSafely();
+  return bearer.kind === 'member' ? current?.accessToken === bearer.token &&
+    Date.parse(current.expiresAt) > Date.now() : !current;
+}
+
 async function loadExistingSaju() {
+  const generation = ++loadGeneration;
+  const cached = readSajuTabChart(memberSessionSafely());
+  if (cached) {
+    try {
+      renderCalculation(cached.calculation, cached.profile);
+      watchDisplayedSession(memberSessionSafely());
+    } catch {
+      clearSajuTabChart();
+      setState('loading');
+    }
+  } else setState('loading');
   let activeBearer;
   try {
     activeBearer = await getActiveBearer();
+    if (generation !== loadGeneration) return;
   } catch {
+    if (generation !== loadGeneration) return;
+    clearSajuTabChart();
     setState('error', '현재 등록된 출생정보를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.');
     return;
   }
   if (!activeBearer) {
+    clearSajuTabChart();
     setState('empty');
     return;
   }
 
   const { token } = activeBearer;
   let profile = null;
-  setState('loading', '당신의 사주를 펼치고 있습니다…');
+  if (!cached || activeBearer.kind !== 'member' || !stillCurrentBearer(activeBearer)) setState('loading', '당신의 사주를 펼치고 있습니다…');
 
   try {
     profile = await readDisplayBirthProfile(token);
+    if (generation !== loadGeneration) return;
+    if (!stillCurrentBearer(activeBearer)) { clearSajuTabChart(); setState('empty'); return; }
+    if (cached && profile?.currentRevision?.revisionId !== cached.calculation.birthRevisionRef) {
+      clearSajuTabChart();
+      setState('loading');
+    }
 
     if (profile && !storedProfileHasSupportedBirthDate(profile)) {
       clearBirthSession();
@@ -577,13 +634,21 @@ async function loadExistingSaju() {
     }
 
     const calculation = await calculateSaju(token);
+    if (generation !== loadGeneration) return;
+    if (!stillCurrentBearer(activeBearer)) { clearSajuTabChart(); setState('empty'); return; }
     const matchingProfile = matchCurrentSajuBirthProfileV1(profile, calculation);
     renderCalculation(calculation, matchingProfile);
+    if (activeBearer.kind === 'member') {
+      writeSajuTabChart(memberSessionSafely(), matchingProfile, calculation);
+      watchDisplayedSession(memberSessionSafely());
+    }
     if (!matchingProfile) {
       setState('ready', '현재 출생 정보를 불러올 수 없습니다. 확인되지 않은 값을 대신 표시하지 않습니다.');
     }
 
   } catch (error) {
+    if (generation !== loadGeneration) return;
+    clearSajuTabChart();
     if (error?.status === 401) {
       handleUnauthorized(activeBearer);
       setState('empty');
@@ -604,6 +669,8 @@ async function loadExistingSaju() {
 
 async function submitBirthProfile(event) {
   event.preventDefault();
+  ++loadGeneration;
+  clearSajuTabChart();
   setFormError('');
   const button = byId('saju-create-button');
   const label = button.querySelector('span:first-child');
@@ -621,7 +688,12 @@ async function submitBirthProfile(event) {
     const calculation = await calculateSaju(token);
     const profile = await readDisplayBirthProfile(token);
     const matchingProfile = matchCurrentSajuBirthProfileV1(profile, calculation);
+    if (!stillCurrentBearer(activeBearer)) { setState('empty'); return; }
     renderCalculation(calculation, matchingProfile);
+    if (activeBearer.kind === 'member') {
+      writeSajuTabChart(memberSessionSafely(), matchingProfile, calculation);
+      watchDisplayedSession(memberSessionSafely());
+    }
     if (!matchingProfile) {
       setState('ready', '현재 출생 정보를 불러올 수 없습니다. 확인되지 않은 값을 대신 표시하지 않습니다.');
     }
@@ -659,6 +731,14 @@ async function submitBirthProfile(event) {
 }
 
 
+let initialized = false;
+export function initializeSajuHub() {
+if (initialized) return;
+initialized = true;
+document.addEventListener('myeongha:localechange', retranslateCalculatedSaju);
+window.addEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent, onAuthChanged);
+window.addEventListener('storage', onAuthChanged);
+window.addEventListener('pageshow', (event) => { if (event.persisted) { onAuthChanged(); void loadExistingSaju(); } });
 setupBirthDateInputs();
 byId('saju-time-unknown').addEventListener('change', syncBirthControls);
 for (const input of document.querySelectorAll('input[name="saju-calendar"]')) {
@@ -669,3 +749,4 @@ byId('saju-calculation-retry').addEventListener('click', () => void loadExisting
 
 syncBirthControls();
 void loadExistingSaju();
+}

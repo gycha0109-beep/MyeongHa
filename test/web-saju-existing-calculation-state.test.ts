@@ -13,6 +13,11 @@ function makeLoader(profile: object | null, calculation: object | Error) {
   const states: Array<{ state: string; message: string }> = [];
   const rendered: Array<{ calculation: object; profile: object | null }> = [];
   const loader = runInNewContext(loaderSource, {
+    loadGeneration: 0,
+    memberSessionSafely: () => null,
+    readSajuTabChart: () => null,
+    clearSajuTabChart: () => {},
+    stillCurrentBearer: () => true,
     getActiveBearer: async () => ({ kind: 'guest', token: 'synthetic-guest-token' }),
     readDisplayBirthProfile: async () => profile,
     storedProfileHasSupportedBirthDate: () => true,

@@ -1,3 +1,4 @@
+import { clearSajuTabChart } from './saju-tab-chart-cache.js';
 const MEMBER_SESSION_KEY = 'myeongha.memberSession.v1';
 const GUEST_TOKEN_KEY = 'myeongha.guestBearer.v1';
 const PENDING_GUEST_TOKEN_KEY = 'myeongha.pendingGuestBearer.v1';
@@ -396,6 +397,7 @@ function memberMutationSupersededFailure() {
 }
 
 function emitAuthChanged() {
+  clearSajuTabChart();
   globalThis.dispatchEvent?.(new CustomEvent(AUTH_CHANGED_EVENT));
 }
 
