@@ -40,7 +40,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
   return (
     <div className="gm-shell">
       <h1 className="gm-page-title saju-design-sr-title">사주</h1>
-      <div className="saju-status" id="saju-status" data-state="loading" role="status">내 사주를 확인하는 중입니다…</div>
+      <div className="saju-status" id="saju-status" data-state="loading" role="status">당신의 사주를 펼치고 있습니다…</div>
       <button id="saju-calculation-retry" className="saju-calculation-retry" type="button" hidden>
         저장된 출생정보로 계산 다시 시도
       </button>

@@ -36,6 +36,8 @@ describe('Saju hub target product discovery', () => {
     const hub = readFileSync(new URL('./saju-hub.js', import.meta.url), 'utf8');
     expect(html).toContain('id="saju-status" data-state="loading" role="status"');
     expect(hub).toContain('status.dataset.state = state');
+    expect(html).toContain('당신의 사주를 펼치고 있습니다…');
+    expect(hub).toContain('당신의 사주를 펼치고 있습니다…');
     expect(hub).toContain("status.hidden = state !== 'loading' && !message");
     expect(css).toContain('.saju-status[data-state="loading"]');
     expect(css).toContain('prefers-reduced-motion:reduce');

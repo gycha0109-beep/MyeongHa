@@ -190,6 +190,7 @@ export const JA_TW_TO_EN_CN_STATIC_UI_COPY_V1 = Object.freeze(new Map([
   ["지원하지 않는 사주 읽기 주소입니다. 전체 사주나 올해의 흐름으로 자동 대체하지 않았습니다.", Object.freeze({ 'en-US': "This Saju reading URL is unsupported. It has not been silently replaced with a general or yearly reading.", 'zh-CN': "不支持此八字解读网址。系统不会自动将其替换为综合解读或年度运势。" })],
   ["내가 남긴 대화", Object.freeze({ 'en-US': "My past conversations", 'zh-CN': "我留下的对话" })],
   ["메시지를 입력하세요...", Object.freeze({ 'en-US': "Enter a message...", 'zh-CN': "输入消息..." })],
+  ["당신의 사주를 펼치고 있습니다…", Object.freeze({ 'en-US': "Unfolding your birth chart…", 'zh-CN': "正在展开您的命盘…" })],
   ["현재 세션의 명식을 확인하는 중입니다…", Object.freeze({ 'en-US': "Checking your birth chart for this session…", 'zh-CN': "正在确认当前会话的命盘…" })],
   ["이어 보던 흐름을 내 계정으로 가져갑니다.", Object.freeze({ 'en-US': "Bring your previous experience into your account.", 'zh-CN': "将此前的使用进度转移到您的账号。" })],
   ["계정을 연결하면 인증된 회원 세션으로 같은 제품 흐름을 이어갈 수 있습니다.", Object.freeze({ 'en-US': "Link your account to continue the same experience with a verified member session.", 'zh-CN': "关联账号后，即可以经过验证的会员会话继续相同的服务流程。" })],
