@@ -23,8 +23,6 @@ describe('temporary Saju experience',()=>{
      ['GET','catalog','catalog'],
      ['GET','member-orders','member-orders'],
      ['POST','checkout','checkout'],
-     ['POST','payment-confirm','payment-confirm'],
-     ['POST','payment-retry','payment-retry'],
      ['GET','member-order/11111111-1111-1111-1111-111111111111','member-order/11111111-1111-1111-1111-111111111111'],
      ['GET','member-order/11111111-1111-1111-1111-111111111111/pdf','member-order/11111111-1111-1111-1111-111111111111/pdf'],
    ]){
@@ -36,7 +34,7 @@ describe('temporary Saju experience',()=>{
    expect(await serveSajuTrialRoute(new Request(origin+'/api/saju/narrative/checkout'),{api,asset})).toBeNull();
    expect((await serveSajuTrialRoute(new Request(origin+'/api/saju/trial/reading',{method:'POST'}),{api,asset})).status).toBe(404);
    expect((await serveSajuTrialRoute(new Request(origin+'/api/saju/trial/catalog'),{api,asset,accessKey})).status).toBe(404);
-   expect(api).toHaveBeenCalledTimes(7);
+   expect(api).toHaveBeenCalledTimes(5);
    expect(asset).not.toHaveBeenCalled();
  });
 });

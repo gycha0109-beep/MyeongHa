@@ -71,10 +71,17 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
   finally{setBusy(false);}
  };
  const retry=async()=>{
-  if(!trial||report?.phase!=='held')return;
-  location.assign(directTrialPageHref('reading','?product='+encodeURIComponent(report.productId)));
+  const owner=actor();if(!owner||busy||!trial||report?.phase!=='held')return;
+  setBusy(true);setNotice('');
+  try{
+   const bearer=await bounded(getActiveBearer());if(bearer?.kind!=='member'||actor()!==owner)throw Error();
+   const r=await fetch('/api/saju/trial/checkout',{method:'POST',headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json',...directTrialHeaders()},body:JSON.stringify({productId:report.productId}),cache:'no-store',signal:AbortSignal.timeout(25000)});
+   if(!r.ok)throw Error();
+   const data=await r.json();if(data?.data?.readingId!==readingId||!['queued','generating','ready'].includes(data?.data?.phase))throw Error();
+   if(actor()===owner){setState({owner,report:{readingId,productId:report.productId,phase:data.data.phase}});setRefresh(n=>n+1)}
+  }catch{if(actor()===owner)setNotice('다시 생성하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');}
+  finally{setBusy(false)}
  };
-
  if(report)return <PremiumReportReader title={getEditorialProductV2(report.productId).title} productId={report.productId}
   status={statusText[report.phase]} sections={report.sections??null} busy={busy}
   recordsHref={records}
