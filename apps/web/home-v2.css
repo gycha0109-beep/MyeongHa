@@ -30,8 +30,8 @@ body.product-page::after {
   pointer-events: none;
   opacity: .46;
   background:
-    url("home-paper-mountains.svg") left bottom / 420px auto no-repeat,
-    url("home-paper-mountains.svg") right -120px bottom -14px / 560px auto no-repeat;
+    url("home-paper-mountains.png") left bottom / 420px auto no-repeat,
+    url("home-paper-mountains.png") right -120px bottom -14px / 560px auto no-repeat;
   filter: grayscale(.22);
 }
 
@@ -46,7 +46,7 @@ body.product-page::after {
   inset: 0;
   pointer-events: none;
   opacity: .64;
-  background: url("home-paper-mountains.svg") right 78px bottom -52px / 430px auto no-repeat;
+  background: url("home-paper-mountains.png") right 78px bottom -52px / 430px auto no-repeat;
 }
 .product-header::after {
   bottom: -10px;
@@ -187,7 +187,7 @@ body.product-page::after {
 .home-orbit-art {
   width: min(100%, 286px);
   border-color: rgba(196, 157, 92, .78);
-  background: url("home-landscape.svg") center / cover no-repeat;
+  background: url("home-landscape.png") center / cover no-repeat;
   box-shadow:
     0 0 0 7px rgba(176,139,80,.075),
     0 0 0 9px rgba(188,150,88,.42),
@@ -246,7 +246,7 @@ body.product-page::after {
   border-color: rgba(153,111,65,.38);
   background:
     linear-gradient(rgba(248,241,232,.92), rgba(248,241,232,.92)),
-    url("home-paper-mountains.svg") right -90px bottom -18px / 370px auto no-repeat;
+    url("home-paper-mountains.png") right -90px bottom -18px / 370px auto no-repeat;
   box-shadow:
     0 10px 25px rgba(75,53,32,.07),
     inset 0 0 0 5px rgba(255,255,255,.22);
@@ -324,10 +324,10 @@ body.product-page::after {
   opacity: .72;
 }
 .home-topic[data-motif="花"]::before {
-  background: url("home-plum-branch.svg") right -94px top 4px / 330px auto no-repeat;
+  background: url("home-plum-branch.png") right -94px top 4px / 330px auto no-repeat;
 }
 .home-topic[data-motif="山"]::before {
-  background: url("home-paper-mountains.svg") right -65px bottom -20px / 330px auto no-repeat;
+  background: url("home-paper-mountains.png") right -65px bottom -20px / 330px auto no-repeat;
   opacity: .82;
 }
 .home-topic[data-motif="財"]::before {
@@ -373,7 +373,7 @@ body.product-page::after {
   border-radius: 12px;
   background:
     linear-gradient(rgba(248,241,232,.90), rgba(248,241,232,.90)),
-    url("home-plum-branch.svg") right -78px bottom -14px / 360px auto no-repeat;
+    url("home-plum-branch.png") right -78px bottom -14px / 360px auto no-repeat;
 }
 .home-person::after {
   display: none;

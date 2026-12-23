@@ -80,7 +80,7 @@
 .saju-empty::before {
   inset: auto -6% -8% -6%;
   height: 46%;
-  background: url("home-paper-mountains.svg") center bottom / cover no-repeat;
+  background: url("home-paper-mountains.png") center bottom / cover no-repeat;
   filter: grayscale(1) sepia(.12);
 }
 

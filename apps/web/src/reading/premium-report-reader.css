@@ -31,7 +31,7 @@ body.product-page .pr-toc h2{font:700 20px/1.4 var(--pr-serif);margin:0 0 14px;c
 .pr-toc-links a[aria-current],.pr-toc-links a:hover{border:1px solid var(--pr-accent);background:linear-gradient(90deg,#a48b6438,#a48b6405)}
 .pr-toc-links a[aria-current]:before{content:"◇";position:absolute;left:-7px;top:50%;transform:translateY(-50%);color:var(--pr-accent);background:#12191d;font-size:17px;line-height:1}
 .pr-mobile-toc{display:none}
-.pr-side-ornament{height:145px;margin-top:20px;background:url("/assets/saju/premium-landscape.svg") bottom center/100% auto no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:.55;pointer-events:none}
+.pr-side-ornament{height:145px;margin-top:20px;background:url("/assets/saju/premium-landscape.png") bottom center/100% auto no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:.55;pointer-events:none}
 .pr-side-ornament span{font-size:24px;letter-spacing:.5em;color:var(--pr-accent)}
 .pr-side-ornament small{font:400 9px/1.5 Georgia,serif;letter-spacing:.25em;color:var(--pr-accent)}
 .pr-article{min-width:0;margin:0;background:radial-gradient(ellipse at 100% 10%,#25303733,transparent 50%),var(--pr-bg)}
@@ -57,7 +57,7 @@ body.product-page .pr-chapter h2{font:700 clamp(23px,2.8vw,35px)/1.45 var(--pr-s
 .pr-chapter-evidence summary{cursor:pointer}
 .pr-chapter-evidence p{margin:10px 0;line-height:1.8;overflow-wrap:anywhere}
 .pr-keypoint{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--pr-accent);outline:1px solid var(--pr-line);outline-offset:-5px;padding:21px 27px 25px;margin:22px 0;background:linear-gradient(110deg,#bda17319,#1b2228 62%);border-radius:3px}
-.pr-keypoint:before{content:"";position:absolute;inset:0;background:url("/assets/saju/premium-landscape.svg") right bottom/auto 100% no-repeat;opacity:.55;z-index:-1}
+.pr-keypoint:before{content:"";position:absolute;inset:0;background:url("/assets/saju/premium-landscape.png") right bottom/auto 100% no-repeat;opacity:.55;z-index:-1}
 .pr-keypoint:after{content:"";position:absolute;inset:3px;background:linear-gradient(var(--pr-accent),var(--pr-accent)) top left/15px 1px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) top left/1px 15px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) bottom right/15px 1px no-repeat,linear-gradient(var(--pr-accent),var(--pr-accent)) bottom right/1px 15px no-repeat;pointer-events:none}
 .pr-box-label{display:flex;align-items:center;gap:10px;color:var(--pr-accent);font:600 15px/1.5 var(--pr-serif);margin-bottom:12px}
 .pr-keypoint blockquote{font:600 clamp(19px,2.2vw,27px)/1.65 var(--pr-serif);color:#f0d9b5;margin:0 0 0 18px;max-width:94%;text-shadow:0 2px 9px #0008}
@@ -79,7 +79,7 @@ body.product-page .pr-chapter h2{font:700 clamp(23px,2.8vw,35px)/1.45 var(--pr-s
 
 /* Keep the full portrait in frame; the room, not an enlarged face, fills the cover. */
 .mh-premium-reader .pr-hero-portrait{width:54%;height:100%;max-width:460px;right:0;bottom:0;object-fit:cover;object-position:50% 4%;mask-image:linear-gradient(90deg,transparent 0%,#000 32%);opacity:1}
-.mh-premium-reader .pr-hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url("/assets/saju/premium-landscape.svg") left bottom/52% auto no-repeat;opacity:.15}
+.mh-premium-reader .pr-hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url("/assets/saju/premium-landscape.png") left bottom/52% auto no-repeat;opacity:.15}
 .mh-premium-reader .pr-hero-copy{max-width:58%}
 body.product-page.reading-detail-page:has(.mh-premium-reader){overflow-x:clip;overflow-y:visible}
 body.reading-detail-page:has(.mh-premium-reader) .reading-main{overflow:visible}

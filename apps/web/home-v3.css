@@ -22,9 +22,9 @@ body.product-page[data-page="home"]::after {
   height: 255px;
   opacity: .34;
   background:
-    url("home-paper-mountains.svg") left -45px bottom -8px / 470px auto no-repeat,
-    url("home-plum-branch.svg") right -45px bottom -16px / 340px auto no-repeat,
-    url("home-paper-mountains.svg") right 160px bottom -32px / 610px auto no-repeat;
+    url("home-paper-mountains.png") left -45px bottom -8px / 470px auto no-repeat,
+    url("home-plum-branch.png") right -45px bottom -16px / 340px auto no-repeat,
+    url("home-paper-mountains.png") right 160px bottom -32px / 610px auto no-repeat;
   filter: grayscale(.18) sepia(.05);
 }
 
@@ -99,7 +99,7 @@ body.product-page[data-page="home"]::after {
   border-radius: 0;
   box-shadow: none;
   opacity: .22;
-  background: url("home-plum-branch.svg") center / contain no-repeat;
+  background: url("home-plum-branch.png") center / contain no-repeat;
   filter: sepia(.55) saturate(.65) brightness(.82);
   transform: rotate(-4deg);
 }
@@ -109,7 +109,7 @@ body.product-page[data-page="home"]::after {
   align-self: center;
   justify-self: center;
   border: 1px solid rgba(211, 174, 111, .88);
-  background: url("home-landscape.svg") center / cover no-repeat;
+  background: url("home-landscape.png") center / cover no-repeat;
   box-shadow:
     0 0 0 6px rgba(10, 20, 31, .90),
     0 0 0 8px rgba(193, 151, 86, .48),
@@ -220,7 +220,7 @@ body.product-page[data-page="home"]::after {
     linear-gradient(#b7976f, #b7976f) right 10px bottom 10px / 24px 1px no-repeat,
     linear-gradient(#b7976f, #b7976f) right 10px bottom 10px / 1px 24px no-repeat,
     linear-gradient(rgba(250, 244, 236, .95), rgba(250, 244, 236, .95)),
-    url("home-paper-mountains.svg") right -95px bottom -18px / 350px auto no-repeat;
+    url("home-paper-mountains.png") right -95px bottom -18px / 350px auto no-repeat;
   box-shadow:
     0 11px 27px rgba(75, 53, 32, .065),
     inset 0 0 0 4px rgba(255, 255, 255, .19);
@@ -413,7 +413,7 @@ body.product-page[data-page="home"]::after {
     linear-gradient(#b7976f, #b7976f) right 9px bottom 9px / 22px 1px no-repeat,
     linear-gradient(#b7976f, #b7976f) right 9px bottom 9px / 1px 22px no-repeat,
     linear-gradient(100deg, rgba(250, 244, 236, .97) 0%, rgba(248, 240, 230, .95) 65%, rgba(241, 229, 216, .90) 100%),
-    url("home-plum-branch.svg") right -45px bottom -23px / 390px auto no-repeat;
+    url("home-plum-branch.png") right -45px bottom -23px / 390px auto no-repeat;
   box-shadow:
     0 9px 24px rgba(73, 53, 34, .05),
     inset 0 0 0 4px rgba(255, 255, 255, .14);
@@ -426,7 +426,7 @@ body.product-page[data-page="home"]::after {
   pointer-events: none;
   border: 1px solid rgba(146, 102, 60, .09);
   border-radius: 8px;
-  background: url("home-plum-branch.svg") right -96px bottom -48px / 410px auto no-repeat;
+  background: url("home-plum-branch.png") right -96px bottom -48px / 410px auto no-repeat;
   opacity: .42;
 }
 
@@ -440,7 +440,7 @@ body.product-page[data-page="home"]::after {
   height: 118px;
   pointer-events: none;
   opacity: .16;
-  background: url("home-paper-mountains.svg") center bottom / contain no-repeat;
+  background: url("home-paper-mountains.png") center bottom / contain no-repeat;
 }
 
 .home-person-avatar {
@@ -547,8 +547,8 @@ body.product-page[data-page="home"]::after {
     height: 180px;
     opacity: .24;
     background:
-      url("home-paper-mountains.svg") left -80px bottom -12px / 360px auto no-repeat,
-      url("home-plum-branch.svg") right -90px bottom -22px / 280px auto no-repeat;
+      url("home-paper-mountains.png") left -80px bottom -12px / 360px auto no-repeat,
+      url("home-plum-branch.png") right -90px bottom -22px / 280px auto no-repeat;
   }
 
   .home-intro {

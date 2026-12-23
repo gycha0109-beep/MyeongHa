@@ -5,9 +5,9 @@ const hallPath = new URL('../apps/web/hall.html', import.meta.url);
 const homePagePath = new URL('../apps/web/src/home/HomePage.tsx', import.meta.url);
 const productCssPath = new URL('../apps/web/product.css', import.meta.url);
 const goldenCssPath = new URL('../apps/web/golden-master.css', import.meta.url);
-const landscapePath = new URL('../apps/web/home-landscape.svg', import.meta.url);
-const mountainsPath = new URL('../apps/web/home-paper-mountains.svg', import.meta.url);
-const plumPath = new URL('../apps/web/home-plum-branch.svg', import.meta.url);
+const landscapePath = new URL('../apps/web/home-landscape.png', import.meta.url);
+const mountainsPath = new URL('../apps/web/home-paper-mountains.png', import.meta.url);
+const plumPath = new URL('../apps/web/home-plum-branch.png', import.meta.url);
 
 describe('MyeongHa product Home — Golden Master', () => {
   it('keeps three primary destinations and the My entry without exposing retired navigation', async () => {
@@ -67,17 +67,25 @@ describe('MyeongHa product Home — Golden Master', () => {
     expect(goldenCss).toMatch(/\.gm-home-products\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,/u);
   });
 
-  it('keeps reusable decorative artwork as static SVG assets rather than screenshot slices', async () => {
-    const [landscape, mountains, plum] = await Promise.all([
-      readFile(landscapePath, 'utf8'),
-      readFile(mountainsPath, 'utf8'),
-      readFile(plumPath, 'utf8'),
+  it('uses actual transparent PNG illustrations for the decorative background rather than geometric SVG placeholders', async () => {
+    const pngSignature = '89504e470d0a1a0a';
+    const [landscape, mountains, plum, premium, grain, goldenCss] = await Promise.all([
+      readFile(landscapePath), readFile(mountainsPath), readFile(plumPath),
+      readFile(new URL('../apps/web/assets/saju/premium-landscape.png', import.meta.url)),
+      readFile(new URL('../apps/web/assets/saju/premium-paper-grain.png', import.meta.url)),
+      readFile(goldenCssPath, 'utf8'),
     ]);
-
-    expect(landscape).toContain('<svg');
-    expect(landscape).toContain('오늘의 흐름 산수 장식');
-    expect(mountains).toContain('<svg');
-    expect(plum).toContain('<svg');
+    for (const asset of [landscape, mountains, plum, premium, grain]) {
+      expect(asset.subarray(0, 8).toString('hex')).toBe(pngSignature);
+      expect(asset.readUInt32BE(16)).toBeGreaterThanOrEqual(180);
+      expect(asset.readUInt32BE(20)).toBeGreaterThanOrEqual(180);
+      expect(asset[25]).toBe(6); // RGBA, true transparent artwork edges
+      expect(asset.length).toBeLessThan(1000000);
+    }
+    expect(goldenCss).toContain('home-paper-mountains.png');
+    expect(goldenCss).toContain('home-plum-branch.png');
+    expect(goldenCss).not.toContain('home-paper-mountains.svg');
+    expect(goldenCss).not.toContain('home-plum-branch.svg');
   });
 
   it('keeps Saju, records, and Character surfaces separate without hardcoding a recommended Character', async () => {
