@@ -147,6 +147,32 @@ const REQUEST_ID = 'request:saju:1';
 const SERVER_TIME = '2026-09-02T07:00:00.000Z';
 
 describe('current-subject Saju calculation HTTP boundary v1', () => {
+  it('returns the authorized cached chart without invoking the upstream engine', async () => {
+    const saju = adapter();
+    const get = vi.fn(async()=>artifactFixture());
+    const put = vi.fn(async()=>{});
+    const response = await handleCurrentSubjectSajuCalculationRequestV1({
+      request:request(), requestId:REQUEST_ID,serverTime:SERVER_TIME,
+      identityEvidenceVerifier:verifier(),pool:createPool(),sajuAdapter:saju,calculationCache:{get,put},
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-MyeongHa-Saju-Calculation-Cache')).toBe('HIT');
+    expect(get).toHaveBeenCalledWith(expect.objectContaining({subjectId:SUBJECT_ID,revisionId:REVISION_ID}),expect.anything());
+    expect(saju.calculate).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+  it('stores a successful calculation on a cache miss', async () => {
+    const saju = adapter(), get = vi.fn(async()=>null), put = vi.fn(async()=>{});
+    const response = await handleCurrentSubjectSajuCalculationRequestV1({
+      request:request(),requestId:REQUEST_ID,serverTime:SERVER_TIME,
+      identityEvidenceVerifier:verifier(),pool:createPool(),sajuAdapter:saju,calculationCache:{get,put},
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-MyeongHa-Saju-Calculation-Cache')).toBe('MISS');
+    expect(saju.calculate).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({subjectId:SUBJECT_ID,revisionId:REVISION_ID}),artifactFixture());
+  });
+
   it('fixes the route to POST and rejects query-string route variants', async () => {
     const identity = verifier();
     const saju = adapter();

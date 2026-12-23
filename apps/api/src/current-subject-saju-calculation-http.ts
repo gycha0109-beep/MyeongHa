@@ -1,5 +1,6 @@
 import type { SajuProductionCalculationIngressArtifactV1 } from '../../../packages/domain/src/index.js';
 import { ApiCommandError } from './api-error.js';
+import type { SajuCalculationCacheV1 } from './saju-calculation-cache-v1.js';
 import { admitSajuAbuseHttpRequestV1, type SajuAbuseAdmissionGateV1 } from './saju-abuse-admission-http.js';
 import {
   BirthProfileReadAuthorityPortErrorV1,
@@ -42,6 +43,7 @@ export interface HandleCurrentSubjectSajuCalculationRequestInputV1 {
   readonly identityEvidenceVerifier: IdentityEvidenceVerificationPortV1;
   readonly pool: PostgresSubjectPoolV1;
   readonly sajuAdapter: SajuProductionCalculationHttpAdapterV1;
+  readonly calculationCache?: SajuCalculationCacheV1;
   readonly sajuAbuseAdmission?: SajuAbuseAdmissionGateV1;
 }
 
@@ -319,6 +321,7 @@ function successResponse(
   calculation: SajuProductionCalculationIngressArtifactV1,
   requestId: string,
   serverTime: string,
+  cacheStatus?: "HIT" | "MISS",
 ): Response {
   return Response.json({
     ok: true,
@@ -330,7 +333,7 @@ function successResponse(
       requestId,
       serverTime,
     },
-  });
+  }, cacheStatus ? {headers:{"X-MyeongHa-Saju-Calculation-Cache":cacheStatus}} : undefined);
 }
 
 function unavailableResponse(requestId: string): Response {
@@ -345,12 +348,14 @@ function unavailableResponse(requestId: string): Response {
 
 export interface ReadBoundCurrentBirthContextInputV1 {
   readonly pool: PostgresSubjectPoolV1;
+  readonly calculationCache?: SajuCalculationCacheV1;
   readonly verifiedEvidence: VerifiedSubjectIdentityEvidenceV1;
 }
 
 export interface BoundCurrentBirthContextV1 {
   readonly resolvedSubject: ResolvedSubjectContextV1;
   readonly profile: BirthProfileReadResponseV1;
+  readonly cachedCalculation?: SajuProductionCalculationIngressArtifactV1 | null;
 }
 
 /** Capture the transaction-resolved owner and its current Birth revision together. */
@@ -386,6 +391,10 @@ export async function readBoundCurrentBirthContextV1(
         );
       }
 
+      if(input.calculationCache){
+        const cachedCalculation=await input.calculationCache.get({evidence:input.verifiedEvidence,subjectId:resolvedSubject.subjectId,revisionId:profile.currentRevision.revisionId},client);
+        return Object.freeze({resolvedSubject,profile,cachedCalculation});
+      }
       return Object.freeze({ resolvedSubject, profile });
     },
   });
@@ -453,17 +462,20 @@ export async function handleCurrentSubjectSajuCalculationRequestV1(
   }
 
   try {
-    const profile = await readBoundCurrentBirthProfileV1({
+    const { profile, resolvedSubject, cachedCalculation } = await readBoundCurrentBirthContextV1({
       pool: input.pool,
       verifiedEvidence,
+      ...(input.calculationCache?{calculationCache:input.calculationCache}:{}),
     });
+    const cacheContext = {evidence:verifiedEvidence,subjectId:resolvedSubject.subjectId,revisionId:profile.currentRevision.revisionId};
+    if(cachedCalculation) return successResponse(cachedCalculation,requestId,serverTime,"HIT");
 
     const calculation = await executeCurrentBirthProfileSajuCalculationV1({
       profile,
       adapter: input.sajuAdapter,
     });
-
-    return successResponse(calculation, requestId, serverTime);
+    await input.calculationCache?.put(cacheContext,calculation);
+    return successResponse(calculation, requestId, serverTime,input.calculationCache?"MISS":undefined);
   } catch (error) {
     if (error instanceof ApiCommandError) {
       switch (error.code) {

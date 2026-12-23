@@ -9,7 +9,8 @@
   "vars": {
     "MYEONGHA_CLOUDFLARE_POSTGRES_TRANSPORT":"approved-supabase-hyperdrive-v1",
     "MYEONGHA_CLOUDFLARE_HYPERDRIVE_ORIGIN_POLICY":"supabase-verify-full-rls-v1",
-    "MYEONGHA_CLOUDFLARE_HYPERDRIVE_PRINCIPAL":"myeongha_cf_hyperdrive_login"
+    "MYEONGHA_CLOUDFLARE_HYPERDRIVE_PRINCIPAL":"myeongha_cf_hyperdrive_login",
+    "MYEONGHA_SAJU_CALCULATION_CACHE_RELEASE":"saju-production-00017-ney"
   },
   "compatibility_date": "2026-10-20",
   "workers_dev": true,
