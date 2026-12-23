@@ -8,3 +8,8 @@ Root cause: per-request remote Supabase Auth + Hyperdrive principal check + subj
 - /api/me/dashboard uses one trusted identity, existing subject role transaction, same profile/birth authorities and commerce RPC. No database grant/schema change or shared/private response caching. My page keeps an in-memory snapshot only until navigation; old read routes remain compatible fallback.
 - Record profile and reading list are independent and loaded concurrently, retaining existing session generation checks.
 - Compare authenticated endpoint timings and cf-placement response header with baseline; verify My page has exactly one dashboard request and no per-panel requests after the snapshot. Check no unauthenticated data or replaced session responses.
+
+Observed first deployment (same LAX ingress, confirmed remote-SIN placement):
+- API median: profile 1,433ms; birth 1,574ms; commerce 1,530ms; readings 1,375ms; memories 1,224ms; combined dashboard 1,614ms.
+- Browser: My page requested dashboard once; order/pass panel switches 29–48ms. Fresh page to birth edit visible 4,638ms including static assets and browser startup.
+- Record browser trace showed duplicate member-orders requests on initial load. Coalesce simultaneous mount/focus/initial pageshow events for same member session, revalidate on actual focus/restoration/identity change. No response cache, existing mutation refresh and reader entitlement polling preserved.
