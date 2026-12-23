@@ -12,6 +12,14 @@ import type {
 import type { VerifiedSubjectIdentityEvidenceV1 } from './subject-identity-resolver.js';
 import type { VerifiedCommerceEvidenceV2 } from './verified-commerce-evidence.js';
 
+const narrativeSale=vi.hoisted(()=>({ready:false}));
+vi.mock('./saju-narrative-generation-v1.js',async(importOriginal)=>{
+ const original=await importOriginal<typeof import('./saju-narrative-generation-v1.js')>();
+ return {...original,get SAJU_NARRATIVE_RELEASE_GATE_V1(){
+  return {...original.SAJU_NARRATIVE_RELEASE_GATE_V1,salesEnabled:narrativeSale.ready,officialIssuanceEnabled:narrativeSale.ready};
+ }};
+});
+
 const AUTH_USER_ID = '11111111-1111-4111-8111-111111111111';
 const SUBJECT_ID = '22222222-2222-4222-8222-222222222222';
 const PURCHASE_INTENT_ID = '33333333-3333-4333-8333-333333333333';
@@ -77,6 +85,7 @@ function fakePool(input: {
   persistConstraint?: string;
   replayed?: boolean;
   environment?: 'sandbox' | 'production';
+  narrativeOutcome?: 'granted' | 'replayed';
 } = {}): PostgresSubjectPoolV1 {
   return {
     async connect(): Promise<PostgresSubjectConnectionV1> {
@@ -140,6 +149,10 @@ function fakePool(input: {
               } as Row],
             };
           }
+          if (text.includes('internal_fulfill_verified_saju_narrative_receipt_v1') && input.narrativeOutcome) {
+            expect(values).toEqual([RECEIPT_ID]);
+            return { rows: [{ outcome: input.narrativeOutcome, grant_count: 1 } as Row] };
+          }
           if (text.includes('internal_fulfill_verified_approved_saju_receipt_v1')) {
             expect(values).toEqual([RECEIPT_ID]);
             return { rows: [{ outcome: 'granted', grant_count: 1 } as Row] };
@@ -157,6 +170,8 @@ function invoke(input: {
   request?: Request;
   evidence?: VerifiedSubjectIdentityEvidenceV1 | null;
   pool?: PostgresSubjectPoolV1;
+  commercePool?: PostgresSubjectPoolV1;
+  privateNarrativeCommerceMode?: 'approved_release';
   verificationAdapter?: CommercePaymentVerificationAdapterV1;
   privateApprovedSajuReceiptFulfillmentEnabled?: true;
   onVerifiedReceiptCommitted?: (input: {
@@ -173,6 +188,8 @@ function invoke(input: {
         : input.evidence,
     ),
     pool: input.pool ?? fakePool(),
+    ...(input.commercePool === undefined ? {} : { commercePool: input.commercePool }),
+    ...(input.privateNarrativeCommerceMode === undefined ? {} : { privateNarrativeCommerceMode: input.privateNarrativeCommerceMode }),
     verificationAdapter: input.verificationAdapter ?? adapter(),
     ...(input.privateApprovedSajuReceiptFulfillmentEnabled === true
       ? { privateApprovedSajuReceiptFulfillmentEnabled: true } : {}),
@@ -182,6 +199,87 @@ function invoke(input: {
 }
 
 describe('Payment Attempt server verification HTTP foundation', () => {
+  it('leaves an unready narrative release closed before the provider is called', async () => {
+    const provider=adapter();
+    const trace:string[]=[];
+    const response=await invoke({
+      pool:fakePool({queriedSql:trace,environment:'production'}),
+      commercePool:fakePool({queriedSql:trace}),
+      privateNarrativeCommerceMode:'approved_release',
+      verificationAdapter:provider,
+    });
+    expect(response.status).toBe(503);
+    expect(provider.verify).not.toHaveBeenCalled();
+    expect(trace.some(sql=>sql.includes('cmd_persist_verified_payment_evidence_v1'))).toBe(false);
+  });
+
+  it.each([false,true])('grants from the committed production receipt and can safely replay it (%s)',async replayed=>{
+    const trace:string[]=[];
+    const provider=adapter(vi.fn(async()=>({providerRequestId:PROVIDER_REQUEST_ID,evidence:{...EVIDENCE,environment:'production' as const}})));
+    narrativeSale.ready=true;
+    try{
+      const response=await invoke({
+        pool:fakePool({queriedSql:trace,environment:'production'}),
+        commercePool:fakePool({queriedSql:trace,replayed,narrativeOutcome:replayed?'replayed':'granted'}),
+        privateNarrativeCommerceMode:'approved_release',
+        verificationAdapter:provider,
+      });
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toEqual({paymentAttemptId:PAYMENT_ATTEMPT_ID,receiptId:RECEIPT_ID,replayed});
+      expect(provider.verify).toHaveBeenCalledTimes(1);
+      const persist=trace.findIndex(sql=>sql.includes('cmd_persist_verified_payment_evidence_v1'));
+      const grant=trace.findIndex(sql=>sql.includes('internal_fulfill_verified_saju_narrative_receipt_v1'));
+      expect(persist).toBeGreaterThan(-1);
+      expect(grant).toBeGreaterThan(persist);
+      expect(trace.slice(persist+1,grant)).toContain('COMMIT');
+    }finally{narrativeSale.ready=false;}
+  });
+
+  it.each(['wrong amount','unowned attempt'] as const)('does not persist a receipt or grant for %s',async failure=>{
+    const trace:string[]=[];
+    const provider=adapter(vi.fn(async()=>({
+      providerRequestId:PROVIDER_REQUEST_ID,
+      evidence:{...EVIDENCE,environment:'production' as const,verifiedAmountMinor:AMOUNT_MINOR+1},
+    })));
+    narrativeSale.ready=true;
+    try{
+      const result=await invoke({
+        pool:fakePool({queriedSql:trace,environment:'production',
+          ...(failure==='unowned attempt'?{contextConstraint:'qry_commerce_payment_verification_context_unavailable'}:{})}),
+        commercePool:fakePool({queriedSql:trace,narrativeOutcome:'granted'}),
+        privateNarrativeCommerceMode:'approved_release',
+        verificationAdapter:provider,
+      });
+      expect(result.status).toBe(failure==='unowned attempt'?404:503);
+      expect(provider.verify).toHaveBeenCalledTimes(failure==='unowned attempt'?0:1);
+      expect(trace.some(sql=>/persist_verified_payment_evidence|fulfill_verified_saju_narrative_receipt/.test(sql))).toBe(false);
+    }finally{narrativeSale.ready=false;}
+  });
+
+  it('requires a member before verifying a narrative checkout',async()=>{
+    const provider=adapter();
+    const response=await invoke({
+      evidence:{kind:'guest',verifiedGuestTokenHash:'a'.repeat(64)},
+      commercePool:fakePool(),
+      privateNarrativeCommerceMode:'approved_release',
+      verificationAdapter:provider,
+    });
+    expect(response.status).toBe(401);
+    expect(provider.verify).not.toHaveBeenCalled();
+  });
+
+  it('does not give narrative rights to a browser field or an absent independent Commerce executor',async()=>{
+    const provider=adapter();
+    const unsafe=await invoke({privateNarrativeCommerceMode:'approved_release',verificationAdapter:provider});
+    expect(unsafe.status).toBe(503);
+    const forged=await invoke({
+      request:post({paymentAttemptId:PAYMENT_ATTEMPT_ID,privateNarrativeCommerceMode:'approved_release'}),
+      verificationAdapter:provider,
+    });
+    expect(forged.status).toBe(400);
+    expect(provider.verify).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['production', true, true], ['production', false, false], ['sandbox', true, false],
   ] as const)('dispatches an approved Saju receipt only for opted-in production verification (%s, %s)', async (environment, enabled, expected) => {

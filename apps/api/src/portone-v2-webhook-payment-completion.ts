@@ -51,6 +51,8 @@ export interface PortOneV2WebhookPaymentCompletionConfigV1 {
   readonly privateReaderReceiptFulfillmentEnabled?: boolean;
   /** Owner-only verified Saju Grant issuance. Defaults to disabled. */
   readonly privateApprovedSajuReceiptFulfillmentEnabled?: boolean;
+  /** Same production Grant path as member verification; not a second checkout. */
+  readonly privateNarrativeCommerceMode?: 'approved_release';
   /** Independent from new sales so refund processing can remain available. */
   readonly privateApprovedSajuFullCancellationEnabled?: boolean;
 }
@@ -503,6 +505,17 @@ export async function executePortOneV2WebhookPaymentCompletionV1(input: {
     config: input.config,
   });
   if (decision.kind === 'ignored') return decision;
+  if (input.config.privateNarrativeCommerceMode !== undefined &&
+      (input.config.privateNarrativeCommerceMode !== 'approved_release' ||
+       input.config.environment !== 'production' ||
+       (input.config.privateApprovedSajuReceiptFulfillmentEnabled === true ||
+        input.config.privateApprovedSajuFullCancellationEnabled === true))) {
+    throw new PortOneV2WebhookPaymentCompletionErrorV1(
+      'INVALID_CONFIGURATION',
+      'PortOne production narrative fulfillment requires an unambiguous production configuration.',
+    );
+  }
+
   if (decision.kind === 'payment_cancellation') {
     if (input.fullCancellationVerifier === undefined) {
       throw new PortOneV2WebhookPaymentCompletionErrorV1(
@@ -521,6 +534,8 @@ export async function executePortOneV2WebhookPaymentCompletionV1(input: {
       evidence,
       ...(input.config.privateApprovedSajuFullCancellationEnabled === true
         ? { privateApprovedSajuFullCancellationEnabled: true } : {}),
+      ...(input.config.privateNarrativeCommerceMode === 'approved_release'
+        ? { privateNarrativeCommerceMode: 'approved_release' as const } : {}),
     });
     if (applied.kind === 'unrelated_commerce') {
       return Object.freeze({
@@ -551,6 +566,8 @@ export async function executePortOneV2WebhookPaymentCompletionV1(input: {
     ...(input.config.privateApprovedSajuReceiptFulfillmentEnabled === true
       ? { privateApprovedSajuReceiptFulfillmentEnabled: true }
       : {}),
+    ...(input.config.privateNarrativeCommerceMode === 'approved_release'
+      ? { privateNarrativeCommerceMode: 'approved_release' as const } : {}),
   });
 
   return Object.freeze({
