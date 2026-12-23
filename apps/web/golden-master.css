@@ -31,21 +31,13 @@ body.gm-page {
     linear-gradient(180deg, #fffaf5 0%, #fbf6ef 55%, #f8f0e8 100%);
 }
 
-body.gm-page::before,
+/* Keep the quiet lower-right landscape; the shared product texture fills
+   the upper canvas without a cropped flower branch beneath the header. */
 body.gm-page::after {
   content: "";
   position: fixed;
   z-index: 0;
   pointer-events: none;
-  opacity: .28;
-}
-
-body.gm-page::before {
-  inset: 62px auto auto -34px;
-  width: 370px;
-  height: 275px;
-  background: url("home-plum-branch.png") left top / 300px auto no-repeat;
-  filter: saturate(.72) sepia(.12) brightness(1.05);
 }
 
 body.gm-page::after {
