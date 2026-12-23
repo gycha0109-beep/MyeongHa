@@ -20,21 +20,84 @@ function announce(source, kind) {
   status.textContent = contactText(source);
   status.dataset.state = kind;
 }
+// Keep native required/length/type constraints as a no-script fallback. The
+// active form presents the first invalid field next to the field itself.
+let fieldError = null;
+const orderedFields = ['contact-category','contact-name','contact-email','contact-subject','contact-message','contact-consent'];
+function fieldMessage(field) {
+  const value = field.value.trim();
+  switch (field.id) {
+    case 'contact-category': return !value ? '문의 유형을 선택해주세요.' : null;
+    case 'contact-name': return !value ? '이름 또는 호칭을 입력해주세요.' : null;
+    case 'contact-email': return !value ? '답변받을 이메일을 입력해주세요.' : field.validity.typeMismatch ? '올바른 이메일 주소를 입력해주세요.' : null;
+    case 'contact-subject': return !value ? '문의 제목을 입력해주세요.' : value.length < 4 ? '제목을 4자 이상 입력해주세요.' : null;
+    case 'contact-message': return !value ? '문의 내용을 입력해주세요.' : value.length < 10 ? '문의 내용을 10자 이상 입력해주세요.' : null;
+    case 'contact-consent': return !field.checked ? '문의 처리 및 답변을 위한 동의가 필요합니다.' : null;
+    default: return null;
+  }
+}
+function clearFieldError() {
+  if (!fieldError) return;
+  const {field, hint, describedBy} = fieldError;
+  field.removeAttribute('aria-invalid');
+  if (describedBy) field.setAttribute('aria-describedby', describedBy); else field.removeAttribute('aria-describedby');
+  hint.remove();
+  fieldError = null;
+}
+function showFieldError(field, source) {
+  clearFieldError();
+  const hint = document.createElement('p');
+  hint.id = `${field.id}-error`;
+  hint.className = 'contact-field-error';
+  hint.setAttribute('role', 'alert');
+  hint.textContent = contactText(source);
+  const describedBy = field.getAttribute('aria-describedby');
+  const anchor = field.id === 'contact-consent' ? field.closest('label') : field;
+  anchor.insertAdjacentElement('afterend', hint);
+  field.setAttribute('aria-invalid', 'true');
+  field.setAttribute('aria-describedby', [describedBy, hint.id].filter(Boolean).join(' '));
+  fieldError = {field, hint, source, describedBy};
+  announce('', '');
+  field.focus({preventScroll:true});
+  anchor.scrollIntoView({block:'center',behavior:'instant'});
+}
+function validateContactFields() {
+  clearFieldError();
+  for (const id of orderedFields) {
+    const field = document.getElementById(id);
+    const source = fieldMessage(field);
+    if (source) { showFieldError(field, source); return false; }
+  }
+  return true;
+}
+function onFieldChange(event) {
+  if (sending) return;
+  submissionId = undefined;
+  if (fieldError?.field !== event.target) return;
+  const source = fieldMessage(event.target);
+  if (!source) clearFieldError();
+  else if (source !== fieldError.source) {
+    fieldError.source = source;
+    fieldError.hint.textContent = contactText(source);
+  }
+}
 function restoreButton() {
   submit.textContent = contactText('문의 보내기') + ' →';
 }
 document.addEventListener('myeongha:localechange', () => {
   if (statusSource) status.textContent = contactText(statusSource);
+  if (fieldError) fieldError.hint.textContent = contactText(fieldError.source);
   submit.textContent = contactText(sending ? '문의 전송 중…' : '문의 보내기') + (sending ? '' : ' →');
 });
-form?.addEventListener('input', () => { if (!sending) submissionId = undefined; });
-form?.addEventListener('change', () => { if (!sending) submissionId = undefined; });
+form?.addEventListener('input', onFieldChange);
+form?.addEventListener('change', onFieldChange);
+if (form) form.noValidate = true;
 restoreButton();
 localizeContactPage();
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!form.reportValidity() || sending) return;
+  if (sending || !validateContactFields()) return;
   const fields = new FormData(form);
   submissionId ??= crypto.randomUUID();
   sending = true;
