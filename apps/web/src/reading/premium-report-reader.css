@@ -190,3 +190,16 @@ html[data-theme=light] .pr-checkout-outline ol{color:#49392e}
 html[data-theme=light] .pr-checkout-notice{color:#943e32}
 html[data-theme=light] body.product-page .pr-checkout-submit{background:var(--pr-accent,#87613b);border-color:var(--pr-accent,#87613b);color:#fffaf2}
 html[data-theme=light] body.product-page .pr-checkout-cancel{background:transparent;color:var(--pr-accent,#87613b);border-color:#bba68b}
+
+
+/* On-screen report text: the PDF and underlying narrative are not modified. */
+.mh-premium-reader {--pr-muted:#ddd1c1}
+html[data-theme=light] .mh-premium-reader {--pr-ink:#2a241f;--pr-muted:#51443b}
+.mh-premium-reader :is(.pr-summary,.pr-prose p,.pr-question p) {font-size:18px;line-height:1.85;font-weight:500}
+.mh-premium-reader :is(.pr-book dl div,.pr-book-identity p,.pr-state,.pr-chapter-evidence,.pr-report-switcher,.pr-hero-copy small) {font-size:15px;line-height:1.65}
+.mh-premium-reader .pr-toc-links {grid-auto-rows:minmax(44px,auto)}
+.mh-premium-reader .pr-toc-links a {font-size:14px;min-height:44px;height:auto;padding-block:8px}
+.mh-premium-reader .pr-toc-links a strong {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.mh-premium-reader .pr-switcher-caption small,.pr-report-options-label {font-size:13px}
+body.product-page .mh-premium-reader .pr-report-options :is(a,button) {font-size:14px}
+body.product-page .mh-premium-reader .pr-pdf {font-size:16px;font-weight:700}

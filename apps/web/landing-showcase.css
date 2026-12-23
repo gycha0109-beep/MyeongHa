@@ -594,3 +594,12 @@ body[data-page="landing"] {
     transition: none;
   }
 }
+
+
+/* Day/night landing copy and controls use the same legibility scale as the product pages. */
+body[data-page="landing"] {--showcase-muted:#e7ddd0;--showcase-faint:#cfc3b2;--showcase-card-border:rgba(203,163,105,.50)}
+[data-theme="day"] body[data-page="landing"] {--showcase-muted:#463729;--showcase-faint:#5c4c3a;--showcase-card-border:rgba(135,94,46,.42)}
+.landing-showcase :is(.landing-description,.landing-ambassadors p) {font-size:17px;line-height:1.7;font-weight:500}
+.landing-showcase :is(.landing-primary-cta,.landing-secondary-cta,.landing-header-cta,.landing-preview-link) {font-size:16px;font-weight:650}
+.landing-showcase .landing-nav {font-size:15px;font-weight:600}
+.landing-showcase :is(.landing-kicker,.landing-preview-eyebrow) {font-size:13px;font-weight:650}

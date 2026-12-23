@@ -757,3 +757,10 @@ html:not([data-theme="dark"]) body.gm-page[data-page="home"] .mhx-hero::before {
     opacity: .16;
   }
 }
+
+
+/* More readable card copy without cropping or reducing the existing character artwork. */
+@media(min-width:1101px){body.gm-page[data-page="home"] .mhx-topic {min-height:190px}}
+body.gm-page[data-page="home"] .mhx-character-footer {min-height:78px;height:auto;flex-wrap:wrap;align-content:center}
+body.gm-page[data-page="home"] .mhx-character-footer p {flex:1 1 135px;min-width:0}
+body.gm-page[data-page="home"] .mhx-character-footer a {white-space:normal;text-align:center}

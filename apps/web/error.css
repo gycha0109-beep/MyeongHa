@@ -110,3 +110,7 @@ html[data-theme="dark"] .mh-error-primary:hover { background: #ae7274; }
 @media (prefers-reduced-motion: reduce) {
   .mh-error-actions a, .mh-error-actions button { transition: none; }
 }
+
+
+.mh-error-content p {font-size:17px;line-height:1.7}
+.mh-error-support,.mh-error-header-help {font-size:15px;font-weight:600}

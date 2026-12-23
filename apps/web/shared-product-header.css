@@ -69,7 +69,7 @@ body.product-page .product-header .product-nav {
 }
 body.product-page .product-header .product-nav-link {
   color: #47362f;
-  font: 500 15px/1 var(--mh-serif);
+  font: 600 16px/1 var(--mh-serif);
   letter-spacing: .005em;
   white-space: nowrap;
   min-width: 38px;
@@ -225,7 +225,7 @@ html[data-theme="dark"] body.product-page .product-header .ui-locale-select {
   }
   body.product-page .product-header .product-brand-name { font-size: 24px; }
   body.product-page .product-header .product-nav { gap: clamp(8px, 1.5vw, 16px); }
-  body.product-page .product-header .product-nav-link { font-size: 13px; min-width: 29px; }
+  body.product-page .product-header .product-nav-link { font-size: 15px; min-width: 29px; }
   body.product-page .product-header .product-utilities { gap: 5px !important; }
   body.product-page .product-header .product-icon-button,
   body.product-page .product-header .product-theme-toggle { width: 36px !important; min-width: 36px; min-height: 36px !important; flex-basis: 36px !important; }
@@ -410,7 +410,7 @@ body.product-page .product-header .ui-locale-select:focus-visible { outline: 2px
 
 /* Shared brand lettering remains legible without changing header geometry. */
 body.product-page .product-header .product-brand-seal { font-size: 13px; font-weight: 650; }
-body.product-page .product-header .product-brand-sub { font-size: 11px; color: #68554f; }
+body.product-page .product-header .product-brand-sub { font-size: 12px; color: #68554f; }
 html[data-theme="dark"] body.product-page .product-header .product-brand-sub { color: #ddcbbc; }
 
 /* Narrow mobile shell: preserve the full brand and all four utilities without
