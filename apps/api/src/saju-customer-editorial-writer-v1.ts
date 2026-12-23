@@ -1,5 +1,4 @@
-import {CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,customerEditorialEvidenceView,hasCustomerEditorialJargon} from './saju-customer-editorial-plain-language.js';
-import {validateDistinctRealityMonths} from './saju-reality-editorial-timing-v2.js';
+import {CUSTOMER_EDITORIAL_PLAIN_LANGUAGE,customerEditorialEvidenceView} from './saju-customer-editorial-plain-language.js';
 import {editorialCalendarMonths} from './saju-editorial-calendar.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -129,6 +128,11 @@ function createSpecialistEvidenceDictionary(){
  }
  return {encode,finish};
 }
+/** Upgrade older signed source prose instructions without modifying its evidence or authority. */
+export function editorialFormatOnlySystem(system:string):string{
+ return system.replaceAll('monthOutline이 제공된 12개월 목차에서는 주어진 열두 달을 순서대로 모두 다룬다. 그 달만의 근거가 있으면 제목 다음에 다른 달과 구별되는 구체적인 흐름을 이야기한다. 같은 변화가 두 달에 걸치면 실제 날짜에 맞춰 시작과 이어지는 쟁점을 달리 설명한다. 해당 월의 실질 근거가 없으면 제목만 남긴다.','').replaceAll('월별 목차는 모두 유지하되 별도 실질 근거가 없는 달은 제목만 남긴다.','').replaceAll('monthOutline이 있는 장은 요구된 월을 monthlyReadings의 키로 각각 한 번만 쓰고, 값에는 날짜 제목을 반복하지 말고 해당 월의 풀이만 쓴다. 별도 근거가 없는 달의 값은 빈 문자열로 두고, paragraphs에는 월 제목이나 월별 문장을 중복해서 쓰지 않는다.','monthOutline이 있는 장은 전달된 월별 근거를 읽어 해당 월의 풀이를 monthlyReadings 배열에 {month,reading} 형태로 작성한다. 근거가 없는 달의 항목은 생략한다. 같은 흐름이 여러 달에 이어지면 사실대로 설명하며 억지로 변주하거나 사건을 만들어내지 않는다. 월 제목은 서비스에서 표시한다.');
+}
+
 export type CustomerEditorialPrompt={
  system:string;user:string;promptHash:string;
  allowed:Map<string,string[]>;references:Map<string,Map<string,string[]>>;
@@ -185,42 +189,32 @@ export function prepareCustomerEditorialPrompt(preview:Preview,design:Design):Cu
 
 
 
- '출력 JSON: {"sectionsById":{"목차 ID":{"summary":"캐릭터가 전하는 1~2문장의 장별 요약","keyPoint":"캐릭터가 전하는 핵심 한 문장","reflectionQuestion":"독자에게 건네는 질문 한 문장","paragraphs":["본문"],"basis":"실제로 이 결론을 뒷받침한 사주 근거를 쉬운 말 한 문장으로 설명","evidenceIds":["E1"]}}}. 목차 ID를 sectionsById의 키로 쓰고 정확한 목차 순서와 ID를 유지하며 모든 글 항목을 자연스러운 한국어로 채운다. 각 장의 evidenceIds에는 사용자 입력에서 해당 장에 열거된 ID만 쓴다. 다른 장의 번호는 근거 사전에 있더라도 선택하지 않는다. monthOutline이 있는 장은 요구된 월을 monthlyReadings의 키로 각각 한 번만 쓰고, 값에는 날짜 제목을 반복하지 말고 해당 월의 풀이만 쓴다. 별도 근거가 없는 달의 값은 빈 문자열로 두고, paragraphs에는 월 제목이나 월별 문장을 중복해서 쓰지 않는다. basis는 본문과 별도로 감춘 근거 칸이다. 본문의 결론을 반복하거나 일반적인 조언을 붙이지 말고, 선택한 근거에서 어떤 특징을 보아 결론을 냈는지 쓴다. 근거에 없는 일이면 쓰지 않는다. 이 장에 짚을 근거가 없다면 basis는 빈 문자열로 둔다. evidenceIds에는 이 근거와 본문에 사용한 허용 ID만 기록한다.'
+ '출력 JSON: {"sectionsById":{"목차 ID":{"summary":"캐릭터가 전하는 1~2문장의 장별 요약","keyPoint":"캐릭터가 전하는 핵심 한 문장","reflectionQuestion":"독자에게 건네는 질문 한 문장","paragraphs":["본문"],"basis":"실제로 이 결론을 뒷받침한 사주 근거를 쉬운 말 한 문장으로 설명","evidenceIds":["E1"]}}}. 목차 ID를 sectionsById의 키로 쓰고 정확한 목차 순서와 ID를 유지하며 모든 글 항목을 자연스러운 한국어로 채운다. 각 장의 evidenceIds에는 사용자 입력에서 해당 장에 열거된 ID만 쓴다. 다른 장의 번호는 근거 사전에 있더라도 선택하지 않는다. monthOutline이 있는 장은 전달된 월별 근거를 읽어 해당 월의 풀이를 monthlyReadings 배열에 {month,reading} 형태로 작성한다. 근거가 없는 달의 항목은 생략한다. 같은 흐름이 여러 달에 이어지면 사실대로 설명하며 억지로 변주하거나 사건을 만들어내지 않는다. 월 제목은 서비스에서 표시한다. basis는 본문과 별도로 감춘 근거 칸이다. 본문의 결론을 반복하거나 일반적인 조언을 붙이지 말고, 선택한 근거에서 어떤 특징을 보아 결론을 냈는지 쓴다. 근거에 없는 일이면 쓰지 않는다. 이 장에 짚을 근거가 없다면 basis는 빈 문자열로 둔다. evidenceIds에는 이 근거와 본문에 사용한 허용 ID만 기록한다.'
  ].join('\n\n');
  const user=JSON.stringify({chapterBasis:true,chapterEvidenceWire:true,product:{id:p.id,title:p.title,character:p.character},scope:preview.source.scope,period:preview.source.period,sections,context:compact(customerEditorialEvidenceView(preview.source.context)),evidence:modelEvidence,...(packed.sharedCount?{sharedEvidence:packed.dictionary}:{})});
  return {system,user,allowed,references,promptHash:expertV11Digest({system,user}),evidenceMetrics:{expandedEvidenceBytes:packed.expandedBytes,sharedEvidenceCount:packed.sharedCount}};
 }
-const internal=/귀인 표지|지원 제약|국소 작용|실효 미확인|원본 판정|엔진 내부|불성립|유보 상태|유보로 남|발생 위치가 관찰되지|시간 출처 종료|약 후보 경로|산출·표현|수용·준비|역할·규범|이 자료는.{0,50}판정하지|EXPERT_V11|sourceStatus|claimId|nativePanelRef/u;
-function prose(x:unknown):x is string{return typeof x==='string'&&x.trim().length>0&&!internal.test(x)&&!hasCustomerEditorialJargon(x)}
 export type CustomerEditorialIdentity=Pick<Preview,'productId'>&{source:Pick<Preview['source'],'sourceHash'>};
 export function admitCustomerEditorialOutput(preview:CustomerEditorialIdentity,prompt:CustomerEditorialPrompt,output:unknown):CustomerEditorialManuscript{
  const p=getEditorialProductV2(preview.productId);
+ // Only reject an unreadable manuscript structure. Editorial style is guidance, not an issuance gate.
  ensure(record(output)&&Array.isArray(output.sections)&&output.sections.length===p.sections.length,'EDITORIAL_OUTPUT_OUTLINE');
- const outputSections=output.sections as unknown[];
- const requested=JSON.parse(prompt.user).sections as {id:string;monthOutline?:string[]}[];
  const byId=new Map<string,Row>();
- for(const row of outputSections){
+ for(const row of output.sections as unknown[]){
   ensure(record(row)&&typeof row.id==='string'&&p.sections.some(s=>s.id===row.id)&&!byId.has(row.id),'EDITORIAL_OUTPUT_OUTLINE');
   byId.set(row.id,row);
  }
  const sections=p.sections.map(s=>{
   const x=byId.get(s.id);
   ensure(x,'EDITORIAL_OUTPUT_SECTION');
-  const {summary,keyPoint,reflectionQuestion,paragraphs,evidenceIds}=x;
-  const validSummary=prose(summary),validKeyPoint=prose(keyPoint),validQuestion=prose(reflectionQuestion);
-  const validParagraphs=Array.isArray(paragraphs)&&paragraphs.length>0&&paragraphs.every(prose);
-  const validEvidence=Array.isArray(evidenceIds);
-  const invalid=Object.entries({summary:validSummary,keyPoint:validKeyPoint,reflectionQuestion:validQuestion,paragraphs:validParagraphs,evidenceIds:validEvidence}).filter(([,valid])=>!valid).map(([field])=>field);
-  if(x.basis!==undefined&&(typeof x.basis!=='string'||x.basis.length>500||x.basis.trim()&&!prose(x.basis)))invalid.push('basis');
-  if(invalid.length)console.error('EDITORIAL_OUTPUT_VALIDATION_DETAIL '+JSON.stringify({productId:p.id,sectionId:s.id,invalidFields:invalid,internalTerms:invalid.filter(k=>{const v=x[k];return typeof v==='string'?(internal.test(v)||hasCustomerEditorialJargon(v)):Array.isArray(v)&&v.some(z=>typeof z==='string'&&(internal.test(z)||hasCustomerEditorialJargon(z)));})}));
-  ensure(validSummary&&validKeyPoint&&validQuestion&&validParagraphs&&validEvidence,'EDITORIAL_OUTPUT_SECTION');
-   const months=requested.find(y=>y.id===s.id)?.monthOutline;
-   if(months)ensure(validateDistinctRealityMonths(paragraphs,months),'EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT');
+  const {summary,keyPoint,reflectionQuestion,paragraphs,evidenceIds,basis}=x;
+  ensure(typeof summary==='string'&&typeof keyPoint==='string'&&typeof reflectionQuestion==='string'&&Array.isArray(paragraphs)&&paragraphs.every(v=>typeof v==='string')&&(basis===undefined||typeof basis==='string'),'EDITORIAL_OUTPUT_SECTION');
+  // Only resolve actual source references in this chapter. Invalid or duplicate model citations do not suppress the prose.
   const permitted=prompt.allowed.get(s.id)??[];
-  ensure(evidenceIds.every(id=>typeof id==='string'&&permitted.includes(id))&&new Set(evidenceIds).size===evidenceIds.length&&(permitted.length===0||evidenceIds.length>0),'EDITORIAL_OUTPUT_EVIDENCE');
-  ensure(prose(s.title)&&!invalid.includes('basis'),'EDITORIAL_OUTPUT_SECTION');
-  return {id:s.id,title:s.title,summary,keyPoint,reflectionQuestion,paragraphs,...(typeof x.basis==='string'&&x.basis.trim()&&evidenceIds.length?{basis:x.basis.trim()}:{}),evidenceIds:[...new Set((evidenceIds as string[]).flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
+  const validIds=Array.isArray(evidenceIds)?[...new Set(evidenceIds.filter((id):id is string=>typeof id==='string'&&permitted.includes(id)))]:[];
+  return {id:s.id,title:s.title,summary,keyPoint,reflectionQuestion,paragraphs,...(typeof basis==='string'&&basis.trim()&&validIds.length?{basis:basis.trim()}:{}),evidenceIds:[...new Set(validIds.flatMap(id=>prompt.references.get(s.id)?.get(id)??[]))]};
  });
+ ensure(sections.some(s=>[s.summary,s.keyPoint,s.reflectionQuestion,...s.paragraphs].some(x=>x.trim())),'EDITORIAL_OUTPUT_EMPTY');
  return {version:CUSTOMER_EDITORIAL_WRITER_VERSION,productId:p.id,character:p.character,sourceHash:preview.source.sourceHash,promptHash:prompt.promptHash,sections,previewOnly:true,maySell:false};
 }
 export class CustomerEditorialOutputRejected extends Error {}
@@ -248,7 +242,7 @@ export async function writeAdmittedCustomerEditorialManuscript(preview:CustomerE
  const output=await provider({system:prompt.system,user:prompt.user,promptHash:prompt.promptHash});
  const returned=performance.now();
  let manuscript:CustomerEditorialManuscript;
- try{manuscript=admitCustomerEditorialOutput(preview,prompt,output)}catch(e){if(e instanceof Error&&['EDITORIAL_OUTPUT_OUTLINE','EDITORIAL_OUTPUT_SECTION','EDITORIAL_OUTPUT_EVIDENCE','EDITORIAL_OUTPUT_MONTH_COVERAGE_OR_REPEAT'].includes(e.message))throw new CustomerEditorialOutputRejected(e.message);throw e;}
+ try{manuscript=admitCustomerEditorialOutput(preview,prompt,output)}catch(e){if(e instanceof Error&&['EDITORIAL_OUTPUT_OUTLINE','EDITORIAL_OUTPUT_SECTION','EDITORIAL_OUTPUT_EMPTY'].includes(e.message))throw new CustomerEditorialOutputRejected(e.message);throw e;}
  observe?.({promptMs,providerMs:returned-prepared,validationMs:performance.now()-returned,promptBytes:Buffer.byteLength(prompt.system)+Buffer.byteLength(prompt.user),...prompt.evidenceMetrics});
  return manuscript;
 }

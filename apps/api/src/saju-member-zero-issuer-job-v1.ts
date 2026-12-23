@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {encryptSajuNarrativeArtifactBodyV1,type SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
-import {admitCustomerEditorialOutput,writeAdmittedCustomerEditorialManuscript,type CustomerEditorialProvider,type prepareCustomerEditorialPrompt} from './saju-customer-editorial-writer-v1.js';
+import {admitCustomerEditorialOutput,editorialFormatOnlySystem,writeAdmittedCustomerEditorialManuscript,type CustomerEditorialProvider,type prepareCustomerEditorialPrompt} from './saju-customer-editorial-writer-v1.js';
 import {verifyFamilyPilotPreparedSourceV1,type FamilyPilotSourceTrustV1,type FamilyPilotExactLeaseV1} from './saju-family-pilot-prepared-proof-v1.js';
 import {expertV11Digest} from './saju-expert-v11-service-adapter.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
@@ -34,7 +34,8 @@ export function readMemberZeroCheckoutPromptV1(bytes:Uint8Array,lease:FamilyPilo
   }
   allowed.set(expected.id,section.evidenceIds as string[]);references.set(expected.id,refs);
  }
- return {system:wire.system,user:wire.user,promptHash:expertV11Digest({system:wire.system,user:wire.user}),allowed,references,evidenceMetrics:undefined};
+ const system=editorialFormatOnlySystem(wire.system);
+ return {system,user:wire.user,promptHash:expertV11Digest({system,user:wire.user}),allowed,references,evidenceMetrics:undefined};
 }
 
 
@@ -46,7 +47,7 @@ export function createSajuMemberZeroIssuerJobV1(input:{
   fetchSignedSource(request:SourceRequest,wire:Uint8Array,authority:JobLease):Promise<SourceProof>;
   // Configure independently of the old single-subject QA signer.
   trust:Omit<FamilyPilotSourceTrustV1,'releaseRef'>;
-  providerForBudget(budgetMicroUsd:number,timeoutMs:number):CustomerEditorialProvider;
+  providerForBudget(budgetMicroUsd:number,timeoutMs:number,captureRaw:(raw:string)=>void):CustomerEditorialProvider;
   renderPdf(report:ReturnType<typeof admitCustomerEditorialOutput>,timing:{issuedAt:string;referenceAt:string;period:SourceRequest['period']}):Promise<Uint8Array>;
   keyProvider:SajuNarrativeArtifactKeyProviderV1;
   persist(lease:JobLease,sealed:{sourceHash:string;encrypted:Awaited<ReturnType<typeof encryptSajuNarrativeArtifactBodyV1>>}):Promise<boolean>;
@@ -57,7 +58,7 @@ export function createSajuMemberZeroIssuerJobV1(input:{
  if(input.trust.audience!=='myeongha-member-zero-live-v1')throw Error('SAJU_ZERO_ISSUER_AUDIENCE');
  return async ():Promise<'idle'|'ready'|'held'>=>{
   const job=await input.claimOne();if(!job)return 'idle';
-  let stage='lease';
+  let stage='lease';let rawResponse:string|undefined;let diagnosticSourceHash:string|undefined;
   try{
    requireValue(job.releaseRef==='member-zero-v1:'+job.readingId&&Number.isSafeInteger(job.providerBudgetMicroUsd)&&
     job.providerBudgetMicroUsd>0&&job.providerBudgetMicroUsd<=250000);
@@ -81,8 +82,8 @@ export function createSajuMemberZeroIssuerJobV1(input:{
    stage='writer';
    const timeoutMs=Math.min(300000,authority.expiresAtMs-input.now()-15000);
    requireValue(timeoutMs>=120000);
-   const provider=input.providerForBudget(job.providerBudgetMicroUsd,timeoutMs);
-   const sourceHash=authority.nativeSourceHash;
+   const provider=input.providerForBudget(job.providerBudgetMicroUsd,timeoutMs,raw=>{rawResponse=raw});
+   const sourceHash=authority.nativeSourceHash;diagnosticSourceHash=sourceHash;
    const report=await writeAdmittedCustomerEditorialManuscript({productId,source:{sourceHash}},prompt,provider,0);
    stage='pdf';
    const issuedAt=new Date(input.now()).toISOString();
@@ -99,6 +100,19 @@ export function createSajuMemberZeroIssuerJobV1(input:{
    const message=error instanceof Error?error.message:'';
    const code=/^[A-Z][A-Z_0-9]{3,80}$/u.test(message)?message:error instanceof Error&&error.name==='TimeoutError'?'TIMEOUT':'UNCLASSIFIED';
    input.observeFailure?.(stage,code);
+   // Preserve the exact failed output, never the input or credential. Use the existing
+   // private artifact encryption and split the encrypted log into bounded records.
+   if(rawResponse!==undefined&&diagnosticSourceHash){
+    try{
+     const bytes=Buffer.from(rawResponse,'utf8');
+     const count=Math.max(1,Math.ceil(bytes.length/90000));
+     for(let part=0;part<count;part++){
+      const identity={subjectId:job.subjectId,readingId:job.readingId,artifactId:job.attemptId,originatingGrantId:job.readingId,target:{kind:'chapter' as const,chapterId:'failed-output-'+part},sourcePayloadHash:diagnosticSourceHash,editionRef:'member-zero-v1:'+job.productId};
+      const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity,plaintext:JSON.stringify({rawBase64:bytes.subarray(part*90000,(part+1)*90000).toString('base64')}),keyProvider:input.keyProvider});
+      console.warn(JSON.stringify({event:'editorial-failed-output',stage,code,part,count,identity,encrypted}));
+     }
+    }catch{console.warn(JSON.stringify({event:'editorial-failed-output-encryption-error',stage,code}));}
+   }
    await input.hold(job);return 'held';
   }
  };

@@ -56,26 +56,11 @@ export function editorialRealityHighlights(value:unknown){
  return [f];
  }):[];
 }
-export const NO_MONTH_EVENT='이달만 따로 짚을 흐름은 없습니다.';
 export const SAJU_REALITY_FRESH_WRITING_V2=[
  '검증된 날짜와 해당 주제에서 실제로 연결된 간지·합충형파해·십신의 근거를 읽고, 무슨 일이 쟁점인지 평이하게 먼저 말한다. 날짜나 신호만 적지 말고 돈, 일, 연락, 약속처럼 독자가 알아듣는 대상으로 옮긴다.',
  '같은 관찰 근거가 양력 두 달에 걸치면 달마다 같은 문장을 복사하지 않는다. 앞달에는 시작과 확인할 일, 뒷달에는 이어지는 쟁점과 마무리할 일을 설명한다. calendarPhase와 실제 날짜를 읽어 같은 흐름인지 구분한다. 준비나 마무리는 현실적인 대응으로만 제안하고, 두 번째 사건이나 실제 정산을 만들어내지 않는다.',
- '월별 목차가 있으면 전체 달을 순서대로 두되, 그 달만의 실질 근거가 없으면 월 제목만 남기고 해설은 비운다. 없는 근거를 메우기 위해 앞달 조언을 옮기지 않는다.',
+ '월별 풀이에서는 각 달에 확인된 근거만 설명한다. 별도의 근거가 없는 달에는 풀이를 만들어내지 않는다.',
  '유보를 성립으로 바꾸지 않는다. 확인된 적용 범위와 충돌은 의미를 보존하고 내부 용어 대신 쉬운 말로 쓴다. 독립 연애 풀이는 본인 명식의 관계 흐름만 말하며 상대 마음이나 관계 상태를 단정하지 않는다.',
  '관계 접점은 합·충·형·파·해의 일치 기록이다. 실제 작용이 확인된 기록과 구분한다. 확인된 내용은 결론부터 간명하게 쓴다. “~하는 쪽입니다”, “~라는 예고는 아닙니다”, “~라는 의미는 아닙니다”를 문장마다 붙이지 않는다.',
  '상황과 관계없는 상투적인 행동·주의 문구나 고정 결론을 복사하지 않는다. 도움 되는 행동은 근거가 있는 경우에만 붙인다. 수익률·매매·진단·실제 사건을 보장하지 않는다.',
 ].join(' ');
-
-/** A changed heading or date is not new monthly copy. */
-export function validateDistinctRealityMonths(paragraphs:readonly string[],months:readonly string[]){
- const bodies=new Set<string>();
- let previous=-1;
- for(const month of months){
-  const matches=paragraphs.flatMap((s,i)=>s.trimStart().startsWith(month)&&!/^\d/u.test(s.trimStart().slice(month.length,month.length+1))?[{s,i}]:[]);
-  if(matches.length!==1||matches[0]!.i<=previous)return false;
-  const body=matches[0]!.s.trimStart().slice(month.length).replace(/\d{4}년\s*|\d{1,2}월\s*|\d{1,2}일\s*|\d{1,2}\/\d{1,2}/gu,'').replace(/[\p{P}\p{S}\s]+/gu,'').normalize('NFC');
-  if(body&&bodies.has(body)&&body!==NO_MONTH_EVENT.replace(/[\p{P}\p{S}\s]+/gu,''))return false;
-  bodies.add(body);previous=matches[0]!.i;
- }
- return true;
-}
