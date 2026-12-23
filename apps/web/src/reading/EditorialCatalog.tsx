@@ -78,7 +78,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
  return <article className="saju-editorial-card" data-editorial-product={p.id} style={{'--editorial-accent':theme.color} as CSSProperties}>
    <button type="button" className="editorial-card-main" onClick={()=>open()} aria-label={p.title+' 상세 보기'}>
     <div className="editorial-card-heading">
-     {p.kind==='base'&&reader?<img className="editorial-portrait" src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<span className="editorial-symbol" aria-hidden="true">{glyph}</span>}
+     {p.kind==='base'&&reader?<img className="editorial-portrait" src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<><span className="editorial-symbol" aria-hidden="true">{glyph}</span><span className="editorial-glyph-watermark" aria-hidden="true">{glyph}</span></>}
      <div className="editorial-heading-copy"><h3>{p.title}</h3><span className="editorial-byline">{reader?.name??p.character}</span></div>
      <span className="editorial-card-arrow" aria-hidden="true">›</span>
     </div>
