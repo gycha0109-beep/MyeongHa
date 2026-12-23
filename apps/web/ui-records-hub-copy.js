@@ -1,6 +1,19 @@
 // Authored Records report-hub UI labels only. Do not translate stored Saju source,
 // Reader interpretation, Birth data, or any user-created records here.
 export const RECORDS_HUB_STATIC_UI_COPY_V1 = new Map([
+  ["나의 해설과 사주 기록을 한곳에.", {"ja-JP": "自分の鑑定と記録をひとつの場所に。", "zh-TW": "將我的解讀與八字紀錄集中一處。", "en-US": "Your readings and Saju records in one place.", "zh-CN": "将我的解读与八字记录集中一处。"}],
+  ["흐르는 시간 속, 다시 펼쳐볼 수 있는 나의 이야기", {"ja-JP": "流れる時間の中で、また開ける自分の物語", "zh-TW": "在流逝的時光裡，再次翻閱自己的故事", "en-US": "A personal story you can revisit as time unfolds.", "zh-CN": "在流逝的时光里，再次翻阅自己的故事"}],
+  ["완료된 사주 풀이 이력을 확인하세요.", {"ja-JP": "完了した四柱推命の履歴を確認できます。", "zh-TW": "查看已完成的八字解讀紀錄。", "en-US": "Review your completed Saju readings.", "zh-CN": "查看已完成的八字解读记录。"}],
+  ["내 해설서", {"ja-JP": "マイ鑑定書", "zh-TW": "我的解讀報告", "en-US": "My reports", "zh-CN": "我的解读报告"}],
+  ["구매한 해설서를 읽고 PDF로 소장하세요.", {"ja-JP": "購入した鑑定書を読み、PDFで保存できます。", "zh-TW": "閱讀已購買的解讀報告並儲存 PDF。", "en-US": "Read your purchased reports and keep them as PDFs.", "zh-CN": "阅读已购买的解读报告并保存 PDF。"}],
+  ["권", {"ja-JP": "冊", "zh-TW": "本", "en-US": " reports", "zh-CN": "本"}],
+  ["아직 구매한 해설서가 없습니다.", {"ja-JP": "まだ購入した鑑定書がありません。", "zh-TW": "尚未購買解讀報告。", "en-US": "You have no purchased reports yet.", "zh-CN": "尚未购买解读报告。"}],
+  ["해당 분류에 구매한 해설서가 없습니다.", {"ja-JP": "この分類に購入した鑑定書はありません。", "zh-TW": "此分類沒有已購買的解讀報告。", "en-US": "There are no purchased reports in this category.", "zh-CN": "此分类没有已购买的解读报告。"}],
+  ["현재 해설서 보관함을 확인할 수 없습니다.", {"ja-JP": "現在、鑑定書の保管庫を確認できません。", "zh-TW": "目前無法確認解讀報告保管庫。", "en-US": "Your report library is currently unavailable.", "zh-CN": "目前无法确认解读报告保管库。"}],
+  ["관심 있는 해설을 찾아 나만의 보관함을 채워보세요.", {"ja-JP": "気になる鑑定を見つけて、自分の保管庫を充実させましょう。", "zh-TW": "尋找感興趣的解讀，充實自己的保管庫。", "en-US": "Explore readings that interest you and build your library.", "zh-CN": "寻找感兴趣的解读，充实自己的保管库。"}],
+  ["구매 내역을 조회할 수 없는 상태입니다.", {"ja-JP": "購入履歴を確認できない状態です。", "zh-TW": "目前無法查詢購買紀錄。", "en-US": "Your purchase history cannot be retrieved right now.", "zh-CN": "目前无法查询购买记录。"}],
+  ["해설서 둘러보기", {"ja-JP": "鑑定書を見る", "zh-TW": "瀏覽解讀報告", "en-US": "Explore reports", "zh-CN": "浏览解读报告"}],
+
   ['현재 명식록 차수', {
     'ja-JP': '現在の命式の版', 'zh-TW': '目前命盤版本',
     'en-US': 'Current birth revision', 'zh-CN': '当前命盘版本',

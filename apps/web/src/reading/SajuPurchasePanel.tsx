@@ -21,15 +21,15 @@ import { isMemberOrderReadingId, memberOrderReadingHref, readingProductHref } fr
 import {startConfirmedReading} from './checkout-auto-generation.js';
 import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct-trial-access.js';
 type MemberOrder={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';orderedAt:string};
-async function readMemberOrders(token:string):Promise<MemberOrder[]>{
+async function readMemberOrders(token:string):Promise<{items:MemberOrder[];available:boolean}>{
  const trial=isDirectTrialPage();
  const r=await fetch(trial?'/api/saju/trial/member-orders':'/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token,...(trial?directTrialHeaders():{})},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
- if(r.status===404&&!trial)return [];
+ if(r.status===404&&!trial)return {items:[],available:false};
  if(!r.ok)throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
  const data=await r.json();
  if(!Array.isArray(data.items))throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
- return data.items.filter((item:MemberOrder)=>isMemberOrderReadingId(item?.readingId)&&
-  SAJU_EDITORIAL_PRODUCTS_V2.some(p=>p.id===item.productId)&&['queued','generating','held','ready'].includes(item.phase));
+ return {items:data.items.filter((item:MemberOrder)=>isMemberOrderReadingId(item?.readingId)&&
+  SAJU_EDITORIAL_PRODUCTS_V2.some(p=>p.id===item.productId)&&['queued','generating','held','ready'].includes(item.phase)),available:true};
 }
 type Load = 'loading'|'ready'|'error'|'login';
 type Section = ReturnType<typeof projectNarrativeReader>[number];
@@ -51,6 +51,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const chapter=params.get('chapter');
  const [locale,setLocale]=useState(getUiLocale);
  const [libraryCategory,setLibraryCategory]=useState<LibraryCategory>('all');
+ const [libraryComplete,setLibraryComplete]=useState(false);
  const [libraryPages,setLibraryPages]=useState<Record<string,string|null>>({});
  const t=(s:string)=>narrativeUiCopy(s,locale,x=>translateStaticUi(x,locale));
  const [catalog,setCatalog]=useState<SajuNarrativeCatalogV1|null>(null);
@@ -70,7 +71,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const selected=items.find(x=>x.readingId===readingId&&x.specialtyId===specialty&&x.chapterId===chapter);
  const reloadCatalog=useCallback(async()=>{setCatalogState('loading');try{setCatalog(await readSajuNarrativeCatalogV1(client()));setCatalogState('ready')}catch{setCatalog(null);setCatalogState('error')}},[]);
  const reloadPersonal=useCallback(async()=>{
-  const n=++epoch.current;setPersonal('loading');setItems([]);setMemberOrders([]);setBirth(null);setSections(null);setPair(null);setNotice('');setBusy(false);
+  const n=++epoch.current;setPersonal('loading');setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setSections(null);setPair(null);setNotice('');setBusy(false);
   let owner:string|null|undefined;try{owner=readMemberSession()?.user?.id}catch{setPersonal('error');return}
   if(!owner){setPersonal('login');return}
   const current=()=>{try{return n===epoch.current&&readMemberSession()?.user?.id===owner}catch{return false}};
@@ -79,12 +80,13 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    if(bearer?.kind!=='member'){setPersonal('login');return}
    const api=client();const [libraryResult,ordersResult,profile,pairOptions]=await Promise.all([
     trial&&mode==='library'?Promise.resolve({value:[] as NarrativeOwnedItem[]}):readNarrativeLibrary(api,bearer.token).then(value=>({value}),error=>({error})),
-    mode==='reader'?Promise.resolve({value:[]}):readMemberOrders(bearer.token).then(value=>({value}),error=>({error})),mode==='detail'?readCurrentBirthProfileV1(api,bearer.token):Promise.resolve(null),specialty==='romance'&&narrativeRehearsal.pairOptions?narrativeRehearsal.pairOptions(api,bearer.token):Promise.resolve(null)]);
+    mode==='reader'?Promise.resolve({value:{items:[] as MemberOrder[],available:true}}):readMemberOrders(bearer.token).then(value=>({value}),error=>({error})),mode==='detail'?readCurrentBirthProfileV1(api,bearer.token):Promise.resolve(null),specialty==='romance'&&narrativeRehearsal.pairOptions?narrativeRehearsal.pairOptions(api,bearer.token):Promise.resolve(null)]);
    if(!current())return;
    if(trial&&mode==='library'&&'error' in ordersResult)throw ordersResult.error;
    if('error' in libraryResult&&('error' in ordersResult||mode==='reader'))throw libraryResult.error;
    const library='value' in libraryResult?libraryResult.value:[];
-   setMemberOrders('value' in ordersResult?ordersResult.value:[]);
+   setMemberOrders('value' in ordersResult?ordersResult.value.items:[]);
+   setLibraryComplete('value' in libraryResult&&'value' in ordersResult&&ordersResult.value.available);
    setItems(library);setBirth(profile);setPair(pairOptions);setPersonal('ready');
    const item=library.find(x=>x.readingId===readingId&&x.specialtyId===specialty&&x.chapterId===chapter);
    if(mode==='reader'&&item?.status==='ready'){
@@ -95,7 +97,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  },[mode,readingId,specialty,chapter]);
  useEffect(()=>{void reloadCatalog();const cb=()=>setLocale(getUiLocale());document.addEventListener('myeongha:localechange',cb);return()=>document.removeEventListener('myeongha:localechange',cb)},[reloadCatalog]);
  useEffect(()=>bindPersonalReadLifecycle({
-  reload:reloadPersonal,clear:()=>{epoch.current++;setItems([]);setMemberOrders([]);setBirth(null);setPair(null);setSections(null);setPersonal('loading')},
+  reload:reloadPersonal,clear:()=>{epoch.current++;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setPair(null);setSections(null);setPersonal('loading')},
   currentKey:()=>{const current=readMemberSession();return current?.user?.id?current.user.id+':'+current.accessToken:null},
   authEvent:PRODUCT_AUTH_STORAGE_V1.changedEvent,storageKey:PRODUCT_AUTH_STORAGE_V1.memberSession,
  }),[reloadPersonal]);
@@ -215,8 +217,11 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    {i.status==='ready'&&!i.retention?.expired&&<><a className="mh-library-primary" href={itemUrl(i)}>해설서 읽기 →</a>{i.retention?.pdfAvailable&&<button data-testid="narrative-pdf-download" disabled={busy} onClick={()=>void download(i)}>PDF 다운로드</button>}</>}
    {['purchased','retryable_failed'].includes(i.status)&&<button className="mh-library-primary" data-testid="saju-generate" disabled={busy||!canGenerate} onClick={()=>void generate(i)}>{i.status==='purchased'?'해설 생성':'무료 재시도'}</button>}
   </>;
-  return <div className="mh-library" data-ui-react-owned><div className="mh-library-heading"><div><h2>내 해설서</h2><p>구매한 해설서를 읽고 PDF로 소장하세요.</p></div><a href="reading.html">해설서 둘러보기 →</a></div>
-   <nav className="mh-library-tabs" aria-label="해설서 분류">{([['all','전체'],['base','기본'],['separate','독립']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={libraryCategory===id} onClick={()=>setLibraryCategory(id)}>{label}</button>)}</nav>{personalState}
+  const total=personal==='ready'&&libraryComplete&&!narrativeRehearsal.independent?items.length+memberOrders.length:null;
+  const empty=personal==='ready'&&!groups.length&&(libraryCategory==='separate'||!memberOrders.length)&&(libraryCategory==='base'||!independent);
+  const completeEmpty=empty&&libraryComplete;
+  return <div className="mh-library" data-ui-react-owned><div className="mh-library-heading archive-card-head"><div><span className="archive-section-kicker">MY LIBRARY</span><h2>{t('내 해설서')}</h2><p>{t('구매한 해설서를 읽고 PDF로 소장하세요.')}</p></div>{total!==null&&<span className="archive-count" aria-live="polite"><b>{total}</b>{t('권')}</span>}</div>
+   <nav className="mh-library-tabs" aria-label="해설서 분류">{([['all','전체'],['base','기본'],['separate','독립']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={libraryCategory===id} onClick={()=>setLibraryCategory(id)}>{t(label)}</button>)}</nav>{personalState}
    <div className="mh-library-grid">{personal==='ready'&&groups.map(g=>{
     const pages=reportGroupPages(g);
     const index=selectedReportPage(g,libraryPages[g.key]);
@@ -237,7 +242,8 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
     <a className="mh-library-primary" href={trial?directTrialPageHref('detail','?memberOrder='+encodeURIComponent(order.readingId)):memberOrderReadingHref(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':order.phase==='held'?'생성 실패 · 다시 시도 →':'발급 상태 보기 →'}</a>
     {order.phase==='ready'&&<button type="button" data-testid="narrative-pdf-download" disabled={busy} onClick={()=>void downloadMemberOrder(order)}>PDF 다운로드</button>}
    </ReportLibraryCard>)}{(libraryCategory==='all'||libraryCategory==='separate')&&independent}</div>
-   {personal==='ready'&&!groups.length&&(libraryCategory==='separate'||!memberOrders.length)&&(libraryCategory==='base'||!independent)&&<div className="mh-library-empty">해당 분류에 구매한 해설서가 없습니다.</div>}{error}</div>;
+   {empty&&<div className="mh-library-empty archive-empty"><span className="archive-icon archive-icon-book" aria-hidden="true"/><div><h3>{t(completeEmpty?(libraryCategory==='all'?'아직 구매한 해설서가 없습니다.':'해당 분류에 구매한 해설서가 없습니다.'):'현재 해설서 보관함을 확인할 수 없습니다.')}</h3><p>{t(completeEmpty?'관심 있는 해설을 찾아 나만의 보관함을 채워보세요.':'구매 내역을 조회할 수 없는 상태입니다.')}</p></div><div className="archive-empty-actions"><a className="archive-action archive-primary" href="reading.html#saju-design-products-title">{t('해설서 둘러보기')} <span aria-hidden="true">→</span></a>{!completeEmpty&&<button type="button" className="archive-action" onClick={()=>void reloadPersonal()}>{t('다시 시도')}</button>}</div></div>}
+   {!empty&&personal==='ready'&&<a className="archive-action archive-library-more" href="reading.html#saju-design-products-title">{t('해설서 둘러보기')} →</a>}{error}</div>;
  }
  if(mode==='reader'){
   if(independentId)return <>{independent||<p role="alert">열람 권한을 확인할 수 없습니다.</p>}</>;
