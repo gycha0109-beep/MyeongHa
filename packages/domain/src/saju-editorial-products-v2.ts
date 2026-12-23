@@ -1,3 +1,6 @@
+// Current base specialist report price (all nine domains).
+export const SAJU_EDITORIAL_BASE_PRICE_KRW_V2 = 8_900;
+
 // Approved customer outline: 2026-12-08. Internal engine IDs remain unchanged.
 export type EditorialModeV2 = 'interpretation' | 'application' | 'advice';
 export type EditorialSectionV2 = Readonly<{id:string;title:string;engineIds:readonly string[];sources:readonly string[];mode:EditorialModeV2;season?:string}>;
@@ -3819,6 +3822,12 @@ export function getEditorialApprovedSinglePriceKrwV2(id:string):number|null {
  if(!p)return null;
  if(id==='year')return 5900;
  if(id==='month')return 1900;
- if(p.route==='specialist')return p.kind==='base'?9900:p.kind==='deep'?4900:null;
+ if(p.route==='specialist')return p.kind==='base'?SAJU_EDITORIAL_BASE_PRICE_KRW_V2:p.kind==='deep'?4900:null;
  return null;
+}
+
+/** List prices for the current catalog; this does not enable any paid route.
+ * Pair and seasonal list prices remain distinct from approved single-person checkout. */
+export function getEditorialDisplayPriceKrwV2(product:EditorialProductV2):number {
+ return getEditorialApprovedSinglePriceKrwV2(product.id)??(product.route==='pair'?9900:4900);
 }

@@ -3,14 +3,14 @@ import { narrativeRehearsal } from '../../../../packages/api-client/src/narrativ
 import { TrialCheckoutPanel } from './TrialCheckoutPanel.js';
 import { SajuPurchasePanel } from './SajuPurchasePanel.js';
 import type { CSSProperties } from 'react';
-import { SAJU_EDITORIAL_PRODUCTS_V2, type EditorialProductV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { SAJU_EDITORIAL_PRODUCTS_V2, getEditorialDisplayPriceKrwV2, type EditorialProductV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import './editorial-catalog.css';
 import {directTrialHeaders} from './direct-trial-access.js';
 import {isMemberOrderReadingId,memberOrderReadingHref} from './reading-product-routes.js';
 
-const price=(p:EditorialProductV2)=>p.id==='year'?5900:p.id==='month'?1900:p.kind==='base'||p.route==='pair'?9900:4900;
+const price=getEditorialDisplayPriceKrwV2;
 const won=(p:EditorialProductV2)=>price(p).toLocaleString('ko-KR')+'원';
 const scope=(p:EditorialProductV2)=>p.route==='pair'?'두 사람의 명식 · 향후 12개월':p.id==='year'?'해당 연도':p.id==='month'?'해당 월':'원국·대운 및 향후 12개월';
 const themes:Record<string,{color:string;copy:string}> = {
