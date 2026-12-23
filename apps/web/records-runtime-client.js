@@ -261,11 +261,12 @@ export function createRecordsRuntimeClient(options = {}) {
       )),
     readRecords() {
       return readStable(async (bearer) => {
-        const profile = await readJson(fetchImpl, endpoints.profile, bearer);
-        const readingResult = await Promise.allSettled([
+        const [profileResult,result] = await Promise.allSettled([
+          readJson(fetchImpl, endpoints.profile, bearer),
           readPagedCollection(fetchImpl, endpoints.readings, bearer, 'readings'),
         ]);
-        const result = readingResult[0];
+        if(profileResult.status==='rejected')throw profileResult.reason;
+        const profile=profileResult.value;
         if (result.status === 'rejected' && result.reason instanceof RecordsRuntimeError
           && result.reason.code === 'WEB_RECORDS_SESSION_REQUIRED') throw result.reason;
         const unavailable = Object.freeze({ status: 'unavailable' });

@@ -169,6 +169,10 @@ class TransactionCurrentSubjectProfileReadPortV1
   }
 }
 
+export function readCurrentSubjectProfileInTransactionV1(client:PostgresTransactionQueryV1,subjectId:string) {
+  return getCurrentSubjectProfile({resolvedSubjectId:subjectId,authorityPort:new TransactionCurrentSubjectProfileReadPortV1(client)});
+}
+
 function methodNotAllowed(): Response {
   return new Response(null, {
     status: 405,
@@ -255,10 +259,7 @@ export async function handleCurrentSubjectProfileRequestV1(
       pool: input.pool,
       verifiedEvidence,
       execute: ({ resolvedSubject, client }) =>
-        getCurrentSubjectProfile({
-          resolvedSubjectId: resolvedSubject.subjectId,
-          authorityPort: new TransactionCurrentSubjectProfileReadPortV1(client),
-        }),
+        readCurrentSubjectProfileInTransactionV1(client,resolvedSubject.subjectId),
     });
 
     return successResponse(data, requestId, serverTime);

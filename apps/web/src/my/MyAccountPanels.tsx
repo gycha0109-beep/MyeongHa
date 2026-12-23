@@ -42,21 +42,24 @@ type Purchase={id:string;productKey:string|null;status:string;amount:string|null
 type Pass={id:string;key:string;scope:string|null;status:string;validUntil:string|null;date:string};
 type HistoryEvent={id:string;key:string;event:string;date:string};
 type Credits={id:string;issued:number;remaining:number;date:string;validUntil:string|null;status:string};
-type History={purchases:Purchase[];passes:Pass[];events:HistoryEvent[];credits:Credits[];usage:{id:string;credits:number;date:string}[];hasMore:boolean};
+export type History={purchases:Purchase[];passes:Pass[];events:HistoryEvent[];credits:Credits[];usage:{id:string;credits:number;date:string}[];hasMore:boolean};
 function productName(key:string|null,t:T){
  if(!key)return t('상품명 미확인');
  const normalized=key.replace(/^standard\.(.+)$/,'$1.base').replace(/^saju\.(.+)$/,'$1.base');
  return t(SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===key||p.id===normalized)?.title??key);
 }
 function dateText(value:string|null,t:T){return value?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeZone:'Asia/Seoul'}).format(new Date(value)):t('기한 없음');}
-export function CommerceHistory({mode,t}:{mode:'orders'|'passes';t:T}){
- const [data,setData]=useState<History|null>(null);
+export function CommerceHistory({mode,t,initial,onLoaded,booting}:{mode:'orders'|'passes';t:T;initial:History|null;onLoaded:(data:History)=>void;booting:boolean}){
+ const [data,setData]=useState<History|null>(initial);
  const [error,setError]=useState(false);
  const [retry,setRetry]=useState(0);
- useEffect(()=>{let active=true;setData(null);setError(false);
-  createMyRuntimeClient().readCommerceHistory().then((v:History)=>{if(active)setData(v);}).catch(()=>{if(active)setError(true);});
+ useEffect(()=>{let active=true;setError(false);
+  if(booting)return;
+  if(initial&&retry===0){setData(initial);return;}
+  setData(null);
+  createMyRuntimeClient().readCommerceHistory().then((v:History)=>{if(active){setData(v);onLoaded(v);setRetry(0);}}).catch(()=>{if(active)setError(true);});
   return()=>{active=false;};
- },[retry]);
+ },[retry,booting,initial,onLoaded]);
  if(error)return <p role="alert">{t('조회하지 못했습니다.')} <button type="button" className="my-detail-link" onClick={()=>setRetry(n=>n+1)}>{t('다시 시도')}</button></p>;
  if(!data)return <p role="status">{t('내역을 확인하는 중입니다…')}</p>;
  return <div className="my-history">

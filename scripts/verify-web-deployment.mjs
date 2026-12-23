@@ -149,7 +149,7 @@ await assertMissing(resolve('vercel.json'), 'Retired Vercel deployment configura
 
 // These counts and exact dispatch destinations are application ingress
 // contracts, not a provider-imposed limit on the number of API functions.
-if (CLOUDFLARE_DIRECT_API_ROUTES.length !== 14 ||
+if (CLOUDFLARE_DIRECT_API_ROUTES.length !== 15 ||
     CLOUDFLARE_REWRITE_ROUTES.length !== 24) {
   throw new Error('Cloudflare API route inventory changed without an explicit routing migration.');
 }
