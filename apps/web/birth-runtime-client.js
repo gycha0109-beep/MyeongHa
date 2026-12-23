@@ -1,3 +1,4 @@
+import { clearSajuTabChart } from './saju-tab-chart-cache.js';
 import { readApiErrorCode, unwrapApiSuccessEnvelope, WebApiEnvelopeError } from './api-envelope.js';
 import { ensureActiveBearer, invalidateGuestSession, invalidateMemberSession } from './product-auth.js';
 
@@ -174,6 +175,7 @@ export function createBirthRuntimeClient(options = {}) {
     },
 
     async createBirthProfile(request) {
+      clearSajuTabChart();
       const activeBearer = await resolveAuthorizedBearer(resolveBearer);
       let response;
       try {

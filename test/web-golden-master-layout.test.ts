@@ -118,7 +118,8 @@ describe('Web Golden Master', () => {
     expect(page).not.toContain('전체 사주');
     expect(page).toContain('aria-labelledby="saju-design-products-title"');
     expect(page).toContain('id="saju-design-products-title"');
-    expect(page).toContain("void import('../../saju-hub.js')");
+    expect(page).toContain("import { initializeSajuHub } from '../../saju-hub.js'");
+    expect(page).toContain("initializeSajuHub();");
     expect(design).toContain('.saju-design-product-card:nth-last-child(3):nth-child(4n+1)');
     expect(design).toContain('.gm-saju-main:has(#saju-empty:not([hidden]))');
     expect(design).toContain('saju-empty-light.avif?v=20261026-threadless');

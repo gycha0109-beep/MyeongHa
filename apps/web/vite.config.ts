@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -5,6 +6,7 @@ import { defineConfig } from 'vite';
 
 const webRoot = fileURLToPath(new URL('.', import.meta.url));
 const repositoryRoot = resolve(webRoot, '..', '..');
+const sajuCacheRelease = JSON.parse(readFileSync(resolve(repositoryRoot, 'wrangler.jsonc'), 'utf8')).vars?.MYEONGHA_SAJU_CALCULATION_CACHE_RELEASE ?? null;
 const htmlEntries = [
   'index.html',
   'error.html',
@@ -28,7 +30,7 @@ export default defineConfig(({command,mode}) => {
  return {
   root: webRoot,
   appType: 'mpa',
-  define:{__MYEONGHA_MANUAL_EDITORIAL_UI__:JSON.stringify(rehearsal&&(process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'||(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE==='explicit-synthetic-only'))),__MYEONGHA_EDITORIAL_REHEARSAL__:JSON.stringify(rehearsal&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'),__MYEONGHA_INDEPENDENT_EDITORIAL_UI__:JSON.stringify(rehearsal&&process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only')},
+  define:{__MYEONGHA_SAJU_CACHE_RELEASE__:JSON.stringify(sajuCacheRelease),__MYEONGHA_MANUAL_EDITORIAL_UI__:JSON.stringify(rehearsal&&(process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'||(process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'&&process.env.MYEONGHA_RUN_NARRATIVE_PG17_FIXTURE==='explicit-local-only'&&process.env.MYEONGHA_EDITORIAL_TRANSPORT_FIXTURE==='explicit-synthetic-only'))),__MYEONGHA_EDITORIAL_REHEARSAL__:JSON.stringify(rehearsal&&process.env.MYEONGHA_CUSTOMER_EDITORIAL_UI==='explicit-local-only'),__MYEONGHA_INDEPENDENT_EDITORIAL_UI__:JSON.stringify(rehearsal&&process.env.MYEONGHA_INDEPENDENT_EDITORIAL_UI==='explicit-local-only')},
   plugins: [react(), ...(rehearsal?[{name:'isolated-narrative-rehearsal',enforce:'pre' as const,resolveId(id:string){if(id.endsWith('/narrative-rehearsal.js'))return resolve(repositoryRoot,'scripts/local/narrative-rehearsal-client.ts');}}]:[])],
   server: {
     host: '127.0.0.1',
