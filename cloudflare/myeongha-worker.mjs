@@ -1,3 +1,4 @@
+import {tryHandleCloudflarePortOnePaidV1} from '../workers/cloudflare-portone-paid-checkout.mjs';
 import {serveSajuTrialRoute} from './saju-trial-routes.mjs';
 import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
 import {standaloneNarrativeRedirectV1} from './standalone-narrative-redirect.mjs';
@@ -175,6 +176,8 @@ export default {
       return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
     }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const paidCommerce=await tryHandleCloudflarePortOnePaidV1(request,env);
+      if(paidCommerce!==null)return withWorkerVersion(paidCommerce,env);
       const memberZero=await tryHandleCloudflareSajuMemberZeroV1(request,env);
       if(memberZero!==null)return withWorkerVersion(memberZero,env);
       // Preserve native Member Auth/Rate Limiter priority and single event
