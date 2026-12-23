@@ -1,19 +1,16 @@
 .mh-legal-footer,.mh-legal-page main{box-sizing:border-box;width:100%;max-width:1100px;margin:0 auto;padding:24px clamp(16px,5vw,40px);line-height:1.65;overflow-wrap:anywhere}
-.mh-legal-footer{border-top:1px solid currentColor;font-size:.875rem}
-.mh-legal-footer nav,.mh-legal-footer dl{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;margin:0 0 .75rem}
-.mh-legal-footer dl div{display:flex;gap:.4em}
-.mh-legal-footer dt{font-weight:600}
+.mh-legal-footer{color:#716359;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);font-size:13px;line-height:1.6;padding:12px clamp(16px,5vw,40px) 14px;font-weight:400}
+html:is([data-theme="dark"],[data-theme="night"]) .mh-legal-footer{color:#a4afaf}
+.mh-legal-footer nav,.mh-legal-footer dl{display:flex;flex-wrap:wrap;gap:.2rem .85rem;margin:0 0 .35rem}
+.mh-legal-footer dl{margin-bottom:0}
+.mh-legal-footer dl div{display:flex;gap:.35em;min-width:0;flex-wrap:wrap}
+.mh-legal-footer dt{font-weight:500}
 .mh-legal-footer dd{margin:0}
 .mh-legal-footer a,.mh-legal-page a{text-decoration:underline;text-underline-offset:.15em;color:inherit}
+.mh-legal-footer a{font-weight:500;text-decoration-color:color-mix(in srgb,currentColor 55%,transparent)}
+.mh-legal-footer a:hover,.mh-legal-footer a:focus-visible{text-decoration-color:currentColor}
 .mh-legal-page{margin:0;background:#fbf8f2;color:#2c2421;font-family:system-ui,sans-serif}
-.mh-legal-page main{max-width:780px;min-height:55vh}
-.mh-legal-page h2{margin-top:1.6em;font-size:1.2em}
-@media(prefers-color-scheme:dark){.mh-legal-page{background:#211c22;color:#f2e9e6}}
-
-
-.mh-legal-footer {font-size:15px;line-height:1.75;border-top-color:currentColor}
-.mh-legal-footer :is(nav,dl) {row-gap:.5rem}
-.mh-legal-footer dl div {min-width:0;flex-wrap:wrap}
-.mh-legal-page main {font-size:17px;line-height:1.85}
-.mh-legal-page h2{font-size:1.3em;line-height:1.45}
+.mh-legal-page main{max-width:780px;min-height:55vh;font-size:17px;line-height:1.85}
+.mh-legal-page h2{margin-top:1.6em;font-size:1.3em;line-height:1.45}
+@media(prefers-color-scheme:dark){.mh-legal-page{background:#211c22;color:#f2e9e6}.mh-legal-page .mh-legal-footer{color:#b0b6b4}}
 @media(max-width:767px){body.product-page .mh-legal-footer{padding-bottom:105px}}
