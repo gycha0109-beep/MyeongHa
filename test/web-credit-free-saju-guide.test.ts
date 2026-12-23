@@ -54,7 +54,7 @@ describe('Web credit guidance and free Saju contract', () => {
     expect(page).toContain('saju-design-chart-tabs');
     expect(page).toContain('사주 해석 상품');
     expect(page).toContain('APPROVED_SAJU_CATALOG_V1.filter((offer) => offer.type === group.id)');
-    expect(page).toContain('보고서 구성 미리보기');
+    expect(page).not.toContain('보고서 구성 미리보기');
     expect(page).toContain('approvedCheckout === undefined ? <EditorialCatalog/>');
     expect(page).toContain('approvedCheckout !== undefined && APPROVED_SAJU_CATALOG_GROUPS_V1.map');
     expect(page).toContain('reading-detail.html?topic=love');

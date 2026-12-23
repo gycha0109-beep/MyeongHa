@@ -39,14 +39,10 @@ describe('Product reading clarity', () => {
     expect(css).toContain('font-size: max(14px, .875rem);');
   });
 
-  it('keeps previously tone-on-tone controls and Saju badge legible', () => {
+  it('keeps previously tone-on-tone controls legible', () => {
     const inactiveDarkTab = 'html[data-theme="dark"] body.product-page .saju-design-chart-tabs button:not(.is-selected)';
-    const badge = 'body.product-page .saju-design-example h2 span';
-    const darkBadge = 'html[data-theme="dark"] body.product-page .saju-design-example h2 span';
     const darkAction = 'html[data-theme="dark"] body.product-page .saju-design-product-card a';
     expect(contrastRatio(hexDeclaration(inactiveDarkTab, 'color'), hexDeclaration(inactiveDarkTab, 'background'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(hexDeclaration(badge, 'color'), hexDeclaration(badge, 'background'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(hexDeclaration(badge, 'color'), hexDeclaration(darkBadge, 'background'))).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(hexDeclaration(darkAction, 'color'), hexDeclaration(darkAction, 'background'))).toBeGreaterThanOrEqual(4.5);
   });
 });

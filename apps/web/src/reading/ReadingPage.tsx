@@ -40,7 +40,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
   return (
     <div className="gm-shell">
       <h1 className="gm-page-title saju-design-sr-title">사주</h1>
-      <div className="saju-status" id="saju-status" role="status">내 사주를 확인하는 중입니다…</div>
+      <div className="saju-status" id="saju-status" data-state="loading" role="status">내 사주를 확인하는 중입니다…</div>
       <button id="saju-calculation-retry" className="saju-calculation-retry" type="button" hidden>
         저장된 출생정보로 계산 다시 시도
       </button>
@@ -206,17 +206,6 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
               </div>
             </section>
           ))}
-        </section>
-
-        <section className="saju-design-example" aria-labelledby="saju-design-example-title">
-          <div className="saju-design-example-copy">
-            <h2 id="saju-design-example-title">보고서 구성 미리보기 <span>구성 예시</span></h2>
-            <p>공식 보고서는 구매한 상품의 해석 범위에 따라 목차와 근거가 구성됩니다. 이 영역은 실제 개인별 결과가 아닌 문서 구성 안내입니다.</p>
-          </div>
-          <div className="saju-design-example-sheet" aria-label="공식 보고서 구성 예시. 개인별 해석이 아닙니다.">
-            <h3>1. 핵심 해석 및 명식 근거</h3>
-            <p>개인별 공식 해석 · 주제별 상세 내용 · 근거와 한계 · 발행 버전 · 기록 재열람</p>
-          </div>
         </section>
 
         <span id="saju-flow-year" hidden aria-hidden="true" />
