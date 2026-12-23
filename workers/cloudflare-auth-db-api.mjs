@@ -314,7 +314,7 @@ export async function tryHandleCloudflareApprovedAuthV1(request, bindings, route
   const isGuestPromotion = route?.id === 'api.auth.promote-guest';
   const isCurrentBirth = route?.id === 'api.me.birth-profile';
   const isBirthEdit = route?.id === 'api.me.birth-edit';
-  const isCommerceHistory = route?.id === 'api.me.commerce-history';
+  const isCommerceHistory = route?.id === 'api.me.commerce-history' || route?.id === 'api.me.dashboard';
   const isSocialStart = route?.id === 'rewrite.social.start';
   const naverAction = Object.hasOwn(NAVER_ACTIONS, route?.id) ? NAVER_ACTIONS[route.id] : null;
   if (action === null && !isGuestBootstrap && !isMemberProfile && !isBirthCreate && !isBirthRead &&

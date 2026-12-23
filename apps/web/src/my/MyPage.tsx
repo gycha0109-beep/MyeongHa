@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { WithdrawalRequestPanel } from '../commerce/WithdrawalRequestPanel.js';
-import { BirthEditor, CommerceHistory } from './MyAccountPanels.js';
+import { BirthEditor, CommerceHistory, type History } from './MyAccountPanels.js';
 import { SharedMemoryPanel } from './SharedMemoryPanel.js';
 import { createMyRuntimeClient, MyRuntimeError } from '../../my-runtime-client.js';
 import { PRODUCT_AUTH_STORAGE_V1, readMemberSession, signOutMember } from '../../product-auth.js';
@@ -117,7 +117,7 @@ function AuthActions({ subjectKind, hasStoredMemberSession }: {
   return <button className="my-auth-action my-logout-action" type="button" disabled={signingOut} onClick={() => void handleSignOut()}><MyGlyph name="logout" />{t(signingOut ? '로그아웃 중…' : '로그아웃')}</button>;
 }
 
-function Detail({ panel, account, birth, onBirthSaved }: { panel: Exclude<MyPanel, null>; account: AccountState; birth: BirthState; onBirthSaved: (data:BirthPayload)=>void }) {
+function Detail({ panel, account, birth, onBirthSaved, history, onHistoryLoaded, dashboardLoading }: { panel: Exclude<MyPanel, null>; account: AccountState; birth: BirthState; onBirthSaved: (data:BirthPayload)=>void; history:History|null; onHistoryLoaded:(data:History)=>void; dashboardLoading:boolean }) {
   const payload = account.kind === 'ready' ? account.payload : null;
   const profile = payload?.profile;
   const session = readMemberSession();
@@ -172,14 +172,14 @@ function Detail({ panel, account, birth, onBirthSaved }: { panel: Exclude<MyPane
             ? <WithdrawalRequestPanel /> : null}
           <h3><MyText source="구매 내역" /></h3>
           <p><MyText source="결제한 해석과 상품의 거래 내역을 확인하는 공간입니다." /></p>
-          <CommerceHistory mode="orders" t={uiLabel} />
+          <CommerceHistory mode="orders" t={uiLabel} initial={history} onLoaded={onHistoryLoaded} booting={dashboardLoading} />
         </>
       ) : null}
       {panel === 'passes' ? (
         <>
           <h3><MyText source="내 이용권" /></h3>
           <p><MyText source="보유 이용권, 사용 내역, 유효기간을 확인하는 공간입니다." /></p>
-          <CommerceHistory mode="passes" t={uiLabel} />
+          <CommerceHistory mode="passes" t={uiLabel} initial={history} onLoaded={onHistoryLoaded} booting={dashboardLoading} />
         </>
       ) : null}
       {panel === 'birth' ? (
@@ -234,6 +234,8 @@ function MyPageBody() {
   useEffect(()=>{if(location.hash==='#my-birth-title')document.getElementById('my-birth-title')?.scrollIntoView({block:'start'});},[]);
   const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
   const [birth, setBirth] = useState<BirthState>({ kind: 'loading' });
+  const [history,setHistory]=useState<History|null>(null);
+  const [dashboardLoading,setDashboardLoading]=useState(true);
   const payload = account.kind === 'ready' ? account.payload : null;
   const memberSession = readMemberSession();
   const memberEmail = payload?.subjectKind === 'member' ? memberSession?.user?.email ?? uiLabel('로그인 이메일 확인 중') : uiLabel('계정 연결이 필요합니다.');
@@ -243,6 +245,27 @@ function MyPageBody() {
     let active = true;
     const client = createMyRuntimeClient();
     async function boot() {
+      // A page snapshot replaces three separate auth+DB transactions. Keep the
+      // individual legacy reads only for a rollout/error fallback.
+      try {
+        const d=await client.readDashboard();
+        if(!active)return;
+        setAccount({kind:'ready',payload:d.account as ProfilePayload});
+        if(d.account.subjectStatus==='active')setBirth({kind:'ready',payload:d.birth as BirthPayload});
+        else setBirth({kind:'unavailable',message:'현재 세션 권한으로 출생 정보를 확인할 수 없습니다.'});
+        setHistory(d.history as History);
+        setDashboardLoading(false);
+        return;
+      } catch(error) {
+        if(!active)return;
+        if(error instanceof MyRuntimeError&&error.code==='WEB_MY_SESSION_REQUIRED'){
+          setAccount({kind:'unavailable',message:'내 정보를 보려면 현재 세션이 필요합니다. 사주·기록·전문 해설 화면은 계속 둘러볼 수 있습니다.',login:true,hasStoredMemberSession:Boolean(readMemberSession())});
+          setBirth({kind:'unavailable',message:'현재 세션 권한이 더 이상 유효하지 않아 출생 정보를 표시하지 않습니다.'});
+          setDashboardLoading(false);
+          return;
+        }
+        setDashboardLoading(false);
+      }
       try {
         const data = await client.readProfile() as ProfilePayload;
         if (!active) return;
@@ -299,7 +322,7 @@ function MyPageBody() {
     setActivePanel(current => current === panel ? null : panel);
   }
   function details(panel: Exclude<MyPanel, null>) {
-    return activePanel === panel ? <Detail key={panel} panel={panel} account={account} birth={birth} onBirthSaved={data=>setBirth({kind:'ready',payload:data})} /> : null;
+    return activePanel === panel ? <Detail key={panel} panel={panel} account={account} birth={birth} onBirthSaved={data=>setBirth({kind:'ready',payload:data})} history={history} onHistoryLoaded={setHistory} dashboardLoading={dashboardLoading} /> : null;
   }
 
   return (

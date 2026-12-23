@@ -15,13 +15,13 @@ function request(path, method = 'GET', headers = {}) {
 }
 
 describe('Cloudflare Phase 4 strict API dispatcher', () => {
-  it('matches all 14 direct API entries and 24 Cloudflare-owned rewrites with no widening', () => {
+  it('matches all 15 direct API entries and 24 Cloudflare-owned rewrites with no widening', () => {
     const direct = [
       '/api/health', '/api/readiness', '/api/session/bootstrap',
       '/api/auth/sign-in', '/api/auth/sign-up', '/api/auth/sign-out',
       '/api/auth/refresh', '/api/auth/promote-guest',
       '/api/birth-profiles', '/api/me', '/api/me/birth-profile',
-      '/api/me/birth-profile/edit', '/api/me/commerce-history',
+      '/api/me/birth-profile/edit', '/api/me/commerce-history', '/api/me/dashboard',
       '/api/me/saju/calculation',
     ];
     expect(CLOUDFLARE_DIRECT_API_ROUTES.map(route => route.path)).toEqual(direct);
@@ -54,7 +54,7 @@ describe('Cloudflare Phase 4 strict API dispatcher', () => {
     expect(rewrites.get('/api/chat/:threadId/turns'))
       .toBe('/api/me?__myeongha_chat_turn_send=1&__myeongha_chat_thread_id=:threadId');
     expect(CLOUDFLARE_REWRITE_ROUTES).toHaveLength(24);
-    expect(new Set(CLOUDFLARE_DIRECT_API_ROUTES.map(route => route.id)).size).toBe(14);
+    expect(new Set(CLOUDFLARE_DIRECT_API_ROUTES.map(route => route.id)).size).toBe(15);
     expect(new Set(CLOUDFLARE_REWRITE_ROUTES.map(route => route.id)).size).toBe(24);
     for (const route of CLOUDFLARE_DIRECT_API_ROUTES) {
       const match = matchCloudflareApiRoute(route.path);

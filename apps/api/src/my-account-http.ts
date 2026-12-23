@@ -5,10 +5,14 @@ import { readAuthenticatedJsonRequestBodyV1, AuthenticatedJsonRequestBodyTooLarg
 import { createProductionBirthInputFingerprintPortV1 } from './production-birth-input-fingerprint.js';
 import { createProductionRequestIdentityVerifierV1 } from './production-request-identity-verifier.js';
 import { parseProductionUserDataRuntimeConfigV1, type ProductionUserDataRuntimeEnvV1 } from './production-user-data-runtime-config.js';
+import { readCurrentSubjectProfileInTransactionV1 } from './current-subject-profile-http.js';
+import { readCurrentSelfBirthInTransactionV1 } from './current-subject-birth-profile-http.js';
 import { executePostgresSubjectTransactionV1, type PostgresSubjectPoolV1 } from './postgres-subject-execution.js';
 
 export async function handleMyAccountRequest({request,env,pool}:{request:Request;env:ProductionUserDataRuntimeEnvV1;pool:PostgresSubjectPoolV1}):Promise<Response>{
- const edit=new URL(request.url).pathname==='/api/me/birth-profile/edit';
+ const path=new URL(request.url).pathname;
+ const edit=path==='/api/me/birth-profile/edit';
+ const dashboard=path==='/api/me/dashboard';
  const meta={apiContractVersion:'v0.9',requestId:randomUUID(),serverTime:new Date().toISOString()};
  const headers={'Cache-Control':'no-store'};
  const fail=(status:number,code:string)=>Response.json({ok:false,error:{code,messageKey:'request.'+code.toLowerCase(),retryable:false},meta},{status,headers});
@@ -45,9 +49,13 @@ export async function handleMyAccountRequest({request,env,pool}:{request:Request
      }}
     });
    }
+   // One authenticated transaction, one principal preflight; reuse existing
+   // profile/birth authorities instead of creating parallel identity paths.
+   const profile=dashboard?await readCurrentSubjectProfileInTransactionV1(client,subject):null;
+   const birthProfile=dashboard&&profile?.subjectStatus==='active'?await readCurrentSelfBirthInTransactionV1(client,subject):null;
    const result=await client.query<{history:unknown}>('select public.qry_my_commerce_history_v1($1::uuid) as history',[subject]);
    if(result.rows.length!==1||!result.rows[0]?.history)throw new Error('Commerce history not available.');
-   return result.rows[0].history;
+   return dashboard?{account:profile,birth:{birthProfile},history:result.rows[0].history}:result.rows[0].history;
   }});
   return Response.json({ok:true,data,meta},{headers});
  }catch(e){if(e instanceof ApiCommandError)return fail(e.code==='REVISION_CONFLICT'?409:e.code==='AUTH_REQUIRED'?401:e.code==='NOT_FOUND'?404:400,e.code);throw e;}

@@ -323,18 +323,9 @@ function successResponse(
   );
 }
 
-async function readCurrentSelfBirthProfile(input: {
-  readonly pool: PostgresSubjectPoolV1;
-  readonly verifiedEvidence: NonNullable<
-    Awaited<ReturnType<IdentityEvidenceVerificationPortV1['verifyRequestIdentity']>>
-  >;
-}): Promise<BirthProfileReadResponseV1 | null> {
-  return executePostgresSubjectTransactionV1({
-    pool: input.pool,
-    verifiedEvidence: input.verifiedEvidence,
-    execute: async ({ resolvedSubject, client }) => {
+export async function readCurrentSelfBirthInTransactionV1(client:PostgresTransactionQueryV1,subjectId:string):Promise<BirthProfileReadResponseV1|null>{
       const locator = await getCurrentSelfBirthProfileLocator({
-        resolvedSubjectId: resolvedSubject.subjectId,
+        resolvedSubjectId: subjectId,
         authorityPort: new TransactionSelfBirthProfileLocatorPortV1(client),
       });
       if (locator.birthProfile === null || locator.birthProfile.currentRevision === null) {
@@ -342,7 +333,7 @@ async function readCurrentSelfBirthProfile(input: {
       }
 
       const profile = await getBirthProfile({
-        resolvedSubjectId: resolvedSubject.subjectId,
+        resolvedSubjectId: subjectId,
         birthProfileId: locator.birthProfile.birthProfileId,
         authorityPort: new TransactionBirthProfileReadPortV1(client),
       });
@@ -357,7 +348,18 @@ async function readCurrentSelfBirthProfile(input: {
       }
 
       return profile;
-    },
+}
+
+async function readCurrentSelfBirthProfile(input: {
+  readonly pool: PostgresSubjectPoolV1;
+  readonly verifiedEvidence: NonNullable<
+    Awaited<ReturnType<IdentityEvidenceVerificationPortV1['verifyRequestIdentity']>>
+  >;
+}): Promise<BirthProfileReadResponseV1 | null> {
+  return executePostgresSubjectTransactionV1({
+    pool: input.pool,
+    verifiedEvidence: input.verifiedEvidence,
+    execute: ({resolvedSubject,client})=>readCurrentSelfBirthInTransactionV1(client,resolvedSubject.subjectId),
   });
 }
 

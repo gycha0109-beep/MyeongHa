@@ -107,6 +107,11 @@ export function assertBirthProfile(payload) {
   return payload;
 }
 
+function assertCommerceHistory(p){
+  if(!isRecord(p)||!['purchases','passes','events','credits','usage'].every(k=>Array.isArray(p[k]))||typeof p.hasMore!=='boolean')malformed('WEB_MY_COMMERCE_MALFORMED','Invalid commerce history');
+  return p;
+}
+
 function invalidateRejectedBearer(activeBearer) {
   if (activeBearer.kind === 'member') {
     invalidateMemberSession(activeBearer.token);
@@ -122,7 +127,7 @@ async function readAuthorizedJson({
   failureCode,
   malformedCode,
   assertPayload,
-  method = 'GET', body,
+  method = 'GET', body, verifyCurrent = false,
 }) {
   const activeBearer = await resolveBearer();
   if (!activeBearer?.token) {
@@ -166,7 +171,12 @@ async function readAuthorizedJson({
   }
 
   try {
-    return assertPayload(unwrapApiSuccessEnvelope(envelope));
+    const data=assertPayload(unwrapApiSuccessEnvelope(envelope));
+    if(verifyCurrent){
+      const latest=await resolveBearer();
+      if(latest?.token!==activeBearer.token||latest.kind!==activeBearer.kind)throw new MyRuntimeError('WEB_MY_SESSION_REQUIRED','The session changed.');
+    }
+    return data;
   } catch (error) {
     if (error instanceof WebApiEnvelopeError) {
       throw new MyRuntimeError(malformedCode, error.message, error);
@@ -182,6 +192,12 @@ export function createMyRuntimeClient(options = {}) {
   const resolveBearer = options.resolveBearer ?? getActiveBearer;
 
   return Object.freeze({
+    readDashboard() {
+      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/dashboard',resolveBearer,verifyCurrent:true,failureCode:'WEB_MY_DASHBOARD_FAILED',malformedCode:'WEB_MY_DASHBOARD_MALFORMED',assertPayload:p=>{
+        if(!isRecord(p))malformed('WEB_MY_DASHBOARD_MALFORMED','Invalid dashboard');
+        return {account:assertProfile(p.account),birth:assertBirthProfile(p.birth),history:assertCommerceHistory(p.history)};
+      }});
+    },
     readProfile() {
       return readAuthorizedJson({
         fetchImpl,
@@ -198,7 +214,7 @@ export function createMyRuntimeClient(options = {}) {
       return receipt;
     },
     readCommerceHistory(){
-      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/commerce-history',resolveBearer,failureCode:'WEB_MY_COMMERCE_FAILED',malformedCode:'WEB_MY_COMMERCE_MALFORMED',assertPayload:p=>{if(!isRecord(p)||!['purchases','passes','events','credits','usage'].every(k=>Array.isArray(p[k]))||typeof p.hasMore!=='boolean')malformed('WEB_MY_COMMERCE_MALFORMED','Invalid commerce history');return p;}});
+      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/commerce-history',resolveBearer,failureCode:'WEB_MY_COMMERCE_FAILED',malformedCode:'WEB_MY_COMMERCE_MALFORMED',verifyCurrent:true,assertPayload:assertCommerceHistory});
     },
     readBirthProfile() {
       return readAuthorizedJson({
