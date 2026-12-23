@@ -198,7 +198,7 @@ export function createMyRuntimeClient(options = {}) {
       return receipt;
     },
     readCommerceHistory(){
-      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/commerce-history',resolveBearer,failureCode:'WEB_MY_COMMERCE_FAILED',malformedCode:'WEB_MY_COMMERCE_MALFORMED',assertPayload:p=>{if(!isRecord(p)||!['purchases','passes','events','credits'].every(k=>Array.isArray(p[k]))||typeof p.hasMore!=='boolean')malformed('WEB_MY_COMMERCE_MALFORMED','Invalid commerce history');return p;}});
+      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/commerce-history',resolveBearer,failureCode:'WEB_MY_COMMERCE_FAILED',malformedCode:'WEB_MY_COMMERCE_MALFORMED',assertPayload:p=>{if(!isRecord(p)||!['purchases','passes','events','credits','usage'].every(k=>Array.isArray(p[k]))||typeof p.hasMore!=='boolean')malformed('WEB_MY_COMMERCE_MALFORMED','Invalid commerce history');return p;}});
     },
     readBirthProfile() {
       return readAuthorizedJson({

@@ -42,7 +42,7 @@ type Purchase={id:string;productKey:string|null;status:string;amount:string|null
 type Pass={id:string;key:string;scope:string|null;status:string;validUntil:string|null;date:string};
 type HistoryEvent={id:string;key:string;event:string;date:string};
 type Credits={id:string;issued:number;remaining:number;date:string;validUntil:string|null;status:string};
-type History={purchases:Purchase[];passes:Pass[];events:HistoryEvent[];credits:Credits[];hasMore:boolean};
+type History={purchases:Purchase[];passes:Pass[];events:HistoryEvent[];credits:Credits[];usage:{id:string;credits:number;date:string}[];hasMore:boolean};
 function productName(key:string|null,t:T){
  if(!key)return t('상품명 미확인');
  const normalized=key.replace(/^standard\.(.+)$/,'$1.base').replace(/^saju\.(.+)$/,'$1.base');
@@ -65,6 +65,8 @@ export function CommerceHistory({mode,t}:{mode:'orders'|'passes';t:T}){
    {data.passes.length+data.credits.length===0?<p>{t('저장된 이용권이 없습니다.')}</p>:null}
    {data.passes.map(p=><div className="my-history-row" key={p.id}><strong>{productName(p.key,t)}</strong><span>{t(p.status==='active'?'이용 가능':'이용 종료')}</span><span>{t('유효기간')} {dateText(p.validUntil,t)}</span></div>)}
    {data.credits.map(p=><div className="my-history-row" key={p.id}><strong>{t('대화 이용권')}</strong><span>{t('발급')} {p.issued} / {t('잔여')} {p.remaining}</span><span>{t(p.status==='expired'?'만료':'유효기간')} {dateText(p.validUntil,t)}</span></div>)}
+   {data.usage.length>0&&<h4>{t('대화 이용권 사용 내역')}</h4>}
+   {data.usage.map(u=><div className="my-history-row" key={u.id}><strong>{t('대화 사용')}</strong><span>{u.credits} {t('차감')}</span><span>{dateText(u.date,t)}</span></div>)}
    {data.events.length>0&&<h4>{t('이용권 변경 내역')}</h4>}
    {data.events.map(e=><div className="my-history-row" key={e.id}><strong>{productName(e.key,t)}</strong><span>{t(({granted:'발급',renewed:'갱신',expired:'만료',revoked:'회수',restored:'복구',adjusted:'변경'} as Record<string,string>)[e.event]??e.event)}</span><span>{dateText(e.date,t)}</span></div>)}
   </>}

@@ -17,7 +17,7 @@ describe('My account connection',()=>{
   await expect(malformed.readCommerceHistory()).rejects.toMatchObject({code:'WEB_MY_COMMERCE_MALFORMED'});
  });
  it('uses authenticated no-store reads and preserves actual empty and nonempty results',async()=>{
-  const data={purchases:[{id:'one',amount:'8900'}],passes:[],events:[],credits:[],hasMore:false};
+  const data={purchases:[{id:'one',amount:'8900'}],passes:[],events:[],credits:[],usage:[],hasMore:false};
   const f=vi.fn(async()=>envelope(data));const c=createMyRuntimeClient({fetchImpl:f,resolveBearer:bearer});
   expect(await c.readCommerceHistory()).toEqual(data);expect(f.mock.calls[0][0]).toBe('/api/me/commerce-history');expect(f.mock.calls[0][1]).toMatchObject({method:'GET',cache:'no-store'});
   const noAuth=createMyRuntimeClient({fetchImpl:f,resolveBearer:async()=>null});await expect(noAuth.readCommerceHistory()).rejects.toMatchObject({code:'WEB_MY_SESSION_REQUIRED'});
