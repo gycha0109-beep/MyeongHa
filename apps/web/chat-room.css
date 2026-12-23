@@ -33,7 +33,7 @@ body.character-room {
   border-bottom: 1px solid rgba(137, 99, 61, .24);
   background:
     linear-gradient(rgba(248, 241, 232, .95), rgba(248, 241, 232, .95)),
-    url("home-paper-mountains.svg") right 170px bottom -56px / 430px auto no-repeat;
+    url("home-paper-mountains.png") right 170px bottom -56px / 430px auto no-repeat;
   box-shadow: 0 5px 18px rgba(40, 31, 22, .08);
 }
 
@@ -218,7 +218,7 @@ body.character-room {
   width: 32%;
   height: 30%;
   opacity: .28;
-  background: url("home-plum-branch.svg") left bottom / contain no-repeat;
+  background: url("home-plum-branch.png") left bottom / contain no-repeat;
 }
 
 .scene-character-placeholder {
@@ -273,7 +273,7 @@ body.character-room {
   border-radius: 14px;
   background:
     linear-gradient(rgba(248,241,232,.96), rgba(248,241,232,.96)),
-    url("home-paper-mountains.svg") center bottom -28px / 530px auto no-repeat;
+    url("home-paper-mountains.png") center bottom -28px / 530px auto no-repeat;
   box-shadow:
     0 18px 40px rgba(6, 10, 15, .28),
     inset 0 0 0 4px rgba(255,255,255,.30),
@@ -576,8 +576,8 @@ body[data-character="seyeon"] .scene-branch {
 body[data-character="seyeon"] .character-dialogue-panel {
   background:
     linear-gradient(rgba(252,247,239,.94), rgba(252,247,239,.94)),
-    url("home-plum-branch.svg") right -82px bottom -22px / 400px auto no-repeat,
-    url("home-paper-mountains.svg") center bottom -32px / 470px auto no-repeat;
+    url("home-plum-branch.png") right -82px bottom -22px / 400px auto no-repeat,
+    url("home-paper-mountains.png") center bottom -32px / 470px auto no-repeat;
 }
 
 body[data-character="yeoul"] {

@@ -44,7 +44,7 @@ body.gm-page::before {
   inset: 62px auto auto -34px;
   width: 370px;
   height: 275px;
-  background: url("home-plum-branch.svg") left top / 300px auto no-repeat;
+  background: url("home-plum-branch.png") left top / 300px auto no-repeat;
   filter: saturate(.72) sepia(.12) brightness(1.05);
 }
 
@@ -54,7 +54,7 @@ body.gm-page::after {
   height: 390px;
   background:
     url("home-v5-plum-corner.webp") right 18px bottom 4px / 250px auto no-repeat,
-    url("home-paper-mountains.svg") right bottom / 610px auto no-repeat;
+    url("home-paper-mountains.png") right bottom / 610px auto no-repeat;
   opacity: .24;
 }
 

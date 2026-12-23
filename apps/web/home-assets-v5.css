@@ -145,9 +145,9 @@ body.product-page[data-page="home"]::after {
   height: 210px;
   opacity: .28;
   background:
-    url("home-paper-mountains.svg") left -42px bottom -12px / 500px auto no-repeat,
+    url("home-paper-mountains.png") left -42px bottom -12px / 500px auto no-repeat,
     url("home-v5-plum-corner.webp") right -34px bottom -52px / 250px auto no-repeat,
-    url("home-paper-mountains.svg") right 125px bottom -45px / 650px auto no-repeat;
+    url("home-paper-mountains.png") right 125px bottom -45px / 650px auto no-repeat;
 }
 
 body.product-page[data-page="home"] .product-footer {

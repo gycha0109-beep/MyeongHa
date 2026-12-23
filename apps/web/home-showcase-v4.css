@@ -28,9 +28,9 @@ body.product-page[data-page="home"]::after {
   height: 250px;
   opacity: .31;
   background:
-    url("home-paper-mountains.svg") left -42px bottom -12px / 500px auto no-repeat,
-    url("home-plum-branch.svg") right -58px bottom -6px / 365px auto no-repeat,
-    url("home-paper-mountains.svg") right 125px bottom -45px / 650px auto no-repeat;
+    url("home-paper-mountains.png") left -42px bottom -12px / 500px auto no-repeat,
+    url("home-plum-branch.png") right -58px bottom -6px / 365px auto no-repeat,
+    url("home-paper-mountains.png") right 125px bottom -45px / 650px auto no-repeat;
   filter: grayscale(.14) sepia(.04);
 }
 
@@ -181,7 +181,7 @@ body.product-page[data-page="home"] .home-today::after {
   right: -62px;
   bottom: -69px;
   opacity: .24;
-  background: url("home-plum-branch.svg") center / contain no-repeat;
+  background: url("home-plum-branch.png") center / contain no-repeat;
 }
 
 body.product-page[data-page="home"] .home-orbit-art {
@@ -189,7 +189,7 @@ body.product-page[data-page="home"] .home-orbit-art {
   border-color: rgba(215, 177, 110, .9);
   background:
     radial-gradient(circle at 76% 18%, rgba(236, 211, 158, .09), transparent 28%),
-    url("home-landscape.svg") center / cover no-repeat;
+    url("home-landscape.png") center / cover no-repeat;
   box-shadow:
     0 0 0 5px rgba(9, 20, 31, .92),
     0 0 0 7px rgba(198, 155, 88, .55),
@@ -260,7 +260,7 @@ body.product-page[data-page="home"] .home-thread {
     linear-gradient(#b9976c, #b9976c) right 10px bottom 10px / 23px 1px no-repeat,
     linear-gradient(#b9976c, #b9976c) right 10px bottom 10px / 1px 23px no-repeat,
     linear-gradient(rgba(250, 244, 236, .95), rgba(250, 244, 236, .95)),
-    url("home-paper-mountains.svg") right -88px bottom -18px / 355px auto no-repeat;
+    url("home-paper-mountains.png") right -88px bottom -18px / 355px auto no-repeat;
   box-shadow:
     0 10px 23px rgba(74, 52, 31, .065),
     inset 0 0 0 4px rgba(255,255,255,.2);
@@ -397,7 +397,7 @@ body.product-page[data-page="home"] .home-person {
   border-radius: 11px;
   background:
     linear-gradient(rgba(250,244,236,.91), rgba(250,244,236,.91)),
-    url("home-plum-branch.svg") right -52px bottom -26px / 390px auto no-repeat;
+    url("home-plum-branch.png") right -52px bottom -26px / 390px auto no-repeat;
   box-shadow:
     0 7px 17px rgba(74, 52, 31, .04),
     inset 0 0 0 3px rgba(255,255,255,.13);

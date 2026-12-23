@@ -242,7 +242,7 @@
   height: 135px;
   right: -10px;
   top: -18px;
-  background: url("home-paper-mountains.svg") right center / contain no-repeat;
+  background: url("home-paper-mountains.png") right center / contain no-repeat;
   opacity: .27;
 }
 .my-commerce-section::before { opacity: .13; transform: scaleX(-1); }
