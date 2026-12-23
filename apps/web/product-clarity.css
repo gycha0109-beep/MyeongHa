@@ -94,3 +94,70 @@ body.product-page :is(.saju-design-chart-tabs button,.saju-design-product-card a
 html[data-theme="dark"] body.product-page :is(.records-reading-summary,.reading-block p,.reading-character-block p) {
   color: var(--mh-copy-body);
 }
+
+
+/* Customer-facing clarity: bigger live copy and actionable labels, not decorative marks.
+ * Preserve the approved page compositions, hero art, and all interaction state. */
+body.product-page { --mh-copy-body:#252027; --mh-copy-muted:#41363e; --mh-copy-soft:#55474e; }
+html[data-theme="dark"] body.product-page { --mh-copy-body:#faf4ed; --mh-copy-muted:#e3d8d2; --mh-copy-soft:#cfc3bd; }
+body.product-page :is(.gm-lede,.gm-section-support,.records-lead,.records-status,.records-panel-head p,.my-lead,.my-account-meta,.my-detail-hint,.saju-design-hero p,.face-description,.reading-chart-caption,.reading-authority-note) {font-size:16px;font-weight:500;line-height:1.7}
+body.product-page :is(.gm-section-support,.records-lead,.records-status,.records-panel-head p,.saju-design-hero p,.saju-design-source-note,.saju-design-chart-foot,.saju-design-birth-fields dt,.saju-design-pillars .saju-pillar-meta) {color:var(--mh-copy-muted)}
+/* Home: topic and character card text remain readable on the original art. */
+body.product-page.gm-page[data-page="home"] :is(.mhx-hero-subtitle,.mhx-characters-intro p,.mhx-character-footer p,.mhx-content-copy small) {font-size:16px;font-weight:500;line-height:1.6}
+body.product-page.gm-page[data-page="home"] .mhx-topic-copy strong {font-size:21px;font-weight:700}
+body.product-page.gm-page[data-page="home"] :is(.mhx-topic-copy small,.mhx-hero-actions p,.mhx-hero-actions p small) {font-size:15px;line-height:1.55;font-weight:550}
+body.product-page.gm-page[data-page="home"] .mhx-topic-copy .mhx-topic-status {font-size:13px;font-weight:650}
+body.product-page.gm-page[data-page="home"] :is(.mhx-primary-link,.mhx-compact-link,.mhx-content-copy strong) {font-size:17px;font-weight:700}
+body.product-page.gm-page[data-page="home"] :is(.mhx-character-footer a,.mhx-recent-link,.mhx-section-head a) {font-size:14px;font-weight:650}
+body.product-page.gm-page[data-page="home"] :is(.mhx-topic,.mhx-content-card,.mhx-character-card) {border-color:var(--mh-line-strong)}
+/* Saju: data values, chart labels, tabs and explanation copy. */
+body.product-page.saju-hub-page :is(.saju-design-card,.saju-design-pillars .saju-pillar,.saju-design-chart-tabs button:not(.is-selected)) {border-color:var(--mh-line-strong)}
+body.product-page.saju-hub-page .saju-design-birth-fields > div {border-bottom-color:var(--mh-line-strong)}
+body.product-page.saju-hub-page .saju-design-birth-fields > div:last-child {border-bottom-color:transparent}
+body.product-page.saju-hub-page :is(.saju-design-birth-fields > div,.saju-design-birth-fields dt,.saju-design-birth-fields dd) {font-size:16px;line-height:1.55}
+body.product-page.saju-hub-page .saju-design-birth-fields dd {font-weight:700;color:var(--mh-copy-body)}
+body.product-page.saju-hub-page :is(.saju-design-source-note,.saju-design-chart-foot,.saju-design-chart-foot small,.saju-design-chart-foot .saju-day-master > span,.saju-design-chart-foot .saju-day-master small,.saju-design-pillars .saju-pillar-meta,.saju-design-pillars .saju-pillar-value > span,.saju-design-pillars .saju-pillar-label,.saju-pillar-selection-note) {font-size:14px;line-height:1.6;color:var(--mh-copy-muted)}
+body.product-page.saju-hub-page .saju-design-elements-panel :is(.saju-elements-description,.saju-element-feedback) {font-size:14px;line-height:1.6;color:#f2e5df}
+body.product-page.saju-hub-page :is(.saju-calculation-badge,.saju-design-edit,.saju-element-choice,.saju-element-show-button) {font-size:14px;font-weight:650}
+body.product-page.saju-hub-page .saju-design-chart-tabs button {font-size:16px;min-height:42px;font-weight:700}
+html[data-theme="dark"] body.product-page.saju-hub-page .saju-design-edit {color:#f1c5d2;border-color:#c68b9e}
+body.product-page.saju-hub-page :is(.saju-field,.saju-form-options,.saju-form-error,.saju-guest-note,.saju-text-link,.saju-preview-entry p,.saju-preview-outline) {font-size:16px;line-height:1.65}
+body.product-page.saju-hub-page :is(.saju-field input,.saju-field select,.saju-primary-button,.saju-preview-actions a) {font-size:16px}
+body.product-page.saju-hub-page .saju-design-card-heading {flex-wrap:wrap}
+body.product-page.saju-hub-page .saju-design-card-heading h3 {font-size:22px}
+body.product-page.saju-hub-page .saju-design-chart-foot .saju-day-master strong {font-size:18px}
+body.product-page.saju-hub-page :is(.saju-design-pillars .saju-pillar-label,.saju-design-pillars .saju-pillar-meta) {font-weight:600}
+body.product-page.saju-hub-page .saju-radar-axis-label {font-size:14px;font-weight:650}
+/* Records and account settings. */
+body.product-page.records-page {--records-line:var(--mh-line-strong);--records-line-strong:var(--mh-line-strong)}
+body.product-page.records-page :is(.records-reading-period,.records-reading-date,.records-reading-chip,.records-reading-highlights,.records-report-count,.records-reading-badge,.records-reading-footer a,.records-report-explore,.ledger-head,.ledger-row .fine,.ledger-row strong) {font-size:15px;line-height:1.6}
+body.product-page.records-page .records-tab {font-size:16px;font-weight:650}
+body.product-page .my-page-shell {--my-line:var(--mh-line-strong)}
+body.product-page .my-page-shell :is(.my-lead,.my-account-meta,.my-memory-copy p,.my-section-heading p,.my-choice-copy > span,.my-detail-panel p,.my-account-facts dt,.my-account-facts dd,.my-detail-hint,.my-shared-memory-editor label,.my-shared-memory-actions small) {font-size:16px;line-height:1.65;color:var(--mh-copy-muted);font-weight:500}
+body.product-page .my-page-shell :is(.my-account-badge,.my-footer,.my-auth-action) {font-size:14px;font-weight:600}
+body.product-page .my-page-shell :is(.my-primary-action,.my-detail-link,.my-display-actions label,.my-shared-memory-actions button) {font-size:16px;font-weight:650}
+body.product-page .my-page-shell .my-choice-copy strong {font-size:21px;line-height:1.4;font-weight:700}
+@media(min-width:768px){body.product-page .my-page-shell .my-account-action{font-size:16px}}
+/* Other customer routes: preserve route-specific light/dark and error semantics. */
+body.product-page[data-page="auth"] :is(.auth-intro p,.auth-preserve-note,.auth-field label,.auth-status,.auth-footnote) {font-size:16px;line-height:1.7}
+body.product-page[data-page="auth"] :is(.auth-tab,.auth-social-button,.auth-submit,.auth-field input) {font-size:16px;min-height:44px}
+body.product-page[data-page="auth"] .auth-divider {font-size:14px}
+body.product-page[data-page="contact"] :is(.contact-intro>p,.contact-aside p,.contact-panel-heading p,.contact-panel label,.contact-consent,.contact-status,.contact-footnote,.contact-back) {font-size:16px;line-height:1.65}
+body.product-page[data-page="contact"] :is(.contact-submit,.contact-panel input,.contact-panel select,.contact-panel textarea) {font-size:16px}
+body.product-page.reading-detail-page :is(.reading-route-state p,.reading-route-action,.reading-back-to-hub,.official-report-head>p,.official-report-meta dt,.official-report-meta dd,.official-report-toc a,.official-report-section details,.official-report-notice p,.official-report-actions a,.official-report-actions button,.official-report-return,.official-report-supporting,.official-report-provenance-note,.official-report-facts h3,.official-report-pillars small,.official-report-evidence small,.official-report-evidence strong) {font-size:15px;line-height:1.65}
+body.product-page.reading-detail-page :is(.official-report-primary,.reading-block p,.reading-character-block p) {font-size:17px;line-height:1.8}
+body.product-page.face-reading-page :is(.face-reader-copy p,.face-hero-copy > p,.face-description,.face-status p,.face-flow-grid article>p,.face-placeholder small) {font-size:16px;line-height:1.65}
+body.product-page.face-reading-page :is(.face-reader-change,.face-preview-meta,.face-step,.face-file-card strong) {font-size:14px;font-weight:600}
+body.product-page :is(.chat-hub-intro p,.conversation-featured-copy > p,.chat-continuation-copy p,.chat-continuation-empty p,.chat-recent-empty p,.chat-incoming-copy p,.chat-person-line,.conversation-message-body p,.conversation-memory-note p,.conversation-thread-note,.character-room-context,.character-compose-status,.history-entry p,.chat-pending-copy) {font-size:16px;line-height:1.7}
+body.product-page :is(.chat-search input,.chat-person-action,.conversation-meet-button,.chat-text-button,.character-room-history-button,.character-room-menu-button,.character-continue-button,.character-room-menu a) {font-size:15px}
+body.product-page :is(.chat-person-tag,.chat-recent-time,.chat-thread-badge,.conversation-thread-bar,.conversation-message-heading time,.chat-recent-copy > span:last-child) {font-size:14px;line-height:1.55}
+@media(max-width:767px){
+ body.product-page.gm-page[data-page="home"] .mhx-topic-copy strong {font-size:19px}
+ body.product-page.gm-page[data-page="home"] .mhx-topic-copy small {font-size:15px}
+ body.product-page.gm-page[data-page="home"] .mhx-hero-heading-line {white-space:normal}
+ body.product-page.saju-hub-page .saju-design-card-heading h3 {font-size:20px}
+ body.product-page.saju-hub-page .saju-design-birth-fields > div {grid-template-columns:100px minmax(0,1fr)}
+ body.product-page.saju-hub-page .saju-design-chart-foot {align-items:flex-start}
+ body.product-page.saju-hub-page :is(.saju-design-pillars .saju-pillar-label,.saju-design-pillars .saju-pillar-meta,.saju-design-pillars .saju-pillar-value > span){font-size:13px}
+ body.product-page .my-page-shell .my-choice-copy strong {font-size:19px}
+}

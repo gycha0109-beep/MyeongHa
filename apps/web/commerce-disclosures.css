@@ -9,3 +9,11 @@
 .mh-legal-page main{max-width:780px;min-height:55vh}
 .mh-legal-page h2{margin-top:1.6em;font-size:1.2em}
 @media(prefers-color-scheme:dark){.mh-legal-page{background:#211c22;color:#f2e9e6}}
+
+
+.mh-legal-footer {font-size:15px;line-height:1.75;border-top-color:currentColor}
+.mh-legal-footer :is(nav,dl) {row-gap:.5rem}
+.mh-legal-footer dl div {min-width:0;flex-wrap:wrap}
+.mh-legal-page main {font-size:17px;line-height:1.85}
+.mh-legal-page h2{font-size:1.3em;line-height:1.45}
+@media(max-width:767px){body.product-page .mh-legal-footer{padding-bottom:105px}}

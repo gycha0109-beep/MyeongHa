@@ -322,3 +322,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+
+/* Birth profile is the distinct non-product page; only its text surfaces change. */
+body[data-page="birth"]{--text-soft:#e0d4bc;--muted:#bcb19b}
+[data-theme="day"] body[data-page="birth"]{--text-soft:#414742;--muted:#55564f}
+body[data-page="birth"] :is(.lead,.fine,.form-label,.choice-line,.status-note,.backlink) {font-size:16px;line-height:1.65;font-weight:500}
+body[data-page="birth"] :is(.form-label,.button) {font-weight:650}
+body[data-page="birth"] :is(.input,.select,.button) {font-size:16px}
+body[data-page="birth"] :is(.input,.select,.panel) {border-color:var(--line-strong)}

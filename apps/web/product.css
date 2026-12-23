@@ -9,8 +9,8 @@
   --mh-paper-muted: #efe3d9;
   --mh-ink-strong: #2c2530;
   --mh-ink: #403641;
-  --mh-ink-muted: #655866;
-  --mh-ink-faint: #786b72;
+  --mh-ink-muted: #4c414b;
+  --mh-ink-faint: #61545d;
   --mh-night-900: #1d2129;
   --mh-night-800: #252d3a;
   --mh-night-700: #313a49;
@@ -20,8 +20,8 @@
   --mh-seal: #823332;
   --mh-seal-soft: #a65a50;
   --mh-title-accent: #71354f;
-  --mh-line: rgba(120, 91, 57, .22);
-  --mh-line-strong: rgba(130, 92, 51, .42);
+  --mh-line: rgba(120, 91, 57, .32);
+  --mh-line-strong: rgba(130, 92, 51, .53);
   --mh-shadow: 0 14px 42px rgba(77, 53, 31, .09);
   --mh-radius-sm: 8px;
   --mh-radius-md: 12px;
