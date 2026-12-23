@@ -83,7 +83,15 @@ describe('MyeongHa product Home — Golden Master', () => {
       expect(asset.length).toBeLessThan(1000000);
     }
     expect(goldenCss).toContain('home-paper-mountains.png');
-    expect(goldenCss).toContain('home-plum-branch.png');
+    expect(goldenCss).not.toContain('home-plum-branch.png');
+    expect(goldenCss).toContain('home-v5-plum-corner.webp');
+    const themeCss = await readFile(new URL('../apps/web/product-theme.css', import.meta.url), 'utf8');
+    expect(themeCss).not.toContain('home-plum-branch.png');
+    const chatCss = await readFile(new URL('../apps/web/chat-room.css', import.meta.url), 'utf8');
+    expect(chatCss).toContain('home-plum-branch.png');
+    const myCss = await readFile(new URL('../apps/web/my.css', import.meta.url), 'utf8');
+    expect(myCss).not.toContain('home-paper-mountains.png');
+    expect(myCss).not.toContain('.my-settings-section::before');
     expect(goldenCss).not.toContain('home-paper-mountains.svg');
     expect(goldenCss).not.toContain('home-plum-branch.svg');
   });

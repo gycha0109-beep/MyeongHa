@@ -37,17 +37,6 @@ html[data-theme="dark"] body.product-page::before {
     linear-gradient(115deg, transparent 0 74%, rgba(112, 142, 155, .04) 74% 75%, transparent 75% 100%);
 }
 
-/* Match the illustrated light theme without replacing the background
-   on unrelated product pages. Keep the ornament secondary to the content. */
-html[data-theme="dark"] body.product-page.gm-page::before {
-  background-image: url("home-plum-branch.png");
-  background-position: left top;
-  background-size: 300px auto;
-  background-repeat: no-repeat;
-  opacity: .24;
-  filter: saturate(.82) brightness(1.12);
-}
-
 html[data-theme="dark"] body.product-page .product-header {
   background: rgba(9, 18, 24, .92);
   border-bottom-color: rgba(205, 164, 103, .18);

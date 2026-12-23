@@ -232,20 +232,7 @@
   background: var(--my-paper);
   isolation: isolate;
 }
-.my-commerce-section::before,
-.my-settings-section::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: 44%;
-  height: 135px;
-  right: -10px;
-  top: -18px;
-  background: url("home-paper-mountains.png") right center / contain no-repeat;
-  opacity: .27;
-}
-.my-commerce-section::before { opacity: .13; transform: scaleX(-1); }
+/* Account controls use clean, unillustrated surfaces for visual clarity. */
 .my-section-heading { margin-bottom: 11px; }
 .my-section-heading h2 { font-size: 24px; }
 .my-section-heading p { margin-top: 1px; font-size: 14px; }
@@ -356,8 +343,6 @@ html[data-theme="dark"] .my-account-badge { background: #2a353b; color: #d8ad98;
 html[data-theme="dark"] .my-primary-action { color: #27121a; background: #e5b7a4; }
 html[data-theme="dark"] .my-primary-action:hover { background: #f0c9b7; }
 html[data-theme="dark"] .my-chevron { color: #d4ab9b; }
-html[data-theme="dark"] .my-commerce-section::before,
-html[data-theme="dark"] .my-settings-section::before { opacity: .07; }
 
 @media (max-width: 1099px) {
   .my-hero { background-position: 61% center; }
