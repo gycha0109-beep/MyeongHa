@@ -32,7 +32,7 @@ const standalone:Record<string,{color:string;copy:string;glyph:string}>={
 };
 const onTrialPage=()=>typeof window!=='undefined'&&window.location.pathname==='/reading-trial.html';
 function Outline({product:p}:{product:EditorialProductV2}){
- return <ol className="editorial-outline">{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
+ return <ol className="editorial-outline" style={{'--detail-chapter-rows':Math.ceil(p.sections.length/2)} as CSSProperties}>{p.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>;
 }
 function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[];direct?:boolean;trialProducts?:readonly string[]}){
  const dialog=useRef<HTMLDialogElement>(null);
@@ -89,19 +89,26 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
    <dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
-     <div className="editorial-detail-hero">
-      <div className="editorial-detail-copy"><h2 id={titleId}>{p.title}</h2><p className="editorial-detail-reader">{reader?.name??p.character}</p><p>{theme.copy}</p><small>{scope(p)}</small></div>
-      {reader&&<img src={reader.portrait} alt="" loading="lazy" decoding="async"/>}
+     <div className="editorial-detail-visual" aria-hidden="true">
+      {reader?<img src={reader.portrait} alt="" loading="lazy" decoding="async"/>:<span className="editorial-detail-glyph">{glyph}</span>}
+      <span className="editorial-detail-brand">MYEONGHA / 명하</span>
      </div>
-     <section className="editorial-detail-purchase" aria-label="상품 가격"><div><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview||trial?setActive(p.id):void enter()}>{localReview||trial&&direct?"테스트 결제":direct?"결제하기":trial?"발급 준비 중":"판매 준비 중"}</button><small>{localReview||trial&&direct?"실제 카드 청구 없이 검수합니다.":trial?"현재 이 상품은 발급할 수 없습니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small>{entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}{trial&&direct&&active===p.id&&<TrialCheckoutPanel key={p.id} product={p}/>}</section>
-     <details ref={outline} className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
-     {additional.length>0&&<details ref={additions} className="editorial-detail-addons">
-      <summary>추가 해설 <span>{additional.length}종</span></summary>
-      <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/>{(localReview||trial&&trialProducts.includes(a.id))&&<><button className="editorial-card-action" type="button" onClick={()=>setActive(a.id)}>추가 해설 테스트 결제</button>{active===a.id&&(trial?<TrialCheckoutPanel key={a.id} product={a}/>:<SajuPurchasePanel key={a.id} mode="detail" productId={a.id} compact/>)}</>}</details>)}</div>
-     </details>}
-     <p className="editorial-retention-note"><a href="/saju-product.html#payment">결제·제공 안내</a> · <a href="/refund.html">환불·취소 정책</a></p>
-     <p className="editorial-retention-note">발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p>
+     <div className="editorial-detail-body">
+      <div className="editorial-detail-copy"><p className="editorial-detail-reader">{reader?.name??p.character}</p><h2 id={titleId}>{p.title}</h2><p>{theme.copy}</p><small>{scope(p)}</small></div>
+      <details ref={outline} className="editorial-detail-outline"><summary>해설 구성 <span>{p.sections.length}개 목차</span></summary><Outline product={p}/></details>
+      {additional.length>0&&<details ref={additions} className="editorial-detail-addons">
+       <summary>추가 해설 <span>{additional.length}종</span></summary>
+       <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/>{(localReview||trial&&trialProducts.includes(a.id))&&<><button className="editorial-card-action" type="button" onClick={()=>setActive(a.id)}>추가 해설 테스트 결제</button>{active===a.id&&(trial?<TrialCheckoutPanel key={a.id} product={a}/>:<SajuPurchasePanel key={a.id} mode="detail" productId={a.id} compact/>)}</>}</details>)}</div>
+      </details>}
+      <section className="editorial-detail-purchase" aria-label="상품 가격">
+       <div className="editorial-detail-price"><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div>
+       <div className="editorial-detail-action"><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview||trial?setActive(p.id):void enter()}>{localReview||trial&&direct?"테스트 결제":direct?"결제하기":trial?"발급 준비 중":"판매 준비 중"}</button><small>{localReview||trial&&direct?"실제 카드 청구 없이 검수합니다.":trial?"현재 이 상품은 발급할 수 없습니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small></div>
+       {entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}{trial&&direct&&active===p.id&&<TrialCheckoutPanel key={p.id} product={p}/>}
+      </section>
+      <footer className="editorial-detail-footer"><p className="editorial-retention-note"><a href="/saju-product.html#payment">결제·제공 안내</a> · <a href="/refund.html">환불·취소 정책</a></p><p className="editorial-retention-note">발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p></footer>
+     </div>
     </div>
+
    </dialog>
  </article>;
 }

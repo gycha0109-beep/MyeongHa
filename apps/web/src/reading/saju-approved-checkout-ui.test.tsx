@@ -19,6 +19,10 @@ describe('14 approved Saju product cards and private checkout entry', () => {
     expect(markup).not.toMatch(/<details[^>]*\bopen(?:=|>| )/gu);
     expect(markup).toContain('독립 해설');
     expect(markup.match(/<dialog /gu)).toHaveLength(13);
+    expect(markup.match(/class="editorial-detail-visual"/gu)).toHaveLength(13);
+    expect(markup.match(/class="editorial-detail-body"/gu)).toHaveLength(13);
+    expect(markup.match(/class="editorial-detail-action"/gu)).toHaveLength(13);
+    expect(markup).toContain('--detail-chapter-rows:4');
     expect(markup.match(/class="editorial-portrait"/gu)).toHaveLength(9);
     expect(markup.match(/class="editorial-glyph-watermark" aria-hidden="true"/gu)).toHaveLength(4);
     expect(markup.match(/class="editorial-card-main"/gu)).toHaveLength(13);
