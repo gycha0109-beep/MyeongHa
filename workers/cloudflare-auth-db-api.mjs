@@ -1,3 +1,4 @@
+import { handleMyAccountRequest } from '../apps/api/src/my-account-http.ts';
 import { createCloudflareSubjectPoolV1 } from './cloudflare-hyperdrive-subject-pool.mjs';
 // Cloudflare direct Auth/DB adapter. Activated only after an explicit exact
 // origin + secret policy binding; missing bindings leave preview APIs at 404.
@@ -312,10 +313,12 @@ export async function tryHandleCloudflareApprovedAuthV1(request, bindings, route
   const isBirthRead = route?.id === 'rewrite.birth-profile.id';
   const isGuestPromotion = route?.id === 'api.auth.promote-guest';
   const isCurrentBirth = route?.id === 'api.me.birth-profile';
+  const isBirthEdit = route?.id === 'api.me.birth-edit';
+  const isCommerceHistory = route?.id === 'api.me.commerce-history';
   const isSocialStart = route?.id === 'rewrite.social.start';
   const naverAction = Object.hasOwn(NAVER_ACTIONS, route?.id) ? NAVER_ACTIONS[route.id] : null;
   if (action === null && !isGuestBootstrap && !isMemberProfile && !isBirthCreate && !isBirthRead &&
-      !isGuestPromotion && !isCurrentBirth && !isSocialStart && naverAction === null) return null;
+      !isGuestPromotion && !isCurrentBirth && !isBirthEdit && !isCommerceHistory && !isSocialStart && naverAction === null) return null;
   const origin = approvedCloudflareAuthOriginV1(request, bindings);
   if (origin === null) return null;
   const url = new URL(request.url);
@@ -335,7 +338,7 @@ export async function tryHandleCloudflareApprovedAuthV1(request, bindings, route
   if (!approvedCloudflareStage5HandoffV1(
     bindings, origin, isSocialStart || isSocialComplete || naverAction !== null,
   )) return null;
-  const expectedMethod = (isMemberProfile || isBirthRead || isCurrentBirth ||
+  const expectedMethod = (isMemberProfile || isBirthRead || isCurrentBirth || isCommerceHistory ||
     (naverAction !== null && naverAction !== 'token')) ? 'GET' : 'POST';
   if (request.method !== expectedMethod) {
     return new Response(null, {
@@ -434,6 +437,8 @@ export async function tryHandleCloudflareApprovedAuthV1(request, bindings, route
         requestId: crypto.randomUUID(),
         serverTime: new Date().toISOString(),
       });
+    } else if (isBirthEdit || isCommerceHistory) {
+      result = await handleMyAccountRequest({request, env:bindings, pool:createSubjectPool()});
     } else if (isCurrentBirth) {
       runtime = createProductionCurrentSubjectBirthProfileRuntimeV1({
         env: bindings, pool: createSubjectPool(),

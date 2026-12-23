@@ -1,3 +1,4 @@
+import { clearSajuTabChart } from './saju-tab-chart-cache.js';
 import { getUiLocaleRequestHeadersV1 } from './ui-i18n.js';
 import { unwrapApiSuccessEnvelope, WebApiEnvelopeError } from './api-envelope.js';
 import { getActiveBearer, invalidateGuestSession, invalidateMemberSession } from './product-auth.js';
@@ -121,6 +122,7 @@ async function readAuthorizedJson({
   failureCode,
   malformedCode,
   assertPayload,
+  method = 'GET', body,
 }) {
   const activeBearer = await resolveBearer();
   if (!activeBearer?.token) {
@@ -130,14 +132,16 @@ async function readAuthorizedJson({
   let response;
   try {
     response = await fetchImpl(endpoint, {
-      method: 'GET',
+      method,
       headers: {
         Accept: 'application/json',
+        ...(body===undefined?{}:{'Content-Type':'application/json'}),
         ...getUiLocaleRequestHeadersV1(),
         Authorization: `Bearer ${activeBearer.token}`,
       },
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(body===undefined?{}:{body:JSON.stringify(body)}),
     });
   } catch (error) {
     throw new MyRuntimeError(failureCode, 'My API request failed.', error);
@@ -151,7 +155,7 @@ async function readAuthorizedJson({
     throw new MyRuntimeError('WEB_MY_SESSION_REQUIRED', 'A current session is required.', undefined, 403);
   }
   if (!response.ok) {
-    throw new MyRuntimeError(failureCode, `My API request failed with status ${response.status}.`);
+    throw new MyRuntimeError(failureCode, `My API request failed with status ${response.status}.`,undefined,response.status);
   }
 
   let envelope;
@@ -187,6 +191,14 @@ export function createMyRuntimeClient(options = {}) {
         malformedCode: 'WEB_MY_MALFORMED_PROFILE',
         assertPayload: assertProfile,
       });
+    },
+    async editBirthProfile(body) {
+      const receipt=await readAuthorizedJson({fetchImpl,endpoint:'/api/me/birth-profile/edit',resolveBearer,method:'POST',body,failureCode:'WEB_MY_BIRTH_EDIT_FAILED',malformedCode:'WEB_MY_BIRTH_EDIT_MALFORMED',assertPayload:p=>{if(!isRecord(p)||typeof p.revisionId!=='string'||!Number.isSafeInteger(p.revisionNo))malformed('WEB_MY_BIRTH_EDIT_MALFORMED','Invalid revision receipt');return p;}});
+      clearSajuTabChart();
+      return receipt;
+    },
+    readCommerceHistory(){
+      return readAuthorizedJson({fetchImpl,endpoint:'/api/me/commerce-history',resolveBearer,failureCode:'WEB_MY_COMMERCE_FAILED',malformedCode:'WEB_MY_COMMERCE_MALFORMED',assertPayload:p=>{if(!isRecord(p)||!['purchases','passes','events','credits','usage'].every(k=>Array.isArray(p[k]))||typeof p.hasMore!=='boolean')malformed('WEB_MY_COMMERCE_MALFORMED','Invalid commerce history');return p;}});
     },
     readBirthProfile() {
       return readAuthorizedJson({
