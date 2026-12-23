@@ -247,7 +247,7 @@ function setState(state, message = '') {
   const hub = byId('saju-hub');
   status.dataset.state = state;
   status.hidden = state !== 'loading' && !message;
-  status.textContent = message || '내 사주를 확인하는 중입니다…';
+  status.textContent = message || '당신의 사주를 펼치고 있습니다…';
   empty.hidden = state !== 'empty';
   const reviewCatalog = hub.querySelector('[data-local-catalog-review]');
   hub.hidden = state !== 'ready' && !reviewCatalog;
@@ -565,7 +565,7 @@ async function loadExistingSaju() {
 
   const { token } = activeBearer;
   let profile = null;
-  setState('loading', '현재 세션의 명식을 확인하는 중입니다…');
+  setState('loading', '당신의 사주를 펼치고 있습니다…');
 
   try {
     profile = await readDisplayBirthProfile(token);
