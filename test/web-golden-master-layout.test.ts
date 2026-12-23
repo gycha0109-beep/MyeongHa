@@ -36,9 +36,10 @@ describe('Web Golden Master', () => {
       'mhx-hero', 'mhx-hero-actions', 'mhx-characters', 'mhx-topics', 'mhx-content-grid',
     ]);
 
-    expect(page).toContain("const featuredProducts = ['career.base', 'wealth.base', 'romance.base'] as const;");
-    expect(page).toContain('getEditorialProductV2(id)');
-    expect(page).toContain('getEditorialDisplayPriceKrwV2(product)');
+    expect(page).toContain("SAJU_EDITORIAL_PRODUCTS_V2.filter(product => product.kind === 'base')");
+    expect(page).toContain('const id = product.id');
+    expect(page).toContain('SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString');
+    expect(page).toContain('bindHomeCarousel(topics.current)');
     expect(page).toContain('<span className="mhx-hero-heading-line">요즘, 무엇이 가장</span>');
     expect(page).toContain('<em className="mhx-hero-heading-line">궁금하세요?</em>');
     expect(page).toContain('href="reading.html"');
@@ -57,7 +58,7 @@ describe('Web Golden Master', () => {
     expect(page).not.toContain('퇴사를 고민했던 이야기');
     expect(page).not.toContain('3일 전');
     expect(page).not.toContain('인연 120');
-    expect(css).toMatch(/\.mhx-topics\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,/u);
+    expect(css).toMatch(/\.mhx-topics\s*\{[^}]*overflow-x:auto/u);
     expect(css).toContain('@media(max-width:700px)');
     expect(css).toContain('url("home-moonlight-concept-dark.avif") right center');
     expect(css).not.toContain('url("home-moonlight-concept-light.avif")');

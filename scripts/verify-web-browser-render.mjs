@@ -354,6 +354,7 @@ try {
       shellWidth: shell ? Math.round(shell.width) : 0,
       contentWidth: document.documentElement.clientWidth,
       productCount: products.length,
+      galleryScrollable: document.querySelector('.mhx-topics').scrollWidth > document.querySelector('.mhx-topics').clientWidth,
       productTopBands: productRects.map((rect) => Math.round(rect.top)),
       oldSidebars: document.querySelectorAll('.home-sidebar, .gm-sidebar').length,
       overflow: document.documentElement.scrollWidth - innerWidth,
@@ -373,8 +374,8 @@ try {
     assert(el.exists && el.visible, `Home Golden Master element unavailable: ${el.selector}`);
   }
   assert(hallState.shellWidth <= hallState.contentWidth && hallState.shellWidth >= hallState.contentWidth-150, `Home hero container must match the scrollable viewport: shell=${hallState.shellWidth}, content=${hallState.contentWidth}`);
-  assert(hallState.productCount === 3, `Home Golden Master must expose exactly three public product cards, got ${hallState.productCount}`);
-  assert(hallState.productTopBands.length === 3 && hallState.productTopBands.every((top) => top === hallState.productTopBands[0]), `Home product cards must form one row of three: ${JSON.stringify(hallState.productTopBands)}`);
+  assert(hallState.productCount === 9 && hallState.galleryScrollable, `Home must expose all nine products in a scrollable gallery, got ${hallState.productCount}`);
+  assert(hallState.productTopBands.length === 9 && hallState.productTopBands.every((top) => top === hallState.productTopBands[0]), `Home product cards must form one scrollable row of nine: ${JSON.stringify(hallState.productTopBands)}`);
   assert(hallState.oldSidebars === 0, `Home Golden Master reintroduced sidebar layout: ${hallState.oldSidebars}`);
   assert(hallState.overflow <= 2, `Home Golden Master horizontal overflow: ${hallState.overflow}px`);
   assert(hallState.bodyText.includes('요즘, 무엇이 가장') && hallState.bodyText.includes('궁금하세요?'), 'Home topic-first headline missing');
@@ -384,7 +385,7 @@ try {
   assert(hallState.bodyText.includes('이번 달 사주 해설') && hallState.bodyText.includes('판매 준비 중 · 구성 살펴보기'), 'Home must distinguish monthly unavailable from current public readings');
   assert(hallState.monthHref === 'reading.html?view=detail&product=month', `Home monthly feature must link to the Saju hub, got ${hallState.monthHref}`);
   assert(!hallState.bodyText.includes('이달의 운세 전체보기') && !hallState.bodyText.includes('오늘의 흐름은 사주 화면에서 직접 펼쳐볼 수 있습니다.'), 'Home must not claim blocked monthly Reading availability');
-  assert(!hallState.bodyText.includes('전체 사주') && hallState.bodyText.includes('직업운') && hallState.bodyText.includes('재물운') && hallState.bodyText.includes('연애운'), 'Home three-card public Saju row missing or retired product visible');
+  assert(!hallState.bodyText.includes('전체 사주') && hallState.bodyText.includes('직업운') && hallState.bodyText.includes('재물운') && hallState.bodyText.includes('연애운'), 'Home public Saju gallery missing or retired product visible');
   assert(!hallState.bodyText.includes('최근 대화 기록은 아직 홈에 연결되지 않았습니다.'), 'Home must not render redundant placeholder conversation card');
   const directEntry = await client.evaluate(`(() => {
     const hrefFor = (key) => document.querySelector('.mhx-character-art[data-character="' + key + '"]')?.closest('.mhx-topic')?.getAttribute('href');

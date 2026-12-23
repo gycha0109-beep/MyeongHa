@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import { resolveCharacterDisplayNameV1 } from '../../character-display-locale.js';
 import { getUiLocale } from '../../ui-i18n.js';
-import { getEditorialProductV2, getEditorialDisplayPriceKrwV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { SAJU_EDITORIAL_PRODUCTS_V2, SAJU_EDITORIAL_BASE_PRICE_KRW_V2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { editorialProductPresentation } from '../reading/editorial-product-presentation.js';
 import { readingProductHref } from '../reading/reading-product-routes.js';
 import { FortuneCookie } from './FortuneCookie.js';
 
-const featuredProducts = ['career.base', 'wealth.base', 'romance.base'] as const;
+import { bindHomeCarousel } from './home-carousel.js';
+
+const homeProducts = SAJU_EDITORIAL_PRODUCTS_V2.filter(product => product.kind === 'base');
 
 export function HomePage() {
   const [locale, setLocale] = useState(() => getUiLocale());
+  const topics = useRef<HTMLDivElement>(null);
+  useEffect(() => topics.current ? bindHomeCarousel(topics.current) : undefined, []);
   useEffect(() => {
     const syncLocale = () => setLocale(getUiLocale());
     document.addEventListener('myeongha:localechange', syncLocale);
@@ -40,17 +44,17 @@ export function HomePage() {
         <div className="mhx-section-head">
           <div>
             <h2 id="mhx-characters-title" className="mhx-section-title">나에게 필요한 해설</h2>
-            <p>주제와 해설자를 한 번에 선택하세요.</p>
+            <p>9가지 전문 분야. 좌우로 넘기며 원하는 해설을 찾아보세요.</p>
           </div>
           <div className="mhx-section-actions">
             <span className="mhx-sale-status">판매 준비 중</span>
+            <span className="mhx-gallery-price"><small>기본 해설</small> {SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString('ko-KR')}원</span>
             <a className="mhx-all-link" href="reading.html#saju-design-products-title">전체 해설 보기 <span aria-hidden="true">→</span></a>
           </div>
         </div>
-        <div className="mhx-topics" aria-label="사주 관심 주제">
-          {featuredProducts.map((id) => {
-            const product = getEditorialProductV2(id);
-            if (!product) return null;
+        <div ref={topics} className="mhx-topics" tabIndex={0} role="region" aria-label="사주 관심 주제">
+          {homeProducts.map((product) => {
+            const id = product.id;
             const key = product.character;
             const reader = findReaderPresentation(key);
             if (!reader) return null;
@@ -59,17 +63,15 @@ export function HomePage() {
             return (
               <a key={id} className="mhx-topic" data-product={id} href={readingProductHref({view:'detail',product:id})}>
                 <div className="mhx-character-art" data-character={reader.key} aria-hidden="true">
-                  <img src={reader.portrait} alt="" loading="lazy" decoding="async" />
+                  <img src={reader.portrait} alt="" loading="lazy" decoding="async" draggable={false} />
                 </div>
                 <div className="mhx-topic-copy">
-                  <span className="mhx-reader-name"><span data-ui-react-owned>{name}</span> · 전문 해설자</span>
+                  <span className="mhx-reader-name"><span data-ui-react-owned>{name}</span></span>
                   <h3>{product.title}</h3>
                   <p>{presentation.copy}</p>
-                  <div className="mhx-card-bottom">
-                    <strong className="mhx-card-price">{getEditorialDisplayPriceKrwV2(product).toLocaleString('ko-KR')}원</strong>
-                    <span className="mhx-detail-link">해설 보기 <span aria-hidden="true">→</span></span>
-                  </div>
+                  <span className="mhx-topic-accent" aria-hidden="true" />
                 </div>
+                <span className="mhx-topic-arrow" aria-hidden="true">↗</span>
               </a>
             );
           })}

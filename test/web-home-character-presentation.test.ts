@@ -31,6 +31,6 @@ describe('homepage character presentation', () => {
     expect(css).toContain('.mhx-character-art img');
     expect(css).toContain('object-fit:cover');
     expect(css).toContain('.mhx-topic::after');
-    expect(css).toContain('linear-gradient(90deg,var(--home-surface)');
+    expect(css).toContain('linear-gradient(0deg,var(--topic-surface)');
   });
 });
