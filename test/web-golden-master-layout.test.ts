@@ -20,7 +20,7 @@ function expectInOrder(source: string, labels: readonly string[]) {
 }
 
 describe('Web Golden Master', () => {
-  it('pins the topic-first Home hierarchy, approved preview links, and real asset discovery', async () => {
+  it('pins the approved action-first Home, distinct public product links, and real art', async () => {
     const [html, page, css] = await Promise.all([
       readWebFile('hall.html'),
       readWebFile('src/home/HomePage.tsx'),
@@ -33,21 +33,18 @@ describe('Web Golden Master', () => {
     expect(home).toContain('href="home-moonlight.css"');
     expect(home).toContain('id="mhx-hero-title"');
     expectInOrder(page.slice(page.indexOf('return (')), [
-      'mhx-hero', 'mhx-topics', 'mhx-characters', 'mhx-content-grid',
+      'mhx-hero', 'mhx-hero-actions', 'mhx-characters', 'mhx-topics', 'mhx-content-grid',
     ]);
 
-    const topicCatalog = page.match(/const readingTopics = \[([\s\S]*?)\] as const;/u)?.[1] ?? '';
-    expect(topicCatalog.match(/motif:/gu)).toHaveLength(3);
-    expectInOrder(topicCatalog, ['직업 · 커리어', '재물', '연애 · 관계']);
-    expect(topicCatalog).not.toContain('전체 사주');
+    expect(page).toContain("const featuredProducts = ['career.base', 'wealth.base', 'romance.base'] as const;");
+    expect(page).toContain('getEditorialProductV2(id)');
+    expect(page).toContain('getEditorialDisplayPriceKrwV2(product)');
     expect(page).toContain('<span className="mhx-hero-heading-line">요즘, 무엇이 가장</span>');
     expect(page).toContain('<em className="mhx-hero-heading-line">궁금하세요?</em>');
     expect(page).toContain('href="reading.html"');
-    for (const href of [
-      'reading-detail.html?topic=career',
-      'reading-detail.html?topic=money',
-      'reading-detail.html?topic=love',
-    ]) expect(topicCatalog).toContain(href);
+    expect(page).toContain('href={readingProductHref({view:\'detail\',product:id})}');
+    expect(page).toContain('href="records.html"');
+    expect(page).toContain('href={readingProductHref({view:\'detail\',product:\'month\'})}');
 
     expect(home).not.toContain('href="chat-hub.html"');
     expect(page).toContain("findReaderPresentation(key)");
@@ -61,7 +58,7 @@ describe('Web Golden Master', () => {
     expect(page).not.toContain('3일 전');
     expect(page).not.toContain('인연 120');
     expect(css).toMatch(/\.mhx-topics\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,/u);
-    expect(css).toContain('@media (max-width: 580px)');
+    expect(css).toContain('@media(max-width:700px)');
     expect(css).toContain('url("home-moonlight-concept-dark.avif") right center');
     expect(css).not.toContain('url("home-moonlight-concept-light.avif")');
     expect(css).toContain('mhx-hero-heading-line');

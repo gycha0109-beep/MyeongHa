@@ -102,14 +102,6 @@ body.product-page { --mh-copy-body:#252027; --mh-copy-muted:#41363e; --mh-copy-s
 html[data-theme="dark"] body.product-page { --mh-copy-body:#faf4ed; --mh-copy-muted:#e3d8d2; --mh-copy-soft:#cfc3bd; }
 body.product-page :is(.gm-lede,.gm-section-support,.records-lead,.records-status,.records-panel-head p,.my-lead,.my-account-meta,.my-detail-hint,.saju-design-hero p,.face-description,.reading-chart-caption,.reading-authority-note) {font-size:16px;font-weight:500;line-height:1.7}
 body.product-page :is(.gm-section-support,.records-lead,.records-status,.records-panel-head p,.saju-design-hero p,.saju-design-source-note,.saju-design-chart-foot,.saju-design-birth-fields dt,.saju-design-pillars .saju-pillar-meta) {color:var(--mh-copy-muted)}
-/* Home: topic and character card text remain readable on the original art. */
-body.product-page.gm-page[data-page="home"] :is(.mhx-hero-subtitle,.mhx-characters-intro p,.mhx-character-footer p,.mhx-content-copy small) {font-size:16px;font-weight:500;line-height:1.6}
-body.product-page.gm-page[data-page="home"] .mhx-topic-copy strong {font-size:21px;font-weight:700}
-body.product-page.gm-page[data-page="home"] :is(.mhx-topic-copy small,.mhx-hero-actions p,.mhx-hero-actions p small) {font-size:15px;line-height:1.55;font-weight:550}
-body.product-page.gm-page[data-page="home"] .mhx-topic-copy .mhx-topic-status {font-size:13px;font-weight:650}
-body.product-page.gm-page[data-page="home"] :is(.mhx-primary-link,.mhx-compact-link,.mhx-content-copy strong) {font-size:17px;font-weight:700}
-body.product-page.gm-page[data-page="home"] :is(.mhx-character-footer a,.mhx-recent-link,.mhx-section-head a) {font-size:14px;font-weight:650}
-body.product-page.gm-page[data-page="home"] :is(.mhx-topic,.mhx-content-card,.mhx-character-card) {border-color:var(--mh-line-strong)}
 /* Saju: data values, chart labels, tabs and explanation copy. */
 body.product-page.saju-hub-page :is(.saju-design-card,.saju-design-pillars .saju-pillar,.saju-design-chart-tabs button:not(.is-selected)) {border-color:var(--mh-line-strong)}
 body.product-page.saju-hub-page .saju-design-birth-fields > div {border-bottom-color:var(--mh-line-strong)}
@@ -152,9 +144,6 @@ body.product-page :is(.chat-hub-intro p,.conversation-featured-copy > p,.chat-co
 body.product-page :is(.chat-search input,.chat-person-action,.conversation-meet-button,.chat-text-button,.character-room-history-button,.character-room-menu-button,.character-continue-button,.character-room-menu a) {font-size:15px}
 body.product-page :is(.chat-person-tag,.chat-recent-time,.chat-thread-badge,.conversation-thread-bar,.conversation-message-heading time,.chat-recent-copy > span:last-child) {font-size:14px;line-height:1.55}
 @media(max-width:767px){
- body.product-page.gm-page[data-page="home"] .mhx-topic-copy strong {font-size:19px}
- body.product-page.gm-page[data-page="home"] .mhx-topic-copy small {font-size:15px}
- body.product-page.gm-page[data-page="home"] .mhx-hero-heading-line {white-space:normal}
  body.product-page.saju-hub-page .saju-design-card-heading h3 {font-size:20px}
  body.product-page.saju-hub-page .saju-design-birth-fields > div {grid-template-columns:100px minmax(0,1fr)}
  body.product-page.saju-hub-page .saju-design-chart-foot {align-items:flex-start}

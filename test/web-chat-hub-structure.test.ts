@@ -233,14 +233,14 @@ describe('MyeongHa conversation hub relationship-first IA', () => {
     expect(room).not.toContain('conversation-room-header');
     expect(room).not.toContain('대화로 돌아가기');
     expect(home).not.toContain('href="narrative.html"');
-    expect(home).toContain('href="reading.html#saju-design-products-title">전문 해설 둘러보기');
+    expect(home).toContain('href="reading.html#saju-design-products-title">전체 해설 보기');
     expect(home).not.toContain('href="chat-hub.html"');
     // The redundant Home recent-chat placeholder was intentionally removed.
     // Conversation remains hidden under the current main release policy.
     // Preserve main's existing specialist reading destination.
     expect(home).not.toContain('대화 보러 가기');
     expect(home).not.toContain('mhx-recent-card');
-    expect(home).toContain('href="reading.html#saju-design-products-title">전문 해설 보기');
+    expect(home).toContain("readingProductHref({view:'detail',product:id})");
     expect(home).not.toContain('chat.html?character=');
     expect(home).not.toContain('threadId=');
     expect(reading).not.toContain('href="narrative.html"');

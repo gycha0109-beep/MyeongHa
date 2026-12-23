@@ -56,6 +56,6 @@ describe('Home approved illustration assets — Golden Master', () => {
     expect(homeSource).toContain('href="reading.html#saju-design-products-title"');
     expect(homeSource).not.toMatch(/href="(?:chat|chat-hub|face-reading)\.html(?:[?"#]|$)/u);
     expect(homeSource).toContain('사주 관심 주제');
-    expect(homeSource).toContain('당신의 이야기를');
+    expect(homeSource).toContain('내 사주를 확인하고, 궁금한 주제의 전문 해설을 찾아보세요.');
   });
 });

@@ -56,11 +56,11 @@ describe('Web Saju Product discovery: honest route availability', () => {
     }
   });
 
-  it('sends the Home month feature to the catalog, never unsupported monthly advice', async () => {
+  it('sends the Home month feature to the exact public detail, never unsupported monthly advice', async () => {
     const home = await load('src/home/HomePage.tsx');
-    expect(home).toContain('이번 달 사주 읽기');
-    expect(home).toContain('월간 해석은 준비 중입니다.');
-    expect(home).toContain('내 명식과 다른 주제를 먼저 살펴보세요.');
+    expect(home).toContain('이번 달 사주 해설');
+    expect(home).toContain('판매 준비 중 · 구성 살펴보기');
+    expect(home).toContain("readingProductHref({view:'detail',product:'month'})");
     expect(home).toContain('href="reading.html"');
     expect(home).not.toContain("사주 프리뷰 보기");
     expect(home).not.toContain('전체 사주');
@@ -80,7 +80,8 @@ describe('Web Saju Product discovery: honest route availability', () => {
     expect(reading).not.toContain('className="saju-design-more"');
     expect(resolveReadingAvailabilityV1('reading-detail.html?topic=family')).toMatchObject({ kind: 'input_pending', label: '추가 입력 준비 중' });
     expect(resolveReadingAvailabilityV1('reading-detail.html?scope=year').kind).toBe('unavailable');
-    expect(home).toContain('resolveReadingAvailabilityV1(');
+    expect(home).toContain('className="mhx-sale-status">판매 준비 중');
+    expect(home).toContain('getEditorialDisplayPriceKrwV2(product)');
     expect(css).toContain('reading-topic-availability.is-preview');
     for (const source of [home, reading]) {
       expect(source).not.toContain('publicRouteActivated: true');

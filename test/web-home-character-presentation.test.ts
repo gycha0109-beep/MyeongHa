@@ -20,17 +20,17 @@ describe('homepage character presentation', () => {
     expect(home).toContain('resolveCharacterDisplayNameV1(reader.key, locale) ?? reader.name');
     expect(home).toContain("document.addEventListener('myeongha:localechange', syncLocale)");
     expect(home).toContain("document.removeEventListener('myeongha:localechange', syncLocale)");
-    expect(home).toContain('<h3 data-ui-react-owned>');
-    expect(home).toContain('alt={resolveCharacterDisplayNameV1(reader.key, locale) ?? reader.name} data-ui-react-owned');
+    expect(home).toContain('<span data-ui-react-owned>{name}</span>');
+    expect(home).toContain('src={reader.portrait} alt=""');
+    expect(home).toContain('data-character={reader.key} aria-hidden="true"');
     expect(home).not.toContain('<h3>{reader.name}</h3>');
   });
 
-  it('reduces only Seyeon and Yeoul portrait zoom in the home cards while retaining a blurred cover backdrop', () => {
+  it('uses the existing character portraits in the merged product cards with a readable overlay', () => {
     expect(home).toContain('data-character={reader.key}');
-    expect(css).toContain('.mhx-character-art[data-character="seyeon"] img { width: 93%; margin-inline: auto; object-position: center 28%; }');
-    expect(css).toContain('.mhx-character-art[data-character="yeoul"] img { width: 75%; margin-inline: auto; object-position: center 45%; }');
-    expect(css).toContain('.mhx-character-art[data-character="yeoul"]::before');
-    expect(css).toContain('filter: blur(14px)');
-    expect(css).toContain('mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent)');
+    expect(css).toContain('.mhx-character-art img');
+    expect(css).toContain('object-fit:cover');
+    expect(css).toContain('.mhx-topic::after');
+    expect(css).toContain('linear-gradient(90deg,var(--home-surface)');
   });
 });
