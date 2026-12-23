@@ -4,15 +4,15 @@ import { getEditorialApprovedSinglePriceKrwV2, getEditorialProductV2 } from '../
 
 const out = process.env.MYEONGHA_WEB_OUTPUT_DIR ?? 'public';
 const operator = JSON.parse(await readFile(new URL('../apps/web/site-operator.json', import.meta.url), 'utf8'));
-const phone = process.env.MYEONGHA_PUBLIC_SUPPORT_PHONE?.trim();
-if (phone && !/^0(?:2|[3-6][1-5]|70|50[2-8])-\d{3,4}-\d{4}$/u.test(phone)) {
-  throw new Error('MYEONGHA_PUBLIC_SUPPORT_PHONE must be a verified, non-mobile Korean contact number');
+const phone = operator.phone?.trim();
+if (!phone || !/^0(?:2|[3-6][1-5]|70|50[2-8])-\d{3,4}-\d{4}$/u.test(phone)) {
+  throw new Error('site-operator.json phone must be a verified, non-mobile Korean contact number');
 }
 const esc = (value) => String(value).replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
 const contact = '<a href="mailto:' + esc(operator.email) + '">' + esc(operator.email) + '</a>';
 const legalLinks = '<a href="/terms.html">이용약관</a><a href="/refund.html">환불·취소 정책</a><a href="/privacy.html">개인정보처리방침</a>';
 const footer = '<footer class="mh-legal-footer" aria-label="사업자 정보 및 정책"><nav aria-label="정책 및 상품">' + legalLinks + '<a href="/saju-product.html">사주 해설 상품 안내</a></nav><dl>' +
-  [['상호', esc(operator.name)], ['대표자', esc(operator.representative)], ['사업자등록번호', esc(operator.registrationNumber)], ['사업장 주소', esc(operator.address)], ...(phone ? [['고객센터 유선번호', '<a href="tel:+82' + phone.replace(/\D/gu, '').slice(1) + '">' + esc(phone) + '</a>']] : []), ['이메일', contact]].map(([k,v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
+  [['상호', esc(operator.name)], ['대표자', esc(operator.representative)], ['사업자등록번호', esc(operator.registrationNumber)], ['사업장 주소', esc(operator.address)], ['대표전화번호', '<a href="tel:+82' + phone.replace(/\D/gu, '').slice(1) + '">' + esc(phone) + '</a>'], ['이메일', contact]].map(([k,v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
   '</dl></footer>';
 const page = (title, body) => '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + ' | 명하</title></head><body class="mh-legal-page"><main><a href="/">명하 홈</a><h1>' + esc(title) + '</h1>' + body + '</main></body></html>\n';
 
