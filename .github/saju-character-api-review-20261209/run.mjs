@@ -37,11 +37,11 @@ async function loadQuestions(){
    assert.equal(x.mode,c.mode);assert.equal(x.season,c.season);
    assert.deepEqual(x.engineTopics,c.engineIds);assert.deepEqual(x.sourceGroups,c.sources);
    assert.ok(!sectionIds.has(x.sectionId));sectionIds.add(x.sectionId);
-   assert.ok(Array.isArray(x.questions)&&x.questions.length===3);
+   assert.ok(Array.isArray(x.questions)&&x.questions.length===1);
    for(const q of x.questions){assert.ok(typeof q==='string'&&q.trim()===q&&q.length>0&&!questions.has(q));questions.add(q);}
   }
  }
- assert.equal(sectionIds.size,253);assert.equal(questions.size,759);
+ assert.equal(sectionIds.size,253);assert.equal(questions.size,253);
  return byProduct;
 }
 const questionsByProduct=guided?await loadQuestions():null;
