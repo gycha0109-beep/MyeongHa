@@ -15,6 +15,8 @@ export const CLOUDFLARE_DIRECT_API_ROUTES = Object.freeze([
   Object.freeze({ id: "api.birth-profiles", path: "/api/birth-profiles" }),
   Object.freeze({ id: "api.me", path: "/api/me" }),
   Object.freeze({ id: "api.me.birth-profile", path: "/api/me/birth-profile" }),
+  Object.freeze({ id: "api.me.birth-edit", path: "/api/me/birth-profile/edit" }),
+  Object.freeze({ id: "api.me.commerce-history", path: "/api/me/commerce-history" }),
   Object.freeze({ id: "api.me.saju.calculation", path: "/api/me/saju/calculation" }),
 ]);
 

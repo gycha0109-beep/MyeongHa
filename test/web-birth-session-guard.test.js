@@ -70,8 +70,8 @@ describe('web Birth session guard', () => {
     expect(clientSource).toContain("if (activeBearer.kind === 'guest') invalidateGuestSession(activeBearer.token);");
     expect(clientSource).not.toContain('invalidateMemberSession();');
     expect(clientSource).not.toContain('invalidateGuestSession();');
-    expect(clientSource).toContain('if (response.status === 401) {\n    invalidateRejectedBearer(activeBearer);');
-    expect(clientSource).toContain('if (response.status === 403) {\n    throw new BirthRuntimeError');
+    expect(clientSource.replace(/\r\n/g, '\n')).toContain('if (response.status === 401) {\n    invalidateRejectedBearer(activeBearer);');
+    expect(clientSource.replace(/\r\n/g, '\n')).toContain('if (response.status === 403) {\n    throw new BirthRuntimeError');
   });
 
   it('uses the same resolved bearer for authoritative current read and create', async () => {
@@ -173,8 +173,8 @@ describe('web Birth session guard', () => {
     expect(myPage).toContain("birth.kind === 'ready' && !input");
     expect(myPage).toContain('href="birth.html"');
     expect(myPage).toContain('현재 출생 정보를 확인할 수 없습니다.');
-    expect(myPage).toContain('수정 기능은 현재 준비 중입니다.');
-    expect(myPage).toContain('이용권 조회가 연결되지 않았습니다.');
+    expect(myPage).toContain('<BirthEditor profile=');
+    expect(myPage).toContain('<CommerceHistory mode="passes"');
     expect(myPage).not.toContain('my-setting-row is-pending');
     expect(myPage).toContain('내 정보를 보려면 현재 세션이 필요합니다.');
     expect(myPage).toContain('확인되지 않은 계정 정보를 대신 표시하지 않습니다.');

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { WithdrawalRequestPanel } from '../commerce/WithdrawalRequestPanel.js';
+import { BirthEditor, CommerceHistory } from './MyAccountPanels.js';
 import { SharedMemoryPanel } from './SharedMemoryPanel.js';
 import { createMyRuntimeClient, MyRuntimeError } from '../../my-runtime-client.js';
 import { PRODUCT_AUTH_STORAGE_V1, readMemberSession, signOutMember } from '../../product-auth.js';
@@ -33,7 +34,7 @@ type ProfilePayload = {
   profile: Profile | null;
 };
 
-type BirthInput = {
+export type BirthInput = {
   calendarType: 'solar' | 'lunar';
   birthDate: string;
   birthTime: string | null;
@@ -42,9 +43,9 @@ type BirthInput = {
   sex: 'male' | 'female' | 'unspecified' | null;
 };
 
-type BirthPayload = {
+export type BirthPayload = {
   birthProfile: null | {
-    currentRevision: { revisionNo: number; input: BirthInput };
+    currentRevision: { revisionId: string; revisionNo: number; input: BirthInput };
   };
 };
 
@@ -116,7 +117,7 @@ function AuthActions({ subjectKind, hasStoredMemberSession }: {
   return <button className="my-auth-action my-logout-action" type="button" disabled={signingOut} onClick={() => void handleSignOut()}><MyGlyph name="logout" />{t(signingOut ? '로그아웃 중…' : '로그아웃')}</button>;
 }
 
-function Detail({ panel, account, birth }: { panel: Exclude<MyPanel, null>; account: AccountState; birth: BirthState }) {
+function Detail({ panel, account, birth, onBirthSaved }: { panel: Exclude<MyPanel, null>; account: AccountState; birth: BirthState; onBirthSaved: (data:BirthPayload)=>void }) {
   const payload = account.kind === 'ready' ? account.payload : null;
   const profile = payload?.profile;
   const session = readMemberSession();
@@ -171,14 +172,14 @@ function Detail({ panel, account, birth }: { panel: Exclude<MyPanel, null>; acco
             ? <WithdrawalRequestPanel /> : null}
           <h3><MyText source="구매 내역" /></h3>
           <p><MyText source="결제한 해석과 상품의 거래 내역을 확인하는 공간입니다." /></p>
-          <p className="my-detail-hint"><MyText source="구매 내역 조회가 연결되지 않았습니다. 구매 내역이 없다는 뜻은 아닙니다." /></p>
+          <CommerceHistory mode="orders" t={uiLabel} />
         </>
       ) : null}
       {panel === 'passes' ? (
         <>
           <h3><MyText source="내 이용권" /></h3>
           <p><MyText source="보유 이용권, 사용 내역, 유효기간을 확인하는 공간입니다." /></p>
-          <p className="my-detail-hint"><MyText source="이용권 조회가 연결되지 않았습니다. 보유 수량이나 잔여 사용량을 추정하여 표시하지 않습니다." /></p>
+          <CommerceHistory mode="passes" t={uiLabel} />
         </>
       ) : null}
       {panel === 'birth' ? (
@@ -195,7 +196,7 @@ function Detail({ panel, account, birth }: { panel: Exclude<MyPanel, null>; acco
               <div><dt><MyText source="성별" /></dt><dd>{uiLabel(sexText(input.sex))}</dd></div>
             </dl>
           ) : null}
-          <p className="my-detail-hint"><MyText source="저장된 출생 정보를 조회하는 화면입니다. 수정 기능은 현재 준비 중입니다." /></p>
+          {birth.kind==='ready' && birth.payload.birthProfile && payload?.subjectStatus==='active' ? <BirthEditor profile={birth.payload.birthProfile} onSaved={onBirthSaved} t={uiLabel} /> : null}
         </>
       ) : null}
       {panel === 'display' ? (
@@ -298,7 +299,7 @@ function MyPageBody() {
     setActivePanel(current => current === panel ? null : panel);
   }
   function details(panel: Exclude<MyPanel, null>) {
-    return activePanel === panel ? <Detail key={panel} panel={panel} account={account} birth={birth} /> : null;
+    return activePanel === panel ? <Detail key={panel} panel={panel} account={account} birth={birth} onBirthSaved={data=>setBirth({kind:'ready',payload:data})} /> : null;
   }
 
   return (

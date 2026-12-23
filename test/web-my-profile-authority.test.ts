@@ -34,7 +34,7 @@ describe('web My profile authority boundary', () => {
   it('reads only the verified current profile surface through GET /api/me', () => {
     expect(profileAuthority).toContain("readCurrent: 'public.qry_subject_profile_current_v1'");
     expect(client).toContain("const DEFAULT_PROFILE_ENDPOINT = '/api/me'");
-    expect(client).toContain("method: 'GET'");
+    expect(client).toContain("method = 'GET'");
     expect(client).toContain("credentials: 'same-origin'");
     expect(client).toContain("cache: 'no-store'");
     expect(client).toContain("from './api-envelope.js'");
@@ -74,8 +74,8 @@ describe('web My profile authority boundary', () => {
   });
 
   it('does not fabricate plan, entitlement, or notification values', () => {
-    expect(page).toContain('구매 내역 조회가 연결되지 않았습니다.');
-    expect(page).toContain('이용권 조회가 연결되지 않았습니다.');
+    expect(page).toContain('<CommerceHistory mode="orders"');
+    expect(page).toContain('<CommerceHistory mode="passes"');
     expect(page).toContain('구매 내역');
     expect(page).toContain('내 이용권');
     expect(page).not.toContain('잔여 이용권 0');

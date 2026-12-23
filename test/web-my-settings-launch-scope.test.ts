@@ -52,7 +52,7 @@ describe('My settings and approved dashboard layout', () => {
       '현재 세션 권한이 더 이상 유효하지 않아 내 정보를 표시하지 않습니다.',
     ]) expect(page).toContain(expected);
     expect(client).toContain("const DEFAULT_PROFILE_ENDPOINT = '/api/me'");
-    expect(client).toContain("method: 'GET'");
+    expect(client).toContain("method = 'GET'");
     const router = await readFile(new URL('../workers/cloudflare-api-router.mjs', import.meta.url), 'utf8');
     expect(router).not.toContain('source: "/api/me/entitlements"');
     expect(page).not.toContain("method: 'PATCH'");
@@ -73,8 +73,8 @@ describe('My settings and approved dashboard layout', () => {
     expect(page).toContain("canManage={payload?.subjectKind === 'member' && payload.subjectStatus === 'active'}");
     expect(page).toContain('t={uiLabel}');
     expect(page).toContain("import { SharedMemoryPanel } from './SharedMemoryPanel.js';");
-    expect(page).toContain('구매 내역 조회가 연결되지 않았습니다.');
-    expect(page).toContain('이용권 조회가 연결되지 않았습니다.');
+    expect(page).toContain('<CommerceHistory mode="orders"');
+    expect(page).toContain('<CommerceHistory mode="passes"');
     expect(page).toContain('href="contact.html"');
     expect(page).toContain('<strong><MyText source="문의" /></strong>');
     expect(page).not.toContain('관리자 문의 페이지와 접수 기능은 준비 중입니다.');
