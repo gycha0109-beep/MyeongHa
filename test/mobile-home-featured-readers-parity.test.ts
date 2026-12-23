@@ -1,18 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
-import { getEditorialProductV2 } from '../packages/domain/src/saju-editorial-products-v2.js';
+import { getEditorialProductV2, SAJU_EDITORIAL_PRODUCTS_V2 } from '../packages/domain/src/saju-editorial-products-v2.js';
 import { MOBILE_READER_VISIBLE_LAUNCH_PRESENTATIONS_V1 } from '../apps/mobile/src/features/reading/mobile-reader-presentation.js';
 
 const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-describe('mobile Home Reader introduction follows the current Web featured trio', () => {
+describe('native mobile featured Reader introduction and the Web nine-product gallery remain distinct', () => {
   it('shows only Seyeon, Baekheon, and Yeoul without including dormant identities', async () => {
     const [web, native] = await Promise.all([
       read('apps/web/src/home/HomePage.tsx'),
       read('apps/mobile/src/features/home/HomeCharacterFeature.tsx'),
     ]);
-    expect(web).toContain("const featuredProducts = ['career.base', 'wealth.base', 'romance.base']");
+    expect(web).toContain("SAJU_EDITORIAL_PRODUCTS_V2.filter(product => product.kind === 'base')");
+    expect(SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base')).toHaveLength(9);
     expect(['career.base','wealth.base','romance.base'].map(id=>getEditorialProductV2(id).character)).toEqual(['yeoul','baekheon','seyeon']);
     expect(native).toContain("resolveMobileChatPortraitV1('seyeon')");
     expect(native).toContain("key === 'baekheon' || key === 'yeoul'");

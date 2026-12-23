@@ -27,6 +27,7 @@ registerStaticCopy("내 사주를 확인하고, 궁금한 주제의 전문 해�
 registerStaticCopy("내 사주 확인하기", {'en-US':"View my birth chart",'zh-CN':"查看我的命盘",'ja-JP':"自分の命式を確認",'zh-TW':"查看我的命盤"});
 registerStaticCopy("내 해설서 보관함", {'en-US':"My reading library",'zh-CN':"我的解读收藏",'ja-JP':"マイ鑑定書ライブラリ",'zh-TW':"我的解讀收藏"});
 registerStaticCopy("나에게 필요한 해설", {'en-US':"Readings for your interests",'zh-CN':"你感兴趣的解读",'ja-JP':"気になるテーマの鑑定",'zh-TW':"你感興趣的解讀"});
+registerStaticCopy("9가지 전문 분야. 좌우로 넘기며 원하는 해설을 찾아보세요.", {"en-US":"Explore nine specialties. Swipe to find your reading.","ja-JP":"9つの専門分野。左右にスライドして鑑定を探しましょう。","zh-TW":"九個專業領域。左右滑動尋找想看的解讀。","zh-CN":"九个专业领域。左右滑动寻找想看的解读。"});
 registerStaticCopy("주제와 해설자를 한 번에 선택하세요.", {'en-US':"Choose a topic and its specialist.",'zh-CN':"一次选择主题和解读师。",'ja-JP':"テーマと鑑定者を選びましょう。",'zh-TW':"一次選擇主題和解讀師。"});
 registerStaticCopy("전문 해설자", {'en-US':"Specialist",'zh-CN':"专业解读师",'ja-JP':"専門鑑定者",'zh-TW':"專業解讀師"});
 registerStaticCopy("전체 해설 보기", {'en-US':"View all readings",'zh-CN':"查看全部解读",'ja-JP':"すべての鑑定を見る",'zh-TW':"查看全部解讀"});
