@@ -69,7 +69,7 @@ body.product-page .product-header .product-nav {
 }
 body.product-page .product-header .product-nav-link {
   color: #47362f;
-  font: 600 16px/1 var(--mh-serif);
+  font: 800 18px/1 var(--mh-sans);
   letter-spacing: .005em;
   white-space: nowrap;
   min-width: 38px;
