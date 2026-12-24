@@ -1,4 +1,5 @@
 /* Standalone error surface. No generated illustration or external font. */
+@import url("./fonts/noto-serif-kr/font.css");
 :root {
   color-scheme: light;
   --error-paper: #fbf3e8;
