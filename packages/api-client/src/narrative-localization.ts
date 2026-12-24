@@ -118,6 +118,15 @@ const ui = new Map<string, readonly string[]>([
     ]
   ],
   [
+    "분야별 해설",
+    [
+      "Specialist reading",
+      "分野別解説",
+      "分領域解讀",
+      "分领域解读"
+    ]
+  ],
+  [
     "기본 해설",
     [
       "Base reading",

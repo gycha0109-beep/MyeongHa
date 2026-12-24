@@ -77,7 +77,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
        <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/>{(localReview||trial&&trialProducts.includes(a.id))&&<><button className="editorial-card-action" type="button" onClick={()=>setActive(a.id)}>추가 해설 테스트 결제</button>{active===a.id&&(trial?<TrialCheckoutPanel key={a.id} product={a}/>:<SajuPurchasePanel key={a.id} mode="detail" productId={a.id} compact/>)}</>}</details>)}</div>
       </details>}
       <section className="editorial-detail-purchase" aria-label="상품 가격">
-       <div className="editorial-detail-price"><h3>{p.kind==='base'?'기본 해설':'독립 해설'}</h3><strong>{won(p)}</strong></div>
+       <div className="editorial-detail-price"><h3>{p.kind==='base'?'분야별 해설':'특별 해설'}</h3><strong>{won(p)}</strong></div>
        <div className="editorial-detail-action"><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview||trial?setActive(p.id):void enter()}>{localReview||trial&&direct?"테스트 결제":direct?"결제하기":trial?"발급 준비 중":"판매 준비 중"}</button><small>{localReview||trial&&direct?"실제 카드 청구 없이 검수합니다.":trial?"현재 이 상품은 발급할 수 없습니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small></div>
        {entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}{trial&&direct&&active===p.id&&<TrialCheckoutPanel key={p.id} product={p}/>}
       </section>
@@ -94,7 +94,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
      <span className="editorial-card-arrow" aria-hidden="true">›</span>
     </div>
     <p className="editorial-description">{theme.copy}</p>
-    <div className="editorial-price-row"><span>{p.kind==='base'?'기본 해설':'독립 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
+    <div className="editorial-price-row"><span>{p.kind==='base'?'분야별 해설':'특별 해설'}</span><strong className="editorial-price">{won(p)}</strong></div>
    </button>
    <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?'추가 해설 '+additional.length+'종':'상품 보기'} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
    {publicLink ? createPortal(<div className="editorial-catalog editorial-public-detail" style={{'--editorial-accent':theme.color} as CSSProperties}><div data-detail-product={p.id}>{detailDialog}</div></div>,document.body) : detailDialog}
@@ -120,8 +120,8 @@ export function EditorialCatalog(){
  const base=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='base'), deep=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='deep'), separate=SAJU_EDITORIAL_PRODUCTS_V2.filter(p=>p.kind==='separate');
  return <div className="editorial-catalog" data-local-catalog-review={narrativeRehearsal.manualReview?true:undefined}>
   <div className="editorial-catalog-intro"><p>당신의 삶을 더 깊이, 더 구체적으로 해석하는 전문 해설서입니다.</p><span className="editorial-sale-badge">{onTrialPage()?'ⓘ 테스트 결제 가능':narrativeRehearsal.manualReview?"ⓘ 테스트 결제 가능":"ⓘ 지금은 판매 준비 중입니다."}</span></div>
-  <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">기본 해설 <span>(9종)</span></h3><p className="editorial-section-note">삶의 주요 영역을 전반적으로 해석하는 기본 상품입니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)} trialProducts={direct} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
-  <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">독립 해설 <span>(4종)</span></h3><p className="editorial-section-note">특정 주제에 집중한 단독 상품입니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-basic"><h3 id="editorial-basic">분야별 해설 <span>(9종)</span></h3><p className="editorial-section-note">재물, 직업, 연애 등 삶의 주요 영역을 분야별로 깊이 해석합니다.</p><div className="editorial-product-grid">{base.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)} trialProducts={direct} additional={deep.filter(a=>a.domain===p.domain)}/>)}</div></section>
+  <section className="editorial-section" aria-labelledby="editorial-separate"><h3 id="editorial-separate">특별 해설 <span>(4종)</span></h3><p className="editorial-section-note">올해와 이달의 운세, 궁합 등 특정 주제를 집중적으로 해석합니다.</p><div className="editorial-product-grid editorial-independent-grid">{separate.map(p=><Card key={p.id} product={p} direct={direct.includes(p.id)}/>)}</div></section>
   <p className="editorial-retention-note">표시 가격은 판매 예정가입니다. 신규 해설서는 발급 완료일부터 1년간 온라인 보관되며 PDF를 무료로 다운로드할 수 있습니다.</p>
  </div>;
 }
