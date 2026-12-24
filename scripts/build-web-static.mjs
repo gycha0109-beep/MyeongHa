@@ -60,7 +60,8 @@ async function copyPublicTree(sourceDir, targetDir) {
       continue;
     }
 
-    if (!allowedExtensions.has(extname(entry.name).toLowerCase())) {
+    const fontLicense = entry.name === 'OFL.txt' && relative(sourceRoot, sourcePath).split(/[\\/]/u)[0] === 'fonts';
+    if (!allowedExtensions.has(extname(entry.name).toLowerCase()) && !fontLicense) {
       continue;
     }
 

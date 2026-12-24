@@ -1,3 +1,6 @@
+@import url("./fonts/noto-serif-kr/font.css");
+@import url("./fonts/pretendard-variable/font.css");
+
 :root {
   color-scheme: dark;
   --bg: #071018;
@@ -20,7 +23,7 @@
   --radius: 18px;
   --max: 1240px;
   --serif: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
-  --sans: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --sans: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
 }
 
 [data-theme="day"] {

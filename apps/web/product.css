@@ -1,6 +1,6 @@
-/* Display/body web fonts: keep local Korean system fallbacks if CDN is unavailable. */
-@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;800&display=swap");
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+/* Serve the same Korean typefaces from our own static assets on every device. */
+@import url("./fonts/noto-serif-kr/font.css");
+@import url("./fonts/pretendard-variable/font.css");
 
 :root {
   color-scheme: light;
