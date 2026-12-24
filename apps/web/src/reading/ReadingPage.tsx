@@ -20,6 +20,7 @@ const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts } = {}) {
+  const [chartExpanded, setChartExpanded] = useState(false);
   const [chartTab, setChartTab] = useState<'pillars' | 'elements'>('pillars');
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
   const [checkoutSelection, setCheckoutSelection] = useState<{ offerId: ApprovedSajuOfferV1['id']; sequence: number } | null>(null);
@@ -103,7 +104,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
       </section>
 
 
-      <section id="saju-hub" className="saju-design-preview saju-personal-chart" hidden aria-label="나의 사주">
+      <section id="saju-hub" className={`saju-design-preview saju-personal-chart${chartExpanded ? ' is-expanded' : ' is-compact'}`} hidden aria-label="나의 사주">
         <div className="saju-design-core">
           <section className="saju-design-card saju-design-birth-card" aria-labelledby="saju-design-birth-title">
             <header className="saju-design-card-heading">
@@ -113,23 +114,23 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
             <dl className="saju-design-birth-fields">
               <div className="saju-birth-date-line"><dt className="saju-design-sr-title">생년월일</dt><dd id="saju-birth-date-display">확인 중</dd></div>
               <div className="saju-birth-time-line"><dt className="saju-design-sr-title">달력 기준</dt><dd id="saju-birth-calendar-display">확인 중</dd><dt className="saju-design-sr-title">출생 시간</dt><dd id="saju-birth-time-display">확인 중</dd></div>
-              <div><dt>성별</dt><dd id="saju-birth-sex-display">확인 중</dd></div>
-              <div><dt>출생지</dt><dd id="saju-birth-place-display">제공되지 않음</dd></div>
+              <div className="saju-birth-sex-line"><dt>성별</dt><dd id="saju-birth-sex-display">확인 중</dd></div>
+              <div className="saju-birth-place-line" hidden={!chartExpanded}><dt>출생지</dt><dd id="saju-birth-place-display">제공되지 않음</dd></div>
             </dl>
             <p id="saju-birth-summary" hidden>확인 중</p>
             <a className="saju-design-edit" href="my.html#my-birth-title">✎ 입력 정보 확인</a>
-            <div className="saju-design-chart-foot">
+            <div className="saju-design-chart-foot" hidden={!chartExpanded}>
               <div className="saju-day-master"><span>일간</span><strong id="saju-day-master">—</strong><small id="saju-day-master-meta">확인 중</small></div>
             </div>
           </section>
 
           <section className="saju-design-card saju-design-chart-card" aria-labelledby="saju-design-chart-title">
-            <header className="saju-design-card-heading">
+            <header className="saju-design-card-heading saju-chart-heading" hidden={!chartExpanded}>
               <h3 id="saju-design-chart-title">나의 사주 명식</h3>
               <span id="saju-completeness-title" className="saju-calculation-badge" aria-live="polite">계산 확인 중</span>
               <span id="saju-completeness-copy" className="saju-design-sr-title">확인 중</span>
             </header>
-            <div className="saju-design-chart-tabs" role="tablist" aria-label="나의 사주 명식" onKeyDown={(event) => {
+            <div id="saju-chart-detail-controls" className="saju-design-chart-tabs" role="tablist" hidden={!chartExpanded} aria-label="나의 사주 명식" onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
               event.preventDefault();
               const nextTab = event.key === 'Home' ? 'pillars'
@@ -143,7 +144,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
               <button id="saju-elements-tab" type="button" role="tab" aria-controls="saju-elements-panel" aria-selected={chartTab === 'elements'} tabIndex={chartTab === 'elements' ? 0 : -1} className={chartTab === 'elements' ? 'is-selected' : ''} onClick={() => setChartTab('elements')}>오행 분포</button>
             </div>
             <div className="saju-design-chart-content">
-              <div id="saju-pillars-panel" role="tabpanel" aria-labelledby="saju-pillars-tab" tabIndex={0} hidden={chartTab !== 'pillars'}>
+              <div id="saju-pillars-panel" role={chartExpanded ? 'tabpanel' : undefined} aria-labelledby={chartExpanded ? 'saju-pillars-tab' : undefined} tabIndex={chartExpanded ? 0 : undefined} hidden={chartTab !== 'pillars'}>
                 <div id="saju-pillar-grid" className="saju-pillar-grid saju-design-pillars" aria-label="사주 네 기둥" />
                 <p id="saju-pillar-selection-note" className="saju-pillar-selection-note" hidden aria-live="polite" />
               </div>
@@ -157,6 +158,10 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
                 </div>
               </div>
             </div>
+            <button className="saju-chart-expand" aria-expanded={chartExpanded} aria-controls="saju-chart-detail-controls saju-pillars-panel saju-elements-panel" type="button" onClick={() => {
+              if (chartExpanded) setChartTab('pillars');
+              setChartExpanded(!chartExpanded);
+            }}>{chartExpanded ? '명식 접기' : '명식 자세히 보기'} <span aria-hidden="true">{chartExpanded ? '−' : '›'}</span></button>
           </section>
         </div>
 

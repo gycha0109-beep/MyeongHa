@@ -513,7 +513,7 @@ body.saju-hub-page .saju-status[data-state="loading"] {
   color:#593d3d;
   border:1px solid #e7d7c7;
   border-radius:16px;
-  background:radial-gradient(ellipse at 50% 25%,rgba(255,253,246,.96),rgba(247,238,228,.88) 72%),url("home-paper-mountains.png") center bottom / auto 190px no-repeat;
+  background:radial-gradient(ellipse at 50% 25%,#fffdf6,#f7eee4 72%);
   box-shadow:0 12px 38px rgba(117,66,56,.055);
 }
 body.saju-hub-page .saju-status[data-state="loading"]::before {
@@ -541,7 +541,7 @@ html[data-theme="dark"] body.saju-hub-page .saju-status[data-state="loading"] {
   --saju-loading-track:#665744;
   color:#eee2d2;
   border-color:#665744;
-  background:radial-gradient(ellipse at 50% 30%,rgba(39,46,47,.97),rgba(15,27,31,.94) 75%),url("home-paper-mountains.png") center bottom / auto 190px no-repeat;
+  background:radial-gradient(ellipse at 50% 30%,#272e2f,#0f1b1f 75%);
   box-shadow:0 12px 38px rgba(0,0,0,.19);
 }
 @keyframes saju-loading-orbit { to { transform:rotate(360deg); } }
