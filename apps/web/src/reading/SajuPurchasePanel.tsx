@@ -9,7 +9,7 @@ import { getUiLocale, translateStaticUi } from '../../ui-i18n.js';
 import { narrativeRehearsal, type NarrativePairOptions } from '../../../../packages/api-client/src/narrative-rehearsal.js';
 import { narrativeUiCopy, narrativeChapterCopy } from '../../../../packages/api-client/src/narrative-localization.js';
 import { downloadNarrativePdf,narrativeRetentionDays,READING_RETENTION_DISCLOSURE,READING_RETENTION_REMINDER } from '../../../../packages/api-client/src/saju-narrative-surface.js';
-import { SAJU_EDITORIAL_PRODUCTS_V2, getEditorialApprovedSinglePriceKrwV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { SAJU_EDITORIAL_PRODUCTS_V2, getEditorialApprovedSinglePriceKrwV2, getEditorialApprovedPriceKrwV2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import {IndependentReadingPanel} from './IndependentReadingPanel.js';
 import {independentProductId} from '../../../../packages/api-client/src/saju-independent-editorial-surface.js';
 import {ReaderDeepCheckout} from './ReaderDeepCheckout.js';
@@ -280,7 +280,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  }
  const product=editorialProduct??(specialty?SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===specialty+'.base'):undefined);
  if(!product)return <p role="alert">상품을 찾을 수 없습니다.</p>;
- const price=getEditorialApprovedSinglePriceKrwV2(product.id);
+ const price=getEditorialApprovedPriceKrwV2(product.id);
  const zero=catalog?.temporaryCheckout?.chargeKrw===0&&catalog.temporaryCheckout.productIds.includes(product.id)&&!narrativeRehearsal.editorialEnabled;
  const issuedOrder=memberOrders.find(order=>order.productId===product.id&&order.phase==='ready');
  const issuedReading=[...editorialOwned,...(requestedProductId===null&&specialty?items.filter(x=>x.specialtyId===specialty&&x.chapterId===null):[])].find(x=>x.status==='ready'&&!x.retention?.expired);

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {MyeongHaApiClientV1,readCurrentBirthProfileV1} from '../../../../packages/api-client/src/index.js';
 import type {EditorialProductV2} from '../../../../packages/domain/src/saju-editorial-products-v2.js';
-import {getEditorialApprovedSinglePriceKrwV2} from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import {getEditorialDisplayPriceKrwV2} from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import {directTrialHeaders,directTrialPageHref} from './direct-trial-access.js';
 import {isMemberOrderReadingId} from './reading-product-routes.js';
@@ -44,7 +44,7 @@ export function TrialCheckoutPanel({product}:{product:EditorialProductV2}){
   {state.kind==='ready'&&existing?.phase==='ready'&&<IssuedReportAction href={detail(existing.readingId)}/>}
   {state.kind==='ready'&&!existing&&!state.birth&&<p>출생 정보를 등록해 주세요. · <a href="birth.html?trial=1">출생 정보 등록</a></p>}
   {existing?(existing.phase!=='ready'&&<a className="official-report-return" href={detail(existing.readingId)}>{existing.phase==='held'?'무료 재시도':'발급 상태 보기'}</a>):state.kind==='ready'&&state.birth&&(baseReady?<button className="saju-design-product-test-button" data-testid="rehearsal-buy-base" disabled={busy} onClick={()=>setConfirm(true)}>{product.kind==='deep'?'심화 해설 테스트 결제':'테스트 결제 (실제 청구 없음)'}</button>:<p>분야별 해설 발급 후 추가 해설을 신청할 수 있습니다.</p>)}
-  {confirm&&!existing&&<div role="dialog" aria-label="테스트 결제 확인" className="saju-design-card"><h3>결제 확인</h3><p>{product.title}</p><p>{(getEditorialApprovedSinglePriceKrwV2(product.id)??4900).toLocaleString('ko-KR')}원 · 실제 청구 없음</p><p>발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p><p>결제 확정 후 해설이 자동 생성됩니다.</p><button className="saju-design-product-test-button" disabled={busy} onClick={()=>void purchase()}>테스트 결제 확정</button><button disabled={busy} onClick={()=>setConfirm(false)}>취소</button></div>}
+  {confirm&&!existing&&<div role="dialog" aria-label="테스트 결제 확인" className="saju-design-card"><h3>결제 확인</h3><p>{product.title}</p><p>{getEditorialDisplayPriceKrwV2(product).toLocaleString('ko-KR')}원 · 실제 청구 없음</p><p>발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p><p>결제 확정 후 해설이 자동 생성됩니다.</p><button className="saju-design-product-test-button" disabled={busy} onClick={()=>void purchase()}>테스트 결제 확정</button><button disabled={busy} onClick={()=>setConfirm(false)}>취소</button></div>}
   {notice&&<p role="alert">{notice}</p>}
  </div>
 }
