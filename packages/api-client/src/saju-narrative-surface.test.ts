@@ -111,4 +111,9 @@ describe('V1.1 isolated preview user boundary',()=>{
   for(const locale of ['ko-KR','en-US','ja-JP','zh-TW','zh-CN'])for(const key of keys)
    expect(narrativeUiCopy(key,locale,()=>{throw Error('missing copy '+locale+' '+key)})).toBeTruthy();
  });
+ it('translates the consumer-facing issued reading and birth registration labels in all supported locales',()=>{
+  const keys=['발급된 해설서가 있습니다.','출생 정보를 등록해 주세요.','출생 정보 등록'];
+  for(const locale of ['ko-KR','en-US','ja-JP','zh-TW','zh-CN'])for(const key of keys)
+   expect(narrativeUiCopy(key,locale,()=>{throw Error('missing copy '+locale+' '+key)})).toBeTruthy();
+ });
 });
