@@ -25,7 +25,7 @@ async function readMemberOrders(token:string):Promise<{items:MemberOrder[];avail
  const trial=isDirectTrialPage();
  const r=await fetch(trial?'/api/saju/trial/member-orders':'/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token,...(trial?directTrialHeaders():{})},cache:'no-store',credentials:trial?'same-origin':'omit',signal:AbortSignal.timeout(20000)});
  if(r.status===404&&!trial)return {items:[],available:false};
- if(!r.ok)throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
+ if(!r.ok)throw new MyeongHaApiClientErrorV1('http','MEMBER_ORDER_LIBRARY_UNAVAILABLE','Member order library unavailable',r.status);
  const data=await r.json();
  if(!Array.isArray(data.items))throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
  return {items:data.items.filter((item:MemberOrder)=>isMemberOrderReadingId(item?.readingId)&&
@@ -65,44 +65,59 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const [checkout,setCheckout]=useState<{productId:string;readingId?:string}|null>(null);
  const [pair,setPair]=useState<NarrativePairOptions|null>(null);
  const epoch=useRef(0);
+ const loadedOwner=useRef<string|null>(null);
  const checkoutLock=useRef(false);
  const editorialOwned=editorialTarget?items.filter(x=>x.editorialProductId===editorialProduct?.id&&x.specialtyId===editorialTarget.specialtyId&&x.chapterId===editorialTarget.chapterId):[];
  const selected=items.find(x=>x.readingId===readingId&&x.specialtyId===specialty&&x.chapterId===chapter);
  const reloadCatalog=useCallback(async()=>{setCatalogState('loading');try{setCatalog(await readSajuNarrativeCatalogV1(client()));setCatalogState('ready')}catch{setCatalog(null);setCatalogState('error')}},[]);
- const reloadPersonal=useCallback(async()=>{
-  const n=++epoch.current;setPersonal('loading');setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setSections(null);setPair(null);setNotice('');setBusy(false);
-  let owner:string|null|undefined;try{owner=readMemberSession()?.user?.id}catch{setPersonal('error');return}
-  if(!owner){setPersonal('login');return}
+ const reloadPersonal=useCallback(async(background=false)=>{
+  let owner:string|null|undefined;try{owner=readMemberSession()?.user?.id}catch{owner=null}
+  const quiet=background&&mode==='library'&&!!owner&&loadedOwner.current===owner;
+  const n=quiet?epoch.current:++epoch.current;
+  const clearPersonal=()=>{loadedOwner.current=null;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setSections(null);setPair(null);};
+  if(!quiet){clearPersonal();setPersonal('loading');setNotice('');setBusy(false);}
+  if(!owner){clearPersonal();setPersonal('login');return}
   const current=()=>{try{return n===epoch.current&&readMemberSession()?.user?.id===owner}catch{return false}};
   try{
    const bearer=await getActiveBearer();if(!current())return;
-   if(bearer?.kind!=='member'){setPersonal('login');return}
+   if(bearer?.kind!=='member'){clearPersonal();setPersonal('login');return}
    const api=client();const [libraryResult,ordersResult,profile,pairOptions]=await Promise.all([
     trial&&mode==='library'?Promise.resolve({value:[] as NarrativeOwnedItem[]}):readNarrativeLibrary(api,bearer.token).then(value=>({value}),error=>({error})),
     mode==='reader'?Promise.resolve({value:{items:[] as MemberOrder[],available:true}}):readMemberOrders(bearer.token).then(value=>({value}),error=>({error})),mode==='detail'?readCurrentBirthProfileV1(api,bearer.token):Promise.resolve(null),specialty==='romance'&&narrativeRehearsal.pairOptions?narrativeRehearsal.pairOptions(api,bearer.token):Promise.resolve(null)]);
    if(!current())return;
+   if(quiet){if('error' in ordersResult)throw ordersResult.error;if('error' in libraryResult)throw libraryResult.error;}
    if(trial&&mode==='library'&&'error' in ordersResult)throw ordersResult.error;
    if('error' in libraryResult&&('error' in ordersResult||mode==='reader'))throw libraryResult.error;
    const library='value' in libraryResult?libraryResult.value:[];
    setMemberOrders('value' in ordersResult?ordersResult.value.items:[]);
    setLibraryComplete('value' in libraryResult&&'value' in ordersResult&&ordersResult.value.available);
-   setItems(library);setBirth(profile);setPair(pairOptions);setPersonal('ready');
+   loadedOwner.current=owner;setItems(library);setBirth(profile);setPair(pairOptions);setPersonal('ready');
    const item=library.find(x=>x.readingId===readingId&&x.specialtyId===specialty&&x.chapterId===chapter);
    if(mode==='reader'&&item?.status==='ready'){
     try{const content=await readSajuNarrativeArtifactV1(api,bearer.token,item.readingId,item.specialtyId,narrativeTarget(item.chapterId));if(current())setSections(narrativeRehearsal.enabled?narrativeRehearsal.project(content,item):projectNarrativeReader(content,item))}
     catch(e){if(current())setNotice(denied(e)?"열람 권한을 확인할 수 없습니다.":"해설을 불러오지 못했습니다.")}
    }
-  }catch(e){if(current()){setPersonal(denied(e)?'login':'error');setItems([]);setMemberOrders([]);setBirth(null);setSections(null)}}
+  }catch(e){if(current()&&(!quiet||denied(e))){clearPersonal();setPersonal(denied(e)?'login':'error');}}
  },[mode,readingId,specialty,chapter]);
  useEffect(()=>{void reloadCatalog();const cb=()=>setLocale(getUiLocale());document.addEventListener('myeongha:localechange',cb);return()=>document.removeEventListener('myeongha:localechange',cb)},[reloadCatalog]);
  useEffect(()=>bindPersonalReadLifecycle({
-  reload:reloadPersonal,clear:()=>{epoch.current++;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setPair(null);setSections(null);setPersonal('loading')},
+  reload:reloadPersonal,clear:()=>{epoch.current++;loadedOwner.current=null;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setPair(null);setSections(null);setPersonal('loading')},
   currentKey:()=>{const current=readMemberSession();return current?.user?.id?current.user.id+':'+current.accessToken:null},
   authEvent:PRODUCT_AUTH_STORAGE_V1.changedEvent,storageKey:PRODUCT_AUTH_STORAGE_V1.memberSession,
  }),[reloadPersonal]);
  useEffect(()=>{if(mode!=='reader'||!selected||selected.status!=='ready')return;let cancelled=false;let pending=false;const owner=readMemberSession()?.user?.id;const n=epoch.current;const timer=window.setInterval(async()=>{if(cancelled||pending||document.visibilityState!=='visible')return;pending=true;try{const bearer=await getActiveBearer();if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)throw Error('OWNER_CHANGED');const rows=await readNarrativeLibrary(client(),bearer.token);if(!cancelled&&n===epoch.current&&(!rows.some(i=>i.readingId===selected.readingId&&i.specialtyId===selected.specialtyId&&i.chapterId===selected.chapterId&&i.jobId===selected.jobId&&i.status==='ready'&&i.engineVersion===selected.engineVersion&&i.editorialProductId===selected.editorialProductId))){setSections(null);setItems(rows);setNotice('Access is no longer available.')}}catch{if(!cancelled&&n===epoch.current){setSections(null);setItems([]);setPersonal('error')}}finally{pending=false}},10000);return()=>{cancelled=true;window.clearInterval(timer)}},[mode,selected]);
  const active=memberOrders.some(o=>o.phase==='queued'||o.phase==='generating')||items.some(x=>narrativeActiveJob(x.status)&&(mode!=='reader'||x===selected));
- useEffect(()=>{if(!active)return;const timer=window.setTimeout(()=>{if(document.visibilityState==='visible')void reloadPersonal()},10000);return()=>window.clearTimeout(timer)},[active,items,memberOrders,reloadPersonal]);
+ useEffect(()=>{if(mode==='library'||!active)return;const timer=window.setTimeout(()=>{if(document.visibilityState==='visible')void reloadPersonal()},10000);return()=>window.clearTimeout(timer)},[mode,active,items,memberOrders,reloadPersonal]);
+ useEffect(()=>{
+  if(mode!=='library'||!active||personal!=='ready'||busy)return;
+  let stopped=false,pending=false;
+  const timer=window.setInterval(async()=>{
+   if(stopped||pending||document.visibilityState!=='visible')return;
+   pending=true;
+   try{await reloadPersonal(true)}finally{pending=false}
+  },10000);
+  return()=>{stopped=true;window.clearInterval(timer)};
+ },[mode,active,personal,busy,reloadPersonal]);
  async function generate(item:NarrativeOwnedItem){
   if(busy||(!narrativeRehearsal.enabled&&catalog?.release.officialIssuanceEnabled!==true)||!['purchased','retryable_failed'].includes(item.status))return;
   const n=epoch.current;const owner=readMemberSession()?.user?.id;setBusy(true);
