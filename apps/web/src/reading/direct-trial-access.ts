@@ -5,12 +5,13 @@ export function directTrialHeaders():Record<string,string>{
  const url=new URL(window.location.href);
  const provided=url.searchParams.get('access');
  if(provided&&/^[a-f0-9]{64}$/u.test(provided)){
-   localStorage.setItem(storageKey,provided);
-   url.searchParams.delete('access');
-   window.history.replaceState(null,'',url.pathname+url.search+url.hash);
+   try{localStorage.setItem(storageKey,provided);}catch{/* The issued same-origin cookie remains available. */}
+   return {'X-Myeongha-Trial-Key':provided};
  }
- const value=localStorage.getItem(storageKey);
- return value&&/^[a-f0-9]{64}$/u.test(value)?{'X-Myeongha-Trial-Key':value}:{};
+ try{
+   const value=localStorage.getItem(storageKey);
+   return value&&/^[a-f0-9]{64}$/u.test(value)?{'X-Myeongha-Trial-Key':value}:{};
+ }catch{return {};}
 }
 
 export function isDirectTrialPage():boolean {

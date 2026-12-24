@@ -37,4 +37,21 @@ describe('temporary Saju experience',()=>{
    expect(api).toHaveBeenCalledTimes(5);
    expect(asset).not.toHaveBeenCalled();
  });
+ it('maintains the private link in fresh browsers without relying on localStorage',async()=>{
+   const asset=vi.fn(async()=>new Response('<html>same UI</html>'));
+   const api=vi.fn(async req=>Response.json({bearer:req.headers.has('Authorization')},{status:req.url.includes('/member-orders')&&!req.headers.has('Authorization')?401:200}));
+   const route=req=>serveSajuTrialRoute(req,{asset,api,accessKey});
+   const entry=await route(new Request(origin+'/reading-trial.html?access='+accessKey));
+   const setCookie=entry.headers.get('Set-Cookie');
+   expect(setCookie).toContain('HttpOnly; Secure; SameSite=Lax');
+   expect(setCookie).toContain('Path=/api/saju/trial/');
+   expect(new URL(asset.mock.calls[0][0].url).searchParams.has('access')).toBe(false);
+   const cookie=setCookie.split(';')[0];
+   expect((await route(new Request(origin+'/api/saju/trial/catalog',{headers:{Cookie:cookie}}))).status).toBe(200);
+   expect((await route(new Request(origin+'/api/saju/trial/member-orders',{headers:{Cookie:cookie}}))).status).toBe(401);
+   expect((await route(new Request(origin+'/api/saju/trial/member-orders',{headers:{Cookie:cookie,Authorization:'Bearer fixture'}}))).status).toBe(200);
+   expect((await route(new Request(origin+'/api/saju/trial/catalog',{headers:{Cookie:cookie.replace(accessKey,'b'.repeat(64))}}))).status).toBe(404);
+   expect((await route(new Request(origin+'/reading-trial.html?access='+('b'.repeat(64))))).headers.has('Set-Cookie')).toBe(false);
+   expect((await route(new Request(origin+'/reading-trial.html'))).headers.has('Set-Cookie')).toBe(false);
+ });
 });

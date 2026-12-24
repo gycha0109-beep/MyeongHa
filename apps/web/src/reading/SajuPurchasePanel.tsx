@@ -23,7 +23,7 @@ import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct
 type MemberOrder={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';orderedAt:string};
 async function readMemberOrders(token:string):Promise<{items:MemberOrder[];available:boolean}>{
  const trial=isDirectTrialPage();
- const r=await fetch(trial?'/api/saju/trial/member-orders':'/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token,...(trial?directTrialHeaders():{})},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+ const r=await fetch(trial?'/api/saju/trial/member-orders':'/api/saju/narrative/member-orders',{headers:{Authorization:'Bearer '+token,...(trial?directTrialHeaders():{})},cache:'no-store',credentials:trial?'same-origin':'omit',signal:AbortSignal.timeout(20000)});
  if(r.status===404&&!trial)return {items:[],available:false};
  if(!r.ok)throw Error('MEMBER_ORDER_LIBRARY_UNAVAILABLE');
  const data=await r.json();

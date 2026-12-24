@@ -36,7 +36,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
    try{
     const bearer=await getActiveBearer();
     if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)return;
-    const response=await fetch(trial?'/api/saju/trial/checkout':'/api/saju/narrative/checkout',{method:'POST',credentials:'omit',cache:'no-store',
+    const response=await fetch(trial?'/api/saju/trial/checkout':'/api/saju/narrative/checkout',{method:'POST',credentials:trial?'same-origin':'omit',cache:'no-store',
       headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json',...(trial?directTrialHeaders():{})},body:JSON.stringify({productId:p.id})});
     const body=await response.json();
     if(readMemberSession()?.user?.id!==owner)return;
@@ -108,7 +108,7 @@ export function EditorialCatalog(){
   const ctrl=new AbortController();
   void (async()=>{
    try{
-    const r=await fetch(onTrialPage()?'/api/saju/trial/catalog':'/api/saju/narrative/catalog',{cache:'no-store',credentials:'omit',signal:ctrl.signal,headers:onTrialPage()?directTrialHeaders():{}});
+    const r=await fetch(onTrialPage()?'/api/saju/trial/catalog':'/api/saju/narrative/catalog',{cache:'no-store',credentials:onTrialPage()?'same-origin':'omit',signal:ctrl.signal,headers:onTrialPage()?directTrialHeaders():{}});
     if(!r.ok)return;
     const q=(await r.json())?.temporaryCheckout;
     if(!ctrl.signal.aborted&&q?.chargeKrw===0&&Array.isArray(q.productIds)&&q.productIds.every((id:unknown)=>typeof id==='string'))
