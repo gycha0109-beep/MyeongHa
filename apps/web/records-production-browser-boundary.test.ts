@@ -59,7 +59,7 @@ describe('Records Production browser boundary', () => {
     expect(browser).toContain('state.persistedCount === 0');
     expect(browser).toContain('state.sampleCount === 0');
     expect(browser).toContain('state.emptyCount === 1');
-    expect(browser).toContain("state.emptyText.includes('아직 저장된 사주 풀이가 없습니다.')");
+    expect(browser).toContain("state.emptyText.includes('아직 저장된 해설서가 없습니다.')");
     expect(browser).toContain('client.getReadingsStatus() === 200');
     expect(browser).toContain('client.getRuntimeExceptionCount() === 0');
     expect(browser).not.toContain('console.log(email');

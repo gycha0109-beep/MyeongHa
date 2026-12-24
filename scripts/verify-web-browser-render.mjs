@@ -213,13 +213,11 @@ async function verifySharedHeaderGeometry(client, origin, routes, expectedHeight
     await waitForVisible(client, '.product-header .ui-locale-select');
     const header = await inspectSharedHeader(client);
     assert(header.cssLoaded, `Shared header CSS missing on ${pathname}`);
-    const hasBell=pathname!=='/hall.html';
-    assert([header.themeMask, header.localeMask, header.profileMask,...(hasBell?[header.notificationMask]:[])]
+    assert([header.themeMask, header.localeMask, header.profileMask]
       .every(mask => mask.includes('/assets/myeongha-icons/') && mask.includes('.png')),
       `Shared header original PNG icons missing on ${pathname}: ${JSON.stringify(header)}`);
-    assert((!hasBell||header.notificationTransform === 'matrix(1, 0, 0, 1, -12, -12)') && header.unreadBadgeDisplay === 'none',
-      `Centered bell or default unread badge mismatch on ${pathname}: ${JSON.stringify(header)}`);
-    assert(!header.hasReport && header.controlOrder === (hasBell?'theme,notification,profile,locale':'theme,profile,locale'),
+    assert(header.unreadBadgeDisplay === 'none', `Unexpected unread badge on ${pathname}`);
+    assert(!header.hasReport && header.controlOrder === 'theme,profile,locale',
       `Header control order mismatch on ${pathname}: ${JSON.stringify(header)}`);
     assert(Math.abs(header.height - expectedHeight) <= 1 && Math.abs(header.innerHeight - (expectedHeight - 1)) <= 2,
       `Unexpected header height on ${pathname}: ${JSON.stringify(header)}`);
@@ -228,7 +226,7 @@ async function verifySharedHeaderGeometry(client, origin, routes, expectedHeight
     } else {
       assert(header.navDisplay === 'none' && header.profileHeight > 0, `Mobile header must hide desktop nav and keep icon-only My on ${pathname}`);
     }
-    assert(hasBell?header.iconWidth>0:header.iconWidth===0, `Notification control visibility mismatch on ${pathname}`);
+    assert(header.iconWidth===0, `Unexpected notification control on ${pathname}`);
     if (!baseline) { baseline = header; continue; }
     for (const key of ['height','innerHeight','brandFont','navFont','navGap','navDisplay','navHeight','themeWidth','profileHeight','localeWidth']) {
       const ok = typeof header[key] === 'number'

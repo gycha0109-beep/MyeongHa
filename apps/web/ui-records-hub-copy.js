@@ -2,6 +2,10 @@
 // Reader interpretation, Birth data, or any user-created records here.
 export const RECORDS_HUB_STATIC_UI_COPY_V1 = new Map([
   ["나의 해설과 사주 기록을 한곳에.", {"ja-JP": "自分の鑑定と記録をひとつの場所に。", "zh-TW": "將我的解讀與八字紀錄集中一處。", "en-US": "Your readings and Saju records in one place.", "zh-CN": "将我的解读与八字记录集中一处。"}],
+  ["나의 사주 해설을 한곳에.", {"ja-JP":"私の鑑定書をひとつの場所に。","zh-TW":"將我的八字解讀集中一處。","en-US":"Your Saju readings in one place.","zh-CN":"将我的八字解读集中一处。"}],
+  ["저장된 사주 해설을 다시 펼쳐보세요.", {"ja-JP":"保存した鑑定書をもう一度開きましょう。","zh-TW":"再次翻閱已保存的八字解讀。","en-US":"Revisit your saved Saju readings.","zh-CN":"再次翻阅已保存的八字解读。"}],
+  ["아직 저장된 해설서가 없습니다.", {"ja-JP":"まだ保存した鑑定書がありません。","zh-TW":"尚無保存的解讀報告。","en-US":"No saved reports yet.","zh-CN":"尚无保存的解读报告。"}],
+  ["해설을 받으면 이곳에서 다시 읽을 수 있습니다.", {"ja-JP":"鑑定書を受け取ると、ここで読み返せます。","zh-TW":"收到解讀報告後，即可在此重新閱讀。","en-US":"Once you receive a reading, you can revisit it here.","zh-CN":"收到解读报告后，即可在此重新阅读。"}],
   ["흐르는 시간 속, 다시 펼쳐볼 수 있는 나의 이야기", {"ja-JP": "流れる時間の中で、また開ける自分の物語", "zh-TW": "在流逝的時光裡，再次翻閱自己的故事", "en-US": "A personal story you can revisit as time unfolds.", "zh-CN": "在流逝的时光里，再次翻阅自己的故事"}],
   ["완료된 사주 풀이 이력을 확인하세요.", {"ja-JP": "完了した四柱推命の履歴を確認できます。", "zh-TW": "查看已完成的八字解讀紀錄。", "en-US": "Review your completed Saju readings.", "zh-CN": "查看已完成的八字解读记录。"}],
   ["내 해설서", {"ja-JP": "マイ鑑定書", "zh-TW": "我的解讀報告", "en-US": "My reports", "zh-CN": "我的解读报告"}],

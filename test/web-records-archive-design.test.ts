@@ -10,6 +10,14 @@ describe('approved personal archive presentation',()=>{
  it('does not invent a zero count when the library endpoints are unavailable',()=>{
   const panel=read('src/reading/SajuPurchasePanel.tsx');
   expect(panel).toContain('available:false');expect(panel).toContain("setLibraryComplete('value' in libraryResult&&'value' in ordersResult&&ordersResult.value.available)");
-  expect(panel).toContain("personal==='ready'&&libraryComplete&&!narrativeRehearsal.independent?items.length+memberOrders.length:null");expect(panel).toContain('현재 해설서 보관함을 확인할 수 없습니다.');expect(panel).toContain('setLibraryComplete(false)');
+  expect(panel).toContain("personal==='ready'&&libraryComplete&&!narrativeRehearsal.independent?groups.length+memberOrders.length:null");expect(panel).toContain('현재 해설서 보관함을 확인할 수 없습니다.');expect(panel).toContain('setLibraryComplete(false)');
+ });
+ it('renders one archive selected by actual record authority, not two overlapping sections',()=>{
+  const page=read('src/records/RecordsPage.tsx'),panel=read('src/reading/SajuPurchasePanel.tsx'),runtime=read('records-page.js');
+  expect(page).toContain('trialArchive ? <section');expect(page).toContain('if(!trialArchive)void import');
+  expect(page).toContain('archive-single-library');expect(page).not.toContain('보관된 사주 기록');
+  expect(panel).not.toContain('libraryCategory');expect(panel).not.toContain('해설서 분류');
+  expect(panel).toContain('const groups=groupReportLibrary(items)');expect(panel).toContain('PDF 다운로드');
+  expect(runtime).toContain('아직 저장된 해설서가 없습니다.');expect(runtime).toContain("readingPayload?.status === 'unavailable'");
  });
 });

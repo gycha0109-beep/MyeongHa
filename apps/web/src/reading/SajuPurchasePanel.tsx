@@ -16,7 +16,7 @@ import {ReaderDeepCheckout} from './ReaderDeepCheckout.js';
 import {readerDeepCheckoutProduct,findOwnedDeepReading,ownedDeepReaderHref,readerReportFamily} from './reader-deep-checkout.js';
 import {PremiumReportReader} from './PremiumReportReader.js';
 import {groupReportLibrary,reportGroupPages,selectedReportPage} from './report-library-groups.js';
-import {ReportLibraryCard,type LibraryCategory} from './ReportLibraryCard.js';
+import {ReportLibraryCard} from './ReportLibraryCard.js';
 import { isMemberOrderReadingId, memberOrderReadingHref, readingProductHref } from './reading-product-routes.js';
 import {startConfirmedReading} from './checkout-auto-generation.js';
 import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct-trial-access.js';
@@ -50,7 +50,6 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const readingId=params.get('reading');
  const chapter=params.get('chapter');
  const [locale,setLocale]=useState(getUiLocale);
- const [libraryCategory,setLibraryCategory]=useState<LibraryCategory>('all');
  const [libraryComplete,setLibraryComplete]=useState(false);
  const [libraryPages,setLibraryPages]=useState<Record<string,string|null>>({});
  const t=(s:string)=>narrativeUiCopy(s,locale,x=>translateStaticUi(x,locale));
@@ -194,7 +193,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const itemTitle=(i:NarrativeOwnedItem)=>SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===i.editorialProductId)?.title??title(i.specialtyId)+' · '+chapterTitle(i.specialtyId,i.chapterId);
  const itemControls=(i:NarrativeOwnedItem)=><>{retention(i)}{i.status==='ready'&&!i.retention?.expired&&mode!=='reader'?<a className={buttonClass} href={itemUrl(i)}>{t('해설 읽기')}</a>:['purchased','retryable_failed'].includes(i.status)?<button data-testid="saju-generate" className={buttonClass} disabled={busy||(!narrativeRehearsal.enabled&&catalog?.release.officialIssuanceEnabled!==true)} onClick={()=>void generate(i)}>{t(i.status==='purchased'?'해설 생성 요청':'다시 시도')}</button>:null}</>;
  const record=(i:NarrativeOwnedItem)=><article key={i.readingId+':'+(i.chapterId??'base')} className={mode==='library'?'records-reading-card':'saju-design-card'}><h3>{itemTitle(i)}</h3><p>{character(i.specialtyId)} · {new Date(i.purchasedAt).toLocaleDateString(locale)}</p><p role="status">{t(i.retention?.expired?'온라인 보관기간 종료':statusCopy[i.status])}</p>{itemControls(i)}</article>;
- const independent=narrativeRehearsal.independent&&(mode==='library'||independentId)&&<IndependentReadingPanel port={narrativeRehearsal.independent} mode={mode} productId={independentId} readingId={readingId} birthReady={personal==='ready'&&!!birth} manualReview={narrativeRehearsal.manualReview===true} showEmpty={libraryCategory==='separate'}/>;
+ const independent=narrativeRehearsal.independent&&(mode==='library'||independentId)&&<IndependentReadingPanel port={narrativeRehearsal.independent} mode={mode} productId={independentId} readingId={readingId} birthReady={personal==='ready'&&!!birth} manualReview={narrativeRehearsal.manualReview===true} showEmpty={false}/>;
  const confirm=checkout&&<div className="saju-design-card" role="dialog" aria-label="테스트 결제 확인"><h3>결제 확인</h3><p>{SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===checkout.productId)?.title}</p><p>{getEditorialApprovedSinglePriceKrwV2(checkout.productId)?.toLocaleString('ko-KR')??'가격 미확정'}{getEditorialApprovedSinglePriceKrwV2(checkout.productId)!==null?'원':''} · 실제 청구 없음</p><p>{t(READING_RETENTION_DISCLOSURE)}</p><p>결제 확정 후 해설이 자동 생성됩니다. 실제 AI 비용은 보고서당 최대 0.50달러입니다.</p><button className={buttonClass} disabled={busy} onClick={()=>void purchaseProduct(checkout.productId,checkout.readingId)}>테스트 결제 확정</button><button disabled={busy} onClick={()=>setCheckout(null)}>취소</button></div>;
  const downloadMemberOrder=async(order:MemberOrder)=>{
   if(busy||order.phase!=='ready')return;
@@ -211,17 +210,17 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  };
  const error=notice&&<p role="alert">{t(notice)} <button onClick={()=>void reloadPersonal()}>{t('다시 시도')}</button></p>;
  if(mode==='library'){
-  const groups=libraryCategory==='separate'?[]:groupReportLibrary(items);
+  const groups=groupReportLibrary(items);
   const canGenerate=narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true;
   const libraryActions=(i:NarrativeOwnedItem)=><>
    {i.status==='ready'&&!i.retention?.expired&&<><a className="mh-library-primary" href={itemUrl(i)}>해설서 읽기 →</a>{i.retention?.pdfAvailable&&<button data-testid="narrative-pdf-download" disabled={busy} onClick={()=>void download(i)}>PDF 다운로드</button>}</>}
    {['purchased','retryable_failed'].includes(i.status)&&<button className="mh-library-primary" data-testid="saju-generate" disabled={busy||!canGenerate} onClick={()=>void generate(i)}>{i.status==='purchased'?'해설 생성':'무료 재시도'}</button>}
   </>;
-  const total=personal==='ready'&&libraryComplete&&!narrativeRehearsal.independent?items.length+memberOrders.length:null;
-  const empty=personal==='ready'&&!groups.length&&(libraryCategory==='separate'||!memberOrders.length)&&(libraryCategory==='base'||!independent);
+  const total=personal==='ready'&&libraryComplete&&!narrativeRehearsal.independent?groups.length+memberOrders.length:null;
+  const empty=personal==='ready'&&!groups.length&&!memberOrders.length&&!independent;
   const completeEmpty=empty&&libraryComplete;
   return <div className="mh-library" data-ui-react-owned><div className="mh-library-heading archive-card-head"><div><span className="archive-section-kicker">MY LIBRARY</span><h2>{t('내 해설서')}</h2><p>{t('구매한 해설서를 읽고 PDF로 소장하세요.')}</p></div>{total!==null&&<span className="archive-count" aria-live="polite"><b>{total}</b>{t('권')}</span>}</div>
-   <nav className="mh-library-tabs" aria-label="해설서 분류">{([['all','전체'],['base','기본'],['separate','독립']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={libraryCategory===id} onClick={()=>setLibraryCategory(id)}>{t(label)}</button>)}</nav>{personalState}
+   {personalState}
    <div className="mh-library-grid">{personal==='ready'&&groups.map(g=>{
     const pages=reportGroupPages(g);
     const index=selectedReportPage(g,libraryPages[g.key]);
@@ -237,12 +236,12 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
      </div>}>
      {libraryActions(i)}
     </ReportLibraryCard>;
-   })}{personal==='ready'&&libraryCategory!=='separate'&&memberOrders.map(order=><ReportLibraryCard key={order.readingId} productId={order.productId}
+   })}{personal==='ready'&&memberOrders.map(order=><ReportLibraryCard key={order.readingId} productId={order.productId}
     title={SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===order.productId)?.title??'사주 해설'} status={order.phase} purchasedAt={order.orderedAt}>
     <a className="mh-library-primary" href={trial?directTrialPageHref('detail','?memberOrder='+encodeURIComponent(order.readingId)):memberOrderReadingHref(order.readingId)}>{order.phase==='ready'?'해설서 읽기 →':order.phase==='held'?'생성 실패 · 다시 시도 →':'발급 상태 보기 →'}</a>
     {order.phase==='ready'&&<button type="button" data-testid="narrative-pdf-download" disabled={busy} onClick={()=>void downloadMemberOrder(order)}>PDF 다운로드</button>}
-   </ReportLibraryCard>)}{(libraryCategory==='all'||libraryCategory==='separate')&&independent}</div>
-   {empty&&<div className="mh-library-empty archive-empty"><span className="archive-icon archive-icon-book" aria-hidden="true"/><div><h3>{t(completeEmpty?(libraryCategory==='all'?'아직 구매한 해설서가 없습니다.':'해당 분류에 구매한 해설서가 없습니다.'):'현재 해설서 보관함을 확인할 수 없습니다.')}</h3><p>{t(completeEmpty?'관심 있는 해설을 찾아 나만의 보관함을 채워보세요.':'구매 내역을 조회할 수 없는 상태입니다.')}</p></div><div className="archive-empty-actions"><a className="archive-action archive-primary" href="reading.html#saju-design-products-title">{t('해설서 둘러보기')} <span aria-hidden="true">→</span></a>{!completeEmpty&&<button type="button" className="archive-action" onClick={()=>void reloadPersonal()}>{t('다시 시도')}</button>}</div></div>}
+   </ReportLibraryCard>)}{independent}</div>
+   {empty&&<div className="mh-library-empty archive-empty"><span className="archive-icon archive-icon-book" aria-hidden="true"/><div><h3>{t(completeEmpty?'아직 구매한 해설서가 없습니다.':'현재 해설서 보관함을 확인할 수 없습니다.')}</h3><p>{t(completeEmpty?'관심 있는 해설을 찾아 나만의 보관함을 채워보세요.':'구매 내역을 조회할 수 없는 상태입니다.')}</p></div><div className="archive-empty-actions"><a className="archive-action archive-primary" href={trial?directTrialPageHref('reading'):'reading.html#saju-design-products-title'}>{t('해설서 둘러보기')} <span aria-hidden="true">→</span></a>{!completeEmpty&&<button type="button" className="archive-action" onClick={()=>void reloadPersonal()}>{t('다시 시도')}</button>}</div></div>}
    {!empty&&personal==='ready'&&<a className="archive-action archive-library-more" href="reading.html#saju-design-products-title">{t('해설서 둘러보기')} →</a>}{error}</div>;
  }
  if(mode==='reader'){

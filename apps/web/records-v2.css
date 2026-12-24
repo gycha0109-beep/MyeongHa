@@ -146,3 +146,9 @@ html:not([data-theme=dark]) .archive-hero-art{opacity:.83}
 
 html[data-theme="dark"] body.records-page .archive-draft .archive-empty.records-reading-empty{background:transparent}
 .archive-draft .archive-empty .records-report-explore::after{content:"→";font-size:15px}
+
+/* One archive surface, one compact empty state; no parallel placeholders. */
+.archive-draft .archive-single-library{grid-template-columns:1fr}
+.archive-draft .archive-single-library .archive-card{min-height:0}
+.archive-draft .archive-single-library :is(.records-report-toolbar.archive-card-head,.mh-library-heading.archive-card-head){min-height:0;padding:0 0 13px;margin:0;border-bottom:1px solid var(--ar-soft-border)}
+.archive-draft .archive-single-library :is(.records-reading-grid,.mh-library-grid){margin-top:0}

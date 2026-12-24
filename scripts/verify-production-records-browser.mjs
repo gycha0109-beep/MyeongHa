@@ -185,7 +185,7 @@ try {
   assert(state.persistedCount === 0, 'Production browser observed persisted Reading cards despite the zero-reading smoke account.');
   assert(state.sampleCount === 0, 'Production browser exposed a development Saju sample card.');
   assert(state.emptyCount === 1, 'Production browser did not render exactly one Reading empty state.');
-  assert(state.emptyText.includes('아직 저장된 사주 풀이가 없습니다.'), 'Production browser rendered the wrong Reading empty-state copy.');
+  assert(state.emptyText.includes('아직 저장된 해설서가 없습니다.'), 'Production browser rendered the wrong Reading empty-state copy.');
   assert(client.getReadingsStatus() === 200, `Production browser /api/readings expected HTTP 200, received ${client.getReadingsStatus()}.`);
   assert(client.getRuntimeExceptionCount() === 0, 'Production Records browser emitted a runtime exception.');
 

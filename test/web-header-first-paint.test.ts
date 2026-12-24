@@ -5,17 +5,19 @@ const read = (path: string) => readFile(new URL('../apps/web/' + path, import.me
 const routes = ['hall','reading','face-reading','chat-hub','chat','records','my','reading-detail','auth','contact'];
 
 describe('first-paint header controls', () => {
-  it.each(routes)('%s pre-renders theme, notification, My icon, and globe select in order', async (page) => {
+  it.each(routes)('%s pre-renders theme, My icon, and globe select in order', async (page) => {
     const html = await read(page + '.html');
     const header = html.slice(html.indexOf('<header class="product-header'),html.indexOf('</header>'));
-    const controls = ['product-theme-toggle','product-icon-button','product-profile','ui-locale-picker'];
+    const controls = ['product-theme-toggle','product-profile','ui-locale-picker'];
     const indices = controls.map(name => header.indexOf('class="' + name + '"'));
     expect(indices.every((value,index) => value >= 0 && (index===0 || value>indices[index-1]!))).toBe(true);
     expect(header).toContain('class="product-theme-toggle-mark"');
     expect(header).toContain('class="ui-locale-select"');
-    for (const tooltip of ['다크 모드', '알림', '마이페이지', '언어 변경']) {
+    for (const tooltip of ['다크 모드', '마이페이지', '언어 변경']) {
       expect(header).toContain('title="' + tooltip + '"');
     }
+    expect(header).not.toContain('product-icon-button');
+    expect(header).not.toContain('title="알림"');
     expect(header.match(/<option value=/g)).toHaveLength(5);
     expect(header).not.toContain('product-report-link');
     expect(header).not.toMatch(/<span(?: id="home-profile-name")?>마이<\/span>/);

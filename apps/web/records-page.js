@@ -198,13 +198,13 @@ function renderPersistedReading(target, reading) {
     });
     appendReadingFooter(
       card,
-      `Reading contract · ${String(reading.readingContractVersion ?? '—')}`,
+      uiText('완료'),
       { href: handoffUrl, label: '저장된 풀이 열기 →' },
     );
   } else {
     appendReadingFooter(
       card,
-      `Reading contract · ${String(reading.readingContractVersion ?? '—')}`,
+      uiText('추가 확인 필요'),
       { href: null, label: '완료 후 다시 열 수 있습니다.' },
     );
   }
@@ -222,10 +222,10 @@ function renderSajuReadingEmpty(target) {
   icon.className = 'archive-icon archive-icon-record';
   icon.setAttribute('aria-hidden', 'true');
   const copy = document.createElement('div');
-  copy.append(uiElement('h3', '', '아직 저장된 사주 풀이가 없습니다.'));
-  copy.append(uiElement('p', 'muted', '완료된 사주 풀이가 저장되면 이곳에서 풀이 이력을 확인할 수 있습니다.'));
+  copy.append(uiElement('h3', '', '아직 저장된 해설서가 없습니다.'));
+  copy.append(uiElement('p', 'muted', '해설을 받으면 이곳에서 다시 읽을 수 있습니다.'));
   empty.append(icon, copy);
-  const explore = uiElement('a', 'records-report-explore archive-action', '다른 사주 주제 둘러보기');
+  const explore = uiElement('a', 'records-report-explore archive-action', '해설서 둘러보기');
   explore.href = 'reading.html';
   empty.append(explore);
   target.append(empty);
