@@ -21,4 +21,15 @@ describe('personal chart tiles', () => {
     expect(styles).toContain('max-width:115px');
     expect(styles).toContain('.saju-pillar-hanja.is-element-match');
   });
+  it('defaults to a quiet compact ribbon and preserves the detailed two-tab chart when expanded', () => {
+    expect(page).toContain('const [chartExpanded, setChartExpanded] = useState(false)');
+    expect(page).toContain('aria-expanded={chartExpanded}');
+    expect(page).toContain('명식 자세히 보기');
+    expect(page).toContain('명식 접기');
+    expect(page).toContain("if (chartExpanded) setChartTab('pillars')");
+    expect(page).toContain('id="saju-pillars-panel"');
+    expect(page).toContain('id="saju-elements-panel"');
+    expect(page).toContain('<EditorialCatalog/>');
+    expect(styles).toContain('.saju-personal-chart.is-compact .saju-pillar-value strong');
+  });
 });

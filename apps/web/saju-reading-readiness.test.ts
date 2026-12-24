@@ -41,6 +41,9 @@ describe('Saju hub target product discovery', () => {
     expect(hub).toContain("status.hidden = state !== 'loading' && !message");
     expect(css).toContain('.saju-status[data-state="loading"]');
     expect(css).toContain('prefers-reduced-motion:reduce');
+    for (const rule of css.matchAll(/\.saju-status\[data-state="loading"\]\s*\{([^}]+)\}/g)) {
+      expect(rule[1]).not.toContain('home-paper-mountains.png');
+    }
   });
 
   it('keeps current chart, free preview and distinct actual route availability', () => {
