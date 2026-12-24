@@ -17,12 +17,12 @@ describe('Records Saju history surface', () => {
   it('keeps Saju reading records separate from Life Facts and other record domains', () => {
     expect(html).toContain('id="saju-records"');
     expect(html).toContain('id="saju-records-list"');
-    expect(html).toContain('<h3>보관된 사주 기록</h3>');
+    expect(html).toContain('<h3>내 해설서</h3>');
     expect(html).not.toContain('records-report-intro');
     expect(html).not.toContain('records-tab-divider');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('life-records-tab');
-    expect(html).toContain('>보관된 사주 기록<');
+    expect(html).not.toContain('>보관된 사주 기록<');
     expect(html).not.toContain('>현세록<');
     expect(html).not.toContain('aria-controls="birth-records"');
     expect(html).not.toContain('aria-controls="memory-records"');
@@ -117,7 +117,7 @@ describe('Records Saju history surface', () => {
   it('keeps the fallback honest and never invents snapshot semantics or a score', () => {
     expect(page).not.toContain('records-reading-card--sample');
     expect(page).toContain("empty.className = 'records-reading-empty'");
-    expect(page).toContain('아직 저장된 사주 풀이가 없습니다.');
+    expect(page).toContain('아직 저장된 해설서가 없습니다.');
     expect(page).toContain("link.href = options.href ?? 'reading.html';");
     expect(page).toContain('buildPersistedReadingHandoffUrlV1({');
     expect(page).toContain("'저장된 풀이 열기 →'");
