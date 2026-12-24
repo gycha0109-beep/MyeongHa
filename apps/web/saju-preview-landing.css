@@ -3,7 +3,7 @@ body.saju-hub-page {
   background: radial-gradient(ellipse at 52% 1%, #fffaf5 0, #f7eee7 43%, #f4eae3 100%);
   color: #4d2833;
 }
-body.saju-hub-page .gm-saju-main { padding: 12px 0 72px; }
+body.saju-hub-page .gm-saju-main { padding: clamp(22px, 3vw, 32px) 0 72px; }
 body.saju-hub-page .gm-shell { width: min(1180px, calc(100% - 36px)); }
 body.saju-hub-page #saju-hub[hidden],
 body.saju-hub-page .saju-design-chart-content [hidden] { display: none !important; }
