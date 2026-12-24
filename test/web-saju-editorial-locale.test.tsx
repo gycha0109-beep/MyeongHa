@@ -15,6 +15,7 @@ describe('Saju product localization',()=>{
    }
   }
   expect(formatStaticUi('{count}개 목차',{count:'8'},locale)).not.toMatch(/[가-힣]/u);
+  for(const label of ['열람 가능','해설서 읽기 →','해설 생성 중','결과 확인 중','생성 실패','권한 없음','구매 완료','무료 생성 재시도','온라인 보관기간 종료','출생 정보를 등록해 주세요.','구매하기','목차'])expect(translateStaticUi(label,locale),label).not.toMatch(/[가-힣]/u);
  });
  it('displays unconverted KRW in all five locales',()=>{
   for(const id of ['relationship','compatibility'])expect(getEditorialApprovedPriceKrwV2(id)).toBe(8900);
