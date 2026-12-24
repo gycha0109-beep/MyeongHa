@@ -304,6 +304,7 @@ function renderPillars(snapshot) {
         character.className = 'saju-pillar-hanja';
         character.dataset.sajuPartElement = ELEMENTS.includes(part?.element) ? part.element : '';
         character.dataset.sajuPartKind = partKey;
+        character.dataset.sajuElementLabel = part?.element ? sajuElementLabelV1(part.element, getUiLocale()) : '';
         character.style.setProperty('--saju-element-color',
           SAJU_RADAR_ELEMENT_COLORS_V1[part?.element] ?? '#c9a98a');
         character.textContent = part?.hanja || part?.value || '—';
@@ -324,12 +325,15 @@ function renderPillars(snapshot) {
 
     const meta = document.createElement('span');
     meta.className = 'saju-pillar-meta';
-    meta.textContent = display.meta;
-    meta.dataset.sajuKo = pillarDisplay(state, 'ko-KR').meta;
-    meta.dataset.sajuJa = pillarDisplay(state, 'ja-JP').meta;
-    meta.dataset.sajuZh = pillarDisplay(state, 'zh-TW').meta;
-    meta.dataset.sajuEn = pillarDisplay(state, 'en-US').meta;
-    meta.dataset.sajuCn = pillarDisplay(state, 'zh-CN').meta;
+    // Unresolved server reason codes remain in the snapshot, never in the customer UI.
+    const displayMeta = (locale) => state?.status === 'unresolved'
+      ? localizeSajuCopyV1('계산 정보 없음', locale) : pillarDisplay(state, locale).meta;
+    meta.textContent = displayMeta(getUiLocale());
+    meta.dataset.sajuKo = displayMeta('ko-KR');
+    meta.dataset.sajuJa = displayMeta('ja-JP');
+    meta.dataset.sajuZh = displayMeta('zh-TW');
+    meta.dataset.sajuEn = displayMeta('en-US');
+    meta.dataset.sajuCn = displayMeta('zh-CN');
     card.append(cardLabel, value, meta);
     grid.append(card);
   }
@@ -420,11 +424,11 @@ function renderElements(snapshot) {
 
 function formatBirthSummary(profile, locale = 'ko-KR') {
   const input = profile?.currentRevision?.input;
-  if (!input || typeof input !== 'object') return localizeSajuCopyV1('현재 자기 Birth Profile과 연결된 계산 결과입니다.',locale);
+  if (!input || typeof input !== 'object') return localizeSajuCopyV1('확인 불가',locale);
   const date = typeof input.birthDate === 'string' ? input.birthDate.replaceAll('-', '.') : null;
   const time = input.timeKnown && typeof input.birthTime === 'string' ? input.birthTime.slice(0, 5) : localizeSajuCopyV1('시간 모름',locale);
   const calendar = input.calendarType === 'lunar' ? localizeSajuCopyV1('음력',locale) : input.calendarType === 'solar' ? localizeSajuCopyV1('양력',locale) : null;
-  return [date, time, calendar].filter(Boolean).join(' · ') || localizeSajuCopyV1('현재 자기 Birth Profile과 연결된 계산 결과입니다.',locale);
+  return [date, time, calendar].filter(Boolean).join(' · ') || localizeSajuCopyV1('확인 불가',locale);
 }
 
 let lastRenderedBirthProfile = null;
@@ -464,12 +468,12 @@ function renderBirthDetails(profile, locale = getUiLocale()) {
     input?.sex === 'unspecified' || input?.sex === null ? byLocale('미입력', '未指定', '未指定', 'Not specified', '未指定') : missing;
   const place = typeof input?.birthPlace === 'string' && input.birthPlace.trim()
     ? input.birthPlace.trim() : unavailable;
-  byId('saju-birth-date-display').textContent = date + (sourceDate ? ` (${calendar})` : '');
+  byId('saju-birth-date-display').textContent = date;
   byId('saju-birth-time-display').textContent = time;
   byId('saju-birth-sex-display').textContent = sex;
   byId('saju-birth-place-display').textContent = place;
-  byId('saju-birth-calendar-display').textContent =
-    input ? `${calendar} · ${byLocale('서버 계산 기준', 'サーバー計算基準', '伺服器計算基準', 'Server-calculated', '服务器计算基准')}` : missing;
+  byId('saju-birth-calendar-display').textContent = input?.calendarType === 'lunar' && input.isLeapMonth === true
+    ? `${calendar} · ${byLocale('윤달', '閏月', '閏月', 'Leap month', '闰月')}` : calendar;
 }
 
 function retranslateCalculatedSaju() {
@@ -481,8 +485,11 @@ function retranslateCalculatedSaju() {
     const key = card.dataset.sajuPillarKey;
     const label = card.querySelector('.saju-pillar-label');
     if (label) label.textContent = sajuPillarLabelV1(key,locale) ?? label.textContent;
-    const text = card.querySelector('.saju-pillar-value span');
+    const text = card.querySelector('.saju-pillar-value > span');
     if (text) text.textContent = text.dataset['saju' + suffix] ?? text.textContent;
+    for (const part of card.querySelectorAll('[data-saju-part-element]')) {
+      part.dataset.sajuElementLabel = sajuElementLabelV1(part.dataset.sajuPartElement, locale);
+    }
     const meta = card.querySelector('.saju-pillar-meta');
     if (meta) meta.textContent = meta.dataset['saju' + suffix] ?? meta.textContent;
   }
@@ -495,10 +502,11 @@ function retranslateCalculatedSaju() {
     : localizeSajuCopyV1('일주가 확정될 때 표시됩니다.',locale);
   const completeness = byId('saju-completeness-title');
   completeness.textContent = sajuCompletenessLabelV1(Number(completeness.dataset.sajuResolvedCount),completeness.dataset.sajuComplete === 'true',locale);
+  completeness.hidden = completeness.dataset.sajuComplete === 'true';
   byId('saju-completeness-copy').textContent = localizeSajuCopyV1(
     byId('saju-completeness-copy').dataset.sajuTimeKnown === 'false'
       ? '출생시간을 모르는 입력으로 계산되어 시주 등 일부 사실이 제한될 수 있습니다.'
-      : '현재 Birth Profile revision에 결속된 계산 결과입니다.',
+      : '네 기둥 계산 완료',
     locale,
   );
   const birthSummary = byId('saju-birth-summary');

@@ -53,7 +53,7 @@ describe('Saju radar stays independent of the four-pillars tab', () => {
     for (const locale of ['en-US', 'zh-CN', 'ja-JP', 'zh-TW'] as const) {
       for (const source of ['명식에서 보기', '계산 확인 중',
         '오행을 선택하면 관련 천간·지지를 명식에서 강조합니다.',
-        '서버가 계산한 천간·지지 8글자의 오행 개수입니다. 강약 점수가 아닙니다.']) {
+        '사주 여덟 글자에 담긴 오행의 개수입니다. 기운의 강약을 뜻하지는 않습니다.']) {
         const text = translateStaticUi(source, locale);
         expect(text, `${locale}: ${source}`).not.toBe(source);
         expect(text, `${locale}: ${source}`).not.toMatch(/[가-힣]/u);

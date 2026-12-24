@@ -23,6 +23,8 @@ export const SAJU_READER_SURFACE_COPY_V1 = Object.freeze(new Map([
   ["내 사주 만들기",{"ja-JP":"命式を作成","zh-TW":"建立我的八字命盤","en-US":"Create my Saju chart","zh-CN":"创建我的八字命盘"}],
   ["게스트로 먼저 볼 수 있으며, 저장·동기화가 필요할 때 계정 연결을 사용합니다.",{"ja-JP":"ゲストとして先に確認できます。保存や同期が必要な場合はアカウントを連携してください。","zh-TW":"可以先以訪客身分查看；需要儲存或同步時再連結帳號。","en-US":"You can preview as a guest. Link an account when you need saving or syncing.","zh-CN":"可以先以访客身份查看；需要保存或同步时再关联账号。"}],
   ["나의 사주 기본 정보",{"ja-JP":"私の命式の基本情報","zh-TW":"我的八字基本資料","en-US":"My Saju birth details","zh-CN":"我的八字基本资料"}],
+  ["나의 사주",{"ja-JP":"私の命式","zh-TW":"我的八字","en-US":"My Saju","zh-CN":"我的八字"}],
+  ["사주 여덟 글자에 담긴 오행의 개수입니다. 기운의 강약을 뜻하지는 않습니다.",{"ja-JP":"八字に含まれる五行の数です。気の強弱を表すものではありません。","zh-TW":"這是八字中五行的字數，並非氣的強弱。","en-US":"These are counts of the elements in the eight characters, not measures of their strength.","zh-CN":"这是八字中五行的字数，并非气的强弱。"}],
   ["입력하신 생년월일시를 기준으로 계산한 기본 명식입니다.",{"ja-JP":"入力された生年月日・出生時刻から計算した基本命式です。","zh-TW":"依據您輸入的出生年月日時計算的基本命盤。","en-US":"Your basic Saju chart is calculated from the birth date and time you entered.","zh-CN":"根据您输入的出生日期和时间计算的基础命盘。"}],
   ["아래에서 주제별 공식 사주 해석 상품을 선택하고 보고서 구성도 살펴볼 수 있습니다.",{"ja-JP":"以下からテーマ別の正式鑑定商品を選び、レポート構成も確認できます。","zh-TW":"您可以在下方選擇各主題的正式八字解讀商品，並預覽報告結構。","en-US":"Select a Saju reading topic below and preview the report structure.","zh-CN":"您可以在下方选择不同主题的正式八字解读商品，并预览报告结构。"}],
   ["입력 정보",{"ja-JP":"入力情報","zh-TW":"輸入資料","en-US":"Entered information","zh-CN":"输入的信息"}],
