@@ -1,4 +1,4 @@
-import { SAJU_EDITORIAL_BASE_PRICE_KRW_V2 } from './saju-editorial-products-v2.js';
+import { SAJU_EDITORIAL_BASE_PRICE_KRW_V2, SAJU_EDITORIAL_PAIR_PRICE_KRW_V2 } from './saju-editorial-products-v2.js';
 import { SAJU_EXPERT_V11_PRODUCTS } from './saju-expert-v11-product-registry.generated.js';
 
 export const EDITORIAL_OUTLINE_VERSION = 'myeongha-editorial-outline-20261208-v2' as const;
@@ -86,8 +86,8 @@ add('health.seasonal','계절별 건강운','yunho','health','seasonal',[
 topic('나에게 편안한 계절은?',[h[0],h[1],h[2]],NS,true),
 ...['봄이 찾아올 때','여름을 보내는 법','가을이 찾아올 때','겨울을 보내는 법','환절기에 달라지는 나의 기운'].map(t=>topic(t,[h[2]],P,true))],null);
 function separate(id:string,name:string,who:Character,kind:EditorialProduct['kind'],titles:readonly string[],groups:readonly (readonly EvidenceGroup[])[],price:number|null){add(id,name,who,null,kind,titles.map((t,j)=>topic(t,[],groups[j]!,j===titles.length-1?true:undefined)),price)}
-separate('relationship.pair','관계운','doyun','relationship',['두 사람은 어떤 인연일까?','서로에게 어떤 영향을 줄까?','함께할 때 좋은 점','서로 부딪히는 이유','관계에서 조심해야 할 것','이 인연을 이어가려면'],[O,I,S,I,SI,A],null);
-separate('compatibility.pair','궁합','rahyeon','compatibility',['두 사람의 인연은 어떨까?','서로에게 끌리는 이유','함께할 때 좋은 점','왜 자꾸 엇갈릴까?','두 사람 사이의 결정적 변수','이 인연을 이어가려면'],[O,I,S,I,DP,A],null);
+separate('relationship.pair','관계운','doyun','relationship',['두 사람은 어떤 인연일까?','서로에게 어떤 영향을 줄까?','함께할 때 좋은 점','서로 부딪히는 이유','관계에서 조심해야 할 것','이 인연을 이어가려면'],[O,I,S,I,SI,A],SAJU_EDITORIAL_PAIR_PRICE_KRW_V2);
+separate('compatibility.pair','궁합','rahyeon','compatibility',['두 사람의 인연은 어떨까?','서로에게 끌리는 이유','함께할 때 좋은 점','왜 자꾸 엇갈릴까?','두 사람 사이의 결정적 변수','이 인연을 이어가려면'],[O,I,S,I,DP,A],SAJU_EDITORIAL_PAIR_PRICE_KRW_V2);
 separate('year','올해의 운세','baekheon','annual',['올해는 어떤 해일까?','일과 돈의 흐름','사람과 마음의 흐름','언제 움직이고, 언제 기다릴까?','올해 놓치지 말아야 할 것'],[DP,P,P,P,A],5900);
 separate('month','이달의 운세','seyeon','monthly',['이번 달은 어떤 달일까?','이번 달 찾아오는 기회','이번 달 조심할 일','이번 달을 잘 보내는 법'],[P,SI,SI,A],1900);
 export const EDITORIAL_PRODUCTS:readonly EditorialProduct[]=Object.freeze(rows);
