@@ -361,6 +361,14 @@ const ui = new Map<string, readonly string[]>([
     ]
   ],
   [
+    "발급된 해설서가 있습니다.",
+    ["Your reading is ready.", "発行済みの鑑定書があります。", "您已有已發行的解讀。", "您已有已发行的解读。"]
+  ],
+  [
+    "출생 정보를 등록해 주세요.",
+    ["Please add your birth information.", "出生情報を登録してください。", "請登錄出生資料。", "请登记出生资料。"]
+  ],
+  [
     "저장된 출생 정보 확인 완료",
     [
       "Saved birth details confirmed",

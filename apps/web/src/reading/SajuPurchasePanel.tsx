@@ -266,13 +266,16 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  if(!product)return <p role="alert">상품을 찾을 수 없습니다.</p>;
  const price=getEditorialApprovedSinglePriceKrwV2(product.id);
  const zero=catalog?.temporaryCheckout?.chargeKrw===0&&catalog.temporaryCheckout.productIds.includes(product.id)&&!narrativeRehearsal.editorialEnabled;
+ const issuedOrder=memberOrders.find(order=>order.productId===product.id&&order.phase==='ready');
+ const issuedReading=[...editorialOwned,...(requestedProductId===null&&specialty?items.filter(x=>x.specialtyId===specialty&&x.chapterId===null):[])].some(x=>x.status==='ready'&&!x.retention?.expired);
  return <div className="saju-existing-checkout" data-ui-react-owned>
   {!compact&&<a className="saju-design-edit" href="reading.html#saju-design-products-title">← 전체 상품 보기</a>}
   {!compact&&<h2>{product.title}</h2>}
   {!compact&&<p>{resolveCharacterDisplayNameV1(product.character,locale)??product.character} · {price===null?'가격 준비 중':price.toLocaleString('ko-KR')+'원'}</p>}
   {!compact&&<><h3>해설 구성</h3><ol>{requestedProductId===null?NARRATIVE_SECTIONS.map(s=><li key={s[0]}>{narrativeSectionName(s[0],locale)}</li>):product.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol>
   <p>{t(READING_RETENTION_DISCLOSURE)}</p></>}
-  {personalState}{personal==='ready'&&<p>{birth?'저장된 출생 정보 확인 완료':'출생 정보가 필요합니다.'} · <a href="birth.html">출생 정보 확인</a></p>}
+  {personalState}{personal==='ready'&&(issuedReading||issuedOrder)?<p>{t('발급된 해설서가 있습니다.')}</p>:personal==='ready'&&!birth?<p>{t('출생 정보를 등록해 주세요.')} · <a href="birth.html">{t('출생 정보 등록')}</a></p>:null}
+  {personal==='ready'&&issuedOrder&&!issuedReading&&<a className={buttonClass} href={memberOrderReadingHref(issuedOrder.readingId)}>{t('해설 읽기')}</a>}
   {zero&&<p aria-live="polite">결제 금액 0원</p>}
   {catalogState==='error'&&<p role="alert">상품 상태를 불러오지 못했습니다. <button onClick={()=>void reloadCatalog()}>다시 시도</button></p>}
   {editorialTarget&&(zero||narrativeRehearsal.editorialEnabled||catalog?.release.salesEnabled===true)&&personal==='ready'&&<>
