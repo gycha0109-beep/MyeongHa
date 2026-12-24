@@ -19,7 +19,7 @@
 | `P0-SA-01` | Saju transport | **DECIDED** | authenticated internal HTTP service; calculation-only V1; no `/api/readings` activation |
 | `P0-CM-01` | Commerce launch rail | **DECIDED** | Web + one-off only for launch MVP; no subscription/bundle/native-store billing |
 | `P0-CM-02` | Web payment provider / PSP | **DECIDED** | PortOne V2; canonical provider key `portone_v2`; server lookup authority at `api.portone.io`; live merchant/credential/Production activation remains separately gated |
-| `P0-CM-03` | V1.1 launch product pricing and period / individual activation | **DECIDED (policy) / OPEN-P0 (activation)** | 2026-12-05 승인 정본(기본 가격 2026-12-23 변경): 기본 8,900원 / 단일 심화 4,900원 / 양자 심화 9,900원 / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. [승인 정본](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) |
+| `P0-CM-03` | V1.1 launch product pricing and period / individual activation | **DECIDED (policy) / OPEN-P0 (activation)** | 2026-12-05 승인 정본(기본 가격 2026-12-23 변경): 기본 8,900원 / 단일 심화 4,900원 / 관계운·궁합 각 8,900원 (2026-12-25 변경) / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. [승인 정본](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md) |
 | `P0-CM-04` | Guest purchase ownership / continuity | **SUPERSEDED** | 2026-11-07 `P0-CM-05`로 대체. Guest 유료 구매 허용은 더 이상 유효하지 않으며 기존 기록의 owner/provenance 보존에만 역사적으로 적용 |
 | `P0-CM-05` | Guest free access / Member-only paid purchase | **DECIDED** | Guest는 무료 오늘의 운세와 추후 지정할 무료 사주 상품 1종만 이용. 모든 유료 구매는 활성 로그인 Member 필수. Guest 유료 Purchase Intent·Payment Attempt·결제·권한 발급 금지 |
 | `P0-AI-01` | AI provider/model/fallback | **OPEN-P0** | provider, model family, fallback, grounded-response validation implementation |
@@ -252,7 +252,8 @@ purchase_type: one_off
 base_price_minor: 8900
 base_price_revised_at: 2026-12-23
 single_chapter_price_minor: 4900
-pair_chapter_price_minor: 9900
+pair_chapter_price_minor: 8900
+pair_chapter_price_revised_at: 2026-12-25
 year_price_minor: 5900
 month_price_minor: 1900
 base_and_chapter_forecast_months: 12
@@ -617,7 +618,7 @@ record: docs/operations/POSTGRES_DR_READINESS_STATUS_V1.md
 
 `P0-CM-02` exact Web PSP is now **DECIDED: PortOne V2**. This closes provider selection only; live merchant/PG/channel/credential readiness and Production activation remain independent gates.
 
-P0-CM-03: 2026-12-05 승인 정본(기본 가격 2026-12-23 변경): 기본 8,900원 / 단일 심화 4,900원 / 양자 심화 9,900원 / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. Policy approval is distinct from executable charge terms and individual operational activation. Existing historical commerce records remain immutable. See [SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md).
+P0-CM-03: 2026-12-05 승인 정본(기본 가격 2026-12-23 변경): 기본 8,900원 / 단일 심화 4,900원 / 관계운·궁합 각 8,900원 (2026-12-25 변경) / 올해 5,900원 / 이달 1,900원. 기본·심화 원국·대운 + 향후 12개월, 올해·이달 해당 기간, 신규 발급본 온라인 1년 보관·재열람, 내부 분석 근거 1개월 보관, 무료 PDF 개인 소장(기존 구매권 및 환불·삭제·동의 계약 유지). 신규 판매 및 공식 발급 HOLD. Policy approval is distinct from executable charge terms and individual operational activation. Existing historical commerce records remain immutable. See [SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md](SAJU_V11_PRODUCT_PRICING_AND_PERIOD_POLICY_20261205.md).
 
 `P0-CM-04` is a historical decision and is superseded by `P0-CM-05` for Guest paid-purchase eligibility. Current policy permits Guest access only to 무료 오늘의 운세 and one additional free Saju Product explicitly designated later; all paid Purchase Intent and Payment Attempt creation requires an active authenticated Member. Existing historical Guest-owned Commerce provenance is not rewritten.
 
