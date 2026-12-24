@@ -81,7 +81,7 @@ describe('Web Golden Master', () => {
     expectInOrder(page.slice(page.indexOf('return (')), [
       'saju-empty',
       'saju-hub',
-      '나의 사주 기본 정보',
+      'id="saju-design-birth-title">나의 사주',
       '입력 정보',
       '나의 사주 명식',
       '사주 해설 상품',

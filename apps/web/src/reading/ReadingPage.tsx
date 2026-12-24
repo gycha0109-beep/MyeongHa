@@ -103,38 +103,33 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
       </section>
 
 
-      <section id="saju-hub" className="saju-design-preview" hidden aria-label="내 사주 무료 프리뷰">
-        <div className="saju-design-hero">
-          <div className="saju-design-hero-text">
-            <span className="saju-design-eyebrow">SAJU PREVIEW</span>
-            <h2>나의 사주 기본 정보</h2>
-            <p>입력하신 생년월일시를 기준으로 계산한 기본 명식입니다.<br />아래에서 주제별 공식 사주 해석 상품을 선택하고 보고서 구성도 살펴볼 수 있습니다.</p>
-          </div>
-        </div>
-
+      <section id="saju-hub" className="saju-design-preview saju-personal-chart" hidden aria-label="나의 사주">
         <div className="saju-design-core">
           <section className="saju-design-card saju-design-birth-card" aria-labelledby="saju-design-birth-title">
             <header className="saju-design-card-heading">
-              <h3 id="saju-design-birth-title">입력 정보</h3>
-              <a className="saju-design-edit" href="my.html#my-birth-title" title="저장된 출생정보 확인. 기존 정보 수정 기능은 준비 중입니다.">✎ 입력 정보 확인</a>
+              <span className="saju-design-eyebrow" aria-hidden="true">MY SAJU</span>
+              <h2 id="saju-design-birth-title">나의 사주</h2>
             </header>
             <dl className="saju-design-birth-fields">
-              <div><dt>생년월일</dt><dd id="saju-birth-date-display">확인 중</dd></div>
-              <div><dt>출생 시간</dt><dd id="saju-birth-time-display">확인 중</dd></div>
+              <div className="saju-birth-date-line"><dt className="saju-design-sr-title">생년월일</dt><dd id="saju-birth-date-display">확인 중</dd></div>
+              <div className="saju-birth-time-line"><dt className="saju-design-sr-title">달력 기준</dt><dd id="saju-birth-calendar-display">확인 중</dd><dt className="saju-design-sr-title">출생 시간</dt><dd id="saju-birth-time-display">확인 중</dd></div>
               <div><dt>성별</dt><dd id="saju-birth-sex-display">확인 중</dd></div>
               <div><dt>출생지</dt><dd id="saju-birth-place-display">제공되지 않음</dd></div>
-              <div><dt>계산 기준</dt><dd id="saju-birth-calendar-display">확인 중</dd></div>
             </dl>
-            <p className="saju-design-source-note" id="saju-birth-summary">현재 자기 Birth Profile과 연결된 계산 결과입니다.</p>
+            <p id="saju-birth-summary" hidden>확인 중</p>
+            <a className="saju-design-edit" href="my.html#my-birth-title">✎ 입력 정보 확인</a>
+            <div className="saju-design-chart-foot">
+              <div className="saju-day-master"><span>일간</span><strong id="saju-day-master">—</strong><small id="saju-day-master-meta">확인 중</small></div>
+            </div>
           </section>
 
           <section className="saju-design-card saju-design-chart-card" aria-labelledby="saju-design-chart-title">
             <header className="saju-design-card-heading">
               <h3 id="saju-design-chart-title">나의 사주 명식</h3>
               <span id="saju-completeness-title" className="saju-calculation-badge" aria-live="polite">계산 확인 중</span>
-              <span id="saju-completeness-copy" className="saju-design-sr-title">계산된 사실 정보를 확인합니다.</span>
+              <span id="saju-completeness-copy" className="saju-design-sr-title">확인 중</span>
             </header>
-            <div className="saju-design-chart-tabs" role="tablist" aria-label="사주 계산 결과" onKeyDown={(event) => {
+            <div className="saju-design-chart-tabs" role="tablist" aria-label="나의 사주 명식" onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
               event.preventDefault();
               const nextTab = event.key === 'Home' ? 'pillars'
@@ -153,7 +148,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
                 <p id="saju-pillar-selection-note" className="saju-pillar-selection-note" hidden aria-live="polite" />
               </div>
               <div id="saju-elements-panel" className="saju-design-elements-panel" role="tabpanel" aria-labelledby="saju-elements-tab" tabIndex={0} hidden={chartTab !== 'elements'}>
-                <p className="saju-elements-description">서버가 계산한 천간·지지 8글자의 오행 개수입니다. 강약 점수가 아닙니다.</p>
+                <p className="saju-elements-description">사주 여덟 글자에 담긴 오행의 개수입니다. 기운의 강약을 뜻하지는 않습니다.</p>
                 <div id="saju-element-radar" className="saju-element-radar" />
                 <div id="saju-element-bars" className="saju-element-choices" role="group" aria-label="오행 선택" />
                 <div className="saju-element-actions">
@@ -161,10 +156,6 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
                   <button id="saju-view-selected-pillars" className="saju-element-show-button" type="button" disabled={!selectedElement} onClick={() => setChartTab('pillars')}>명식에서 보기</button>
                 </div>
               </div>
-            </div>
-            <div className="saju-design-chart-foot">
-              <div className="saju-day-master"><span>일간</span><strong id="saju-day-master">—</strong><small id="saju-day-master-meta">계산 결과 확인 중</small></div>
-              <small>실제 명식 계산 결과이며, 유료 해석 본문은 포함되지 않습니다.</small>
             </div>
           </section>
         </div>

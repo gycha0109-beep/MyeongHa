@@ -14,7 +14,7 @@ describe('Saju hub target product discovery', () => {
   });
 
   it('keeps full product discovery independent of runtime activation gates', () => {
-    expect(html).toContain('사주 해석 상품');
+    expect(html).toContain('사주 해설 상품');
     for (const topic of [
       '직업·커리어운', '사업운', '재물운', '나의 인연·관계운', '올해의 사주', '이번 달의 사주',
       '첫 번째 상대방과 관계 비교', '두 번째 이후 상대방 1명당', '나의 인연·관계운 + 첫 관계 비교',
@@ -44,7 +44,7 @@ describe('Saju hub target product discovery', () => {
   });
 
   it('keeps current chart, free preview and distinct actual route availability', () => {
-    expect(html).toContain('나의 사주 기본 정보');
+    expect(html).toContain('id="saju-design-birth-title">나의 사주');
     expect(html).not.toContain('reading-detail.html?topic=temperament&scope=original');
     expect(html).not.toContain("id: 'general'");
     expect(html).toContain('reading-detail.html?topic=love');

@@ -150,3 +150,85 @@ body.product-page :is(.chat-person-tag,.chat-recent-time,.chat-thread-badge,.con
  body.product-page.saju-hub-page :is(.saju-design-pillars .saju-pillar-label,.saju-design-pillars .saju-pillar-meta,.saju-design-pillars .saju-pillar-value > span){font-size:13px}
  body.product-page .my-page-shell .my-choice-copy strong {font-size:19px}
 }
+
+/* Personal Saju dossier: subdued element tiles, with the catalog still the hero. */
+body.product-page.saju-hub-page .saju-personal-chart {
+  --saju-paper:#faf7f2; --saju-dossier-line:#d9d0c7; --saju-dossier-accent:#986471;
+  --saju-tile-ink:#34382e; --saju-tile-fallback:#eae5df;
+  --saju-wood:#e1e6d8; --saju-fire:#efded9; --saju-earth:#eae0cb; --saju-metal:#e9e7e2; --saju-water:#dfe6eb;
+}
+html[data-theme="dark"] body.product-page.saju-hub-page .saju-personal-chart {
+  --saju-paper:#282629; --saju-dossier-line:#51474b; --saju-dossier-accent:#b78a96;
+  --saju-tile-ink:#f3eee5; --saju-tile-fallback:#373438;
+  --saju-wood:#384139; --saju-fire:#4c393b; --saju-earth:#484234; --saju-metal:#424144; --saju-water:#35434b;
+}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-core {
+  grid-template-columns:minmax(225px,.8fr) minmax(0,1.65fr); gap:0;
+  padding:24px 30px; background:var(--saju-paper); border-bottom:1px solid var(--saju-dossier-line);
+}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-card {background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-card {padding-right:26px;border-right:1px solid var(--saju-dossier-line);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-card .saju-design-card-heading {display:block;padding-bottom:12px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-eyebrow {color:var(--saju-dossier-accent);font-size:10px;letter-spacing:.18em;}
+body.product-page.saju-hub-page .saju-personal-chart #saju-design-birth-title {color:var(--mh-copy-body);font:700 clamp(25px,3vw,34px)/1.25 var(--mh-serif,serif);margin:4px 0 0;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields > div {grid-template-columns:72px minmax(0,1fr);min-height:0;padding:6px 0;border-bottom:1px solid var(--saju-dossier-line);gap:5px;font-size:14px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields :is(dt,dd){font-size:14px;line-height:1.5;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields .saju-birth-date-line {display:block;padding:0;border:0;}
+body.product-page.saju-hub-page .saju-personal-chart #saju-birth-date-display {font:700 clamp(19px,2.2vw,26px)/1.4 var(--mh-serif,serif);letter-spacing:-.035em;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-birth-time-line {display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:3px 0 11px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-birth-time-line dd {font-weight:500;color:var(--mh-copy-muted);}
+body.product-page.saju-hub-page .saju-personal-chart #saju-birth-time-display::before {content:'·';margin-right:5px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-edit {margin-top:10px;font-size:12px;min-height:32px;color:var(--mh-copy-body)!important;border-color:var(--saju-dossier-line);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-edit:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--saju-dossier-accent) 12%,var(--saju-paper));border-color:var(--saju-dossier-accent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-foot {margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--saju-dossier-line);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-day-master {display:grid;grid-template-columns:auto auto;gap:0 9px;align-items:baseline;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-day-master > span {font-size:12px;color:var(--mh-copy-muted);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-foot .saju-day-master strong {font:700 24px/1.2 var(--mh-serif,serif);color:var(--saju-dossier-accent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-day-master small {grid-column:2;font-size:12px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-card {padding-left:26px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-card .saju-design-card-heading {padding:0 0 9px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-card h3 {color:var(--mh-copy-body);font-size:19px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-calculation-badge[hidden] {display:none!important;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-calculation-badge::before {content:none;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-tabs {max-width:330px;gap:4px;margin-bottom:10px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-tabs button {min-height:36px;font-size:14px;border-radius:6px;background:transparent;border:1px solid var(--saju-dossier-line);color:var(--mh-copy-muted);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-tabs button.is-selected {background:color-mix(in srgb,var(--saju-dossier-accent) 13%,var(--saju-paper));color:var(--mh-copy-body);border-color:var(--saju-dossier-accent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-content {min-height:0;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-pillars {gap:8px;overflow:visible;border:0;background:none;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-pillars .saju-pillar {position:relative;min-height:0;gap:3px;padding:4px 4px 7px;border:1px solid transparent;border-radius:9px;background:none;box-shadow:none;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-pillars .saju-pillar.is-day {border:1px solid color-mix(in srgb,var(--saju-dossier-accent) 60%,transparent);background:color-mix(in srgb,var(--saju-dossier-accent) 5%,transparent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-label {border:0;padding:3px 0 5px;font-size:13px;line-height:1.4;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar.is-day .saju-pillar-label {color:var(--saju-dossier-accent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value {width:100%;gap:5px;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value strong {width:100%;max-width:115px;gap:4px;text-align:center;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-hanja {--tile-color:var(--saju-tile-fallback);}
+body.product-page.saju-hub-page .saju-personal-chart [data-saju-part-element="목"] {--tile-color:var(--saju-wood);}
+body.product-page.saju-hub-page .saju-personal-chart [data-saju-part-element="화"] {--tile-color:var(--saju-fire);}
+body.product-page.saju-hub-page .saju-personal-chart [data-saju-part-element="토"] {--tile-color:var(--saju-earth);}
+body.product-page.saju-hub-page .saju-personal-chart [data-saju-part-element="금"] {--tile-color:var(--saju-metal);}
+body.product-page.saju-hub-page .saju-personal-chart [data-saju-part-element="수"] {--tile-color:var(--saju-water);}
+html body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value strong .saju-pillar-hanja {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:59px;padding:5px 2px 3px;border-radius:7px;border:1px solid color-mix(in srgb,var(--saju-dossier-line) 75%,var(--tile-color));background:linear-gradient(125deg,color-mix(in srgb,var(--tile-color) 86%,transparent),color-mix(in srgb,var(--tile-color) 92%,transparent)),url('assets/saju/premium-paper-grain.png') center/120px,var(--tile-color);color:var(--saju-tile-ink);font:700 clamp(25px,2.5vw,31px)/1.05 var(--mh-serif,serif);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);text-shadow:none;overflow:hidden;}
+html body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value strong .saju-pillar-hanja::after {content:attr(data-saju-element-label);font:500 11px/1.35 var(--mh-sans,sans-serif);color:var(--saju-tile-ink);opacity:.88;}
+html body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value strong .saju-pillar-hanja.is-element-match {outline:2px solid var(--saju-element-color);outline-offset:-2px;box-shadow:0 0 0 2px color-mix(in srgb,var(--saju-element-color) 25%,transparent);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value > span {font-size:13px;line-height:1.5;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar:has([data-saju-part-element]:not([data-saju-part-element=""])):not(:has([data-saju-part-element=""])) .saju-pillar-meta {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-meta {overflow-wrap:anywhere;}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-elements-panel {background:var(--saju-paper);border-color:var(--saju-dossier-line);}
+body.product-page.saju-hub-page .saju-personal-chart .saju-design-elements-panel :is(.saju-elements-description,.saju-element-feedback) {color:var(--mh-copy-muted);}
+@media(max-width:690px){
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-core {grid-template-columns:minmax(0,1fr);padding:17px 13px;gap:16px;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-card {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:0 4px 12px;border-right:0;border-bottom:1px solid var(--saju-dossier-line);}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-card :is(.saju-design-card-heading,.saju-design-birth-fields) {grid-column:1/-1;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields {grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);column-gap:8px;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields :is(.saju-birth-date-line,.saju-birth-time-line) {grid-column:1/-1;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-birth-fields > div:not(.saju-birth-date-line):not(.saju-birth-time-line) {display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-edit {justify-self:start;align-self:center;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-card {padding:0;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-pillars {gap:3px;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-pillars .saju-pillar {padding:3px 2px 5px;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-tabs {max-width:none;}
+  html body.product-page.saju-hub-page .saju-personal-chart .saju-pillar-value strong .saju-pillar-hanja {min-height:54px;font-size:26px;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-foot {margin-top:10px;padding:0;border:0;align-self:center;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-day-master {display:flex;flex-wrap:wrap;gap:5px;align-items:baseline;}
+  body.product-page.saju-hub-page .saju-personal-chart .saju-design-chart-foot .saju-day-master strong {font-size:21px;}
+}
