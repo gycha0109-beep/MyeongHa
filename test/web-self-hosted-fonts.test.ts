@@ -14,6 +14,9 @@ describe('self-hosted brand fonts',()=>{
    expect(css).toContain('./fonts/pretendard-variable/font.css');
    expect(css).not.toMatch(/fonts\.googleapis\.com|cdn\.jsdelivr\.net/);
   }
+  const header=read('shared-product-header.css');
+  expect(header).toContain('./fonts/maru-buri/font.css');
+  expect(header).toContain('600 19px/1.15 "Maru Buri"');
  });
  for(const [family,entry] of Object.entries(manifest)){
   it(`ships all verified ${family} subsets and their font license`,()=>{

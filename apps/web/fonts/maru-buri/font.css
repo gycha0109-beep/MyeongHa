@@ -1,0 +1,8 @@
+@font-face {
+  font-family: 'Maru Buri';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("MaruBuri-SemiBold.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+1100-11FF, U+2000-206F, U+3130-318F, U+AC00-D7A3;
+}

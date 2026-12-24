@@ -1,5 +1,7 @@
 // Current base specialist report price (all nine domains).
 export const SAJU_EDITORIAL_BASE_PRICE_KRW_V2 = 8_900;
+// Relationship and compatibility are two distinct special reports, priced per purchase.
+export const SAJU_EDITORIAL_PAIR_PRICE_KRW_V2 = 8_900;
 
 // Approved customer outline: 2026-12-08. Internal engine IDs remain unchanged.
 export type EditorialModeV2 = 'interpretation' | 'application' | 'advice';
@@ -3826,8 +3828,14 @@ export function getEditorialApprovedSinglePriceKrwV2(id:string):number|null {
  return null;
 }
 
-/** List prices for the current catalog; this does not enable any paid route.
- * Pair and seasonal list prices remain distinct from approved single-person checkout. */
+/** Current price policy, including pair products. A price is not a sale/release grant.
+ * Pair consent, offer and charge-term authorization remain independent. */
+export function getEditorialApprovedPriceKrwV2(id:string):number|null {
+ if(id==='relationship'||id==='compatibility')return SAJU_EDITORIAL_PAIR_PRICE_KRW_V2;
+ return getEditorialApprovedSinglePriceKrwV2(id);
+}
+
+/** List prices for the current catalog; this does not enable any paid route. */
 export function getEditorialDisplayPriceKrwV2(product:EditorialProductV2):number {
- return getEditorialApprovedSinglePriceKrwV2(product.id)??(product.route==='pair'?9900:4900);
+ return getEditorialApprovedPriceKrwV2(product.id)??4900;
 }

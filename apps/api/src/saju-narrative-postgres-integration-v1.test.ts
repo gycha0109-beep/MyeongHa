@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { admitIndependentEditorialPurchaseV1,independentEditorialEditionRef,isIndependentEditorialProductId,type IndependentEditorialProductId } from './saju-independent-editorial-purchase-v1.js';
 import { IndependentEditorialRepository,IndependentEditorialWorker,IndependentEditorialReader } from './saju-independent-editorial-service-v1.js';
-import { getEditorialProductV2,getEditorialApprovedSinglePriceKrwV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import { getEditorialProductV2,getEditorialApprovedPriceKrwV2 } from '../../../packages/domain/src/saju-editorial-products-v2.js';
 import { admitSajuNarrativePurchaseV1 } from './commerce-verified-narrative-fulfillment-v1.js';
 import { executeSubjectOwnedCommercePaymentCompletionV1 } from './commerce-subject-payment-completion-orchestration.js';
 import { executeAuthenticatedCommerceProviderPaymentCompletionV1 } from './commerce-provider-payment-completion-orchestration.js';
@@ -483,7 +483,7 @@ const x=JSON.parse(process.argv[1]);
    const mode='isolated_rehearsal' as const;
    const seed=async(specialty:SajuNarrativeSpecialtyIdV1|IndependentEditorialProductId,target:SajuNarrativeTargetDraft,released=true)=>{
     const product=randomUUID(),cap=randomUUID(),offer=randomUUID(),edition=isIndependentEditorialProductId(specialty)?independentEditorialEditionRef(specialty):getSajuNarrativeEditionRefV1(specialty,target),external='narrative-test-'+offer;
-    const amount=process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'?(getEditorialApprovedSinglePriceKrwV2(isIndependentEditorialProductId(specialty)?specialty:target.kind==='base'?specialty+'.base':target.chapterId)??1):1;
+    const amount=process.env.MYEONGHA_MANUAL_EDITORIAL_UI==='explicit-local-only'?(getEditorialApprovedPriceKrwV2(isIndependentEditorialProductId(specialty)?specialty:target.kind==='base'?specialty+'.base':target.chapterId)??1):1;
     await admin.query("insert into public.products(id,product_key,product_type,enabled,created_at) values($1,$2,'reading',true,now())",[product,edition]);
     await admin.query("insert into public.product_capability_sets(id,product_id,definition_version,definition_hash,created_at) values($1,$2,'fixture-v1','fixture-hash',now())",[cap,product]);
     await admin.query("insert into public.product_capability_items(capability_set_id,item_key,entitlement_key,scope_mode,validity_mode) values($1,'narrative',$2,'saju_narrative','unbounded')",[cap,target.kind==='base'?'saju_narrative.base':'saju_narrative.chapter']);

@@ -1,5 +1,7 @@
 /* Shared header is the sole source of truth for dimensions and layout.
    Load this stylesheet last on every product route. */
+@import url("./fonts/maru-buri/font.css");
+
 :root { --mh-header-height-desktop: 92px; --mh-header-height-mobile: 86px; }
 body.product-page .product-header {
   height: var(--mh-header-height-desktop);
@@ -69,7 +71,7 @@ body.product-page .product-header .product-nav {
 }
 body.product-page .product-header .product-nav-link {
   color: #47362f;
-  font: 800 18px/1 var(--mh-sans);
+  font: 600 19px/1.15 "Maru Buri", var(--mh-serif, serif);
   letter-spacing: .005em;
   white-space: nowrap;
   min-width: 38px;
