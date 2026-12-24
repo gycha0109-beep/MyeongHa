@@ -22,8 +22,11 @@ function Outline({product:p}:{product:EditorialProductV2}){
 function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:EditorialProductV2;additional?:readonly EditorialProductV2[];direct?:boolean;trialProducts?:readonly string[]}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [active,setActive]=useState<string|null>(null);
+ const [dialogVisible,setDialogVisible]=useState(false);
  const trial=onTrialPage();
+ const inlineTrial=trial&&direct;
  const localReview=narrativeRehearsal.manualReview===true;
+ const inlineCheckout=inlineTrial||localReview&&dialogVisible&&active===p.id;
  const [publicLink]=useState(()=>!localReview&&!trial&&typeof window!=='undefined'&&location.pathname==='/reading.html'&&publicEditorialProductId(location.search)===p.id);
  const posting=useRef(false);
  const [opening,setOpening]=useState(false);
@@ -55,6 +58,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
  const open=(showAdditions=false)=>{
    const el=dialog.current;if(!el||el.open)return;
    el.showModal();
+   setDialogVisible(true);
    if(localReview||trial)setActive(p.id);
    el.scrollTop=0;
    if(outline.current)outline.current.open=true;
@@ -62,7 +66,7 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
  };
  useEffect(()=>{if(!localReview&&!trial)return;const q=new URLSearchParams(location.search);const id=q.get("product")??(q.get("specialty")?q.get("specialty")+".base":null);if(id===p.id||additional.some(a=>a.id===id)){open(id!==p.id);if(id)setActive(id);}},[localReview,trial,p.id]);
  useEffect(()=>{if(publicLink)open();},[publicLink]);
- const detailDialog=<dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>setActive(null)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+ const detailDialog=<dialog ref={dialog} className="editorial-detail-dialog" aria-labelledby={titleId} onClose={()=>{setActive(null);setDialogVisible(false)}} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
     <div className="editorial-detail-inner">
      <div className="editorial-detail-top"><span>사주 / {p.title}</span><button type="button" className="editorial-close" aria-label="상품 상세 닫기" onClick={()=>dialog.current?.close()}>×</button></div>
      <div className="editorial-detail-visual" aria-hidden="true">
@@ -76,10 +80,10 @@ function Card({product:p,additional=[],direct=false,trialProducts=[]}:{product:E
        <summary>추가 해설 <span>{additional.length}종</span></summary>
        <div className="editorial-addon-list">{additional.map(a=><details key={a.id} className="editorial-addon" data-editorial-product={a.id}><summary><span>{a.title}</span><strong>{won(a)}</strong></summary><p className="editorial-scope">{scope(a)} · {a.sections.length}개 목차</p><Outline product={a}/>{(localReview||trial&&trialProducts.includes(a.id))&&<><button className="editorial-card-action" type="button" onClick={()=>setActive(a.id)}>추가 해설 테스트 결제</button>{active===a.id&&(trial?<TrialCheckoutPanel key={a.id} product={a}/>:<SajuPurchasePanel key={a.id} mode="detail" productId={a.id} compact/>)}</>}</details>)}</div>
       </details>}
-      <section className="editorial-detail-purchase" aria-label="상품 가격">
+      <section className={'editorial-detail-purchase'+(inlineCheckout?' editorial-detail-purchase--inline':'')} aria-label="상품 가격">
        <div className="editorial-detail-price"><h3>{p.kind==='base'?'분야별 해설':'특별 해설'}</h3><strong>{won(p)}</strong></div>
-       <div className="editorial-detail-action"><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview||trial?setActive(p.id):void enter()}>{localReview||trial&&direct?"테스트 결제":direct?"결제하기":trial?"발급 준비 중":"판매 준비 중"}</button><small>{localReview||trial&&direct?"실제 카드 청구 없이 검수합니다.":trial?"현재 이 상품은 발급할 수 없습니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small></div>
-       {entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}{trial&&direct&&active===p.id&&<TrialCheckoutPanel key={p.id} product={p}/>}
+       {!inlineCheckout&&<div className="editorial-detail-action"><button type="button" disabled={opening||(!localReview&&!direct)} onClick={()=>localReview||trial?setActive(p.id):void enter()}>{localReview||trial&&direct?"테스트 결제":direct?"결제하기":trial?"발급 준비 중":"판매 준비 중"}</button><small>{localReview||trial&&direct?"실제 카드 청구 없이 검수합니다.":trial?"현재 이 상품은 발급할 수 없습니다.":direct?"실제 결제 금액 0원":"판매 예정가 · 현재 구매할 수 없습니다."}</small></div>}
+       {entryMessage&&<p role="alert">{entryMessage}</p>}{localReview&&active===p.id&&<SajuPurchasePanel key={p.id} mode="detail" productId={p.id} compact/>}{inlineTrial&&dialogVisible&&<TrialCheckoutPanel key={p.id} product={p}/>}
       </section>
       <footer className="editorial-detail-footer"><p className="editorial-retention-note"><a href="/saju-product.html#payment">결제·제공 안내</a> · <a href="/refund.html">환불·취소 정책</a></p><p className="editorial-retention-note">발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p></footer>
      </div>
