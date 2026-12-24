@@ -5,6 +5,7 @@ import {getEditorialApprovedSinglePriceKrwV2} from '../../../../packages/domain/
 import {getActiveBearer,readMemberSession} from '../../product-auth.js';
 import {directTrialHeaders,directTrialPageHref} from './direct-trial-access.js';
 import {isMemberOrderReadingId} from './reading-product-routes.js';
+import {IssuedReportAction} from './IssuedReportAction.js';
 
 type Order={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready'};
 type State={kind:'loading'|'login'|'error'|'ready';birth?:boolean;orders?:Order[]};
@@ -17,10 +18,11 @@ export function TrialCheckoutPanel({product}:{product:EditorialProductV2}){
    const b=await getActiveBearer();if(b?.kind!=='member'){if(alive)setState({kind:'login'});return;}
    const [birth,r]=await Promise.all([readCurrentBirthProfileV1(new MyeongHaApiClientV1({origin:location.origin}),b.token),fetch('/api/saju/trial/member-orders',{headers:{Authorization:'Bearer '+b.token,...directTrialHeaders()},cache:'no-store',signal:AbortSignal.timeout(20000)})]);
    if(!r.ok)throw Error();const data=await r.json();
-   if(alive&&readMemberSession()?.user?.id===owner)setState({kind:'ready',birth:!!birth,orders:data.items});
+   if(!Array.isArray(data.items))throw Error();
+   if(alive&&readMemberSession()?.user?.id===owner)setState({kind:'ready',birth:!!birth,orders:data.items.filter((o:Order)=>isMemberOrderReadingId(o?.readingId)&&['queued','generating','held','ready'].includes(o.phase))});
   }catch{if(alive)setState({kind:'error'});}
  })();return()=>{alive=false};},[product.id]);
- const existing=state.orders?.find(o=>o.productId===product.id);
+ const existing=state.orders?.find(o=>o.productId===product.id&&o.phase==='ready'&&isMemberOrderReadingId(o.readingId))??state.orders?.find(o=>o.productId===product.id&&isMemberOrderReadingId(o.readingId));
  const detail=(id:string)=>directTrialPageHref('detail','?memberOrder='+encodeURIComponent(id));
  const baseReady=product.kind!=='deep'||state.orders?.some(o=>o.productId===product.domain+'.base'&&o.phase==='ready');
  async function purchase(){
@@ -39,9 +41,9 @@ export function TrialCheckoutPanel({product}:{product:EditorialProductV2}){
   {state.kind==='loading'&&<p role="status">출생 정보 확인 중</p>}
   {state.kind==='login'&&<a href="auth.html?next=reading-trial.html">로그인</a>}
   {state.kind==='error'&&<p role="alert">출생 정보 또는 기록을 불러오지 못했습니다.</p>}
-  {state.kind==='ready'&&existing?.phase==='ready'&&<p>발급된 해설서가 있습니다.</p>}
+  {state.kind==='ready'&&existing?.phase==='ready'&&<IssuedReportAction href={detail(existing.readingId)}/>}
   {state.kind==='ready'&&!existing&&!state.birth&&<p>출생 정보를 등록해 주세요. · <a href="birth.html?trial=1">출생 정보 등록</a></p>}
-  {existing?<a className="official-report-return" href={detail(existing.readingId)}>{existing.phase==='ready'?'해설 읽기':existing.phase==='held'?'무료 재시도':'발급 상태 보기'}</a>:state.kind==='ready'&&state.birth&&(baseReady?<button className="saju-design-product-test-button" data-testid="rehearsal-buy-base" disabled={busy} onClick={()=>setConfirm(true)}>{product.kind==='deep'?'심화 해설 테스트 결제':'테스트 결제 (실제 청구 없음)'}</button>:<p>분야별 해설 발급 후 추가 해설을 신청할 수 있습니다.</p>)}
+  {existing?(existing.phase!=='ready'&&<a className="official-report-return" href={detail(existing.readingId)}>{existing.phase==='held'?'무료 재시도':'발급 상태 보기'}</a>):state.kind==='ready'&&state.birth&&(baseReady?<button className="saju-design-product-test-button" data-testid="rehearsal-buy-base" disabled={busy} onClick={()=>setConfirm(true)}>{product.kind==='deep'?'심화 해설 테스트 결제':'테스트 결제 (실제 청구 없음)'}</button>:<p>분야별 해설 발급 후 추가 해설을 신청할 수 있습니다.</p>)}
   {confirm&&!existing&&<div role="dialog" aria-label="테스트 결제 확인" className="saju-design-card"><h3>결제 확인</h3><p>{product.title}</p><p>{(getEditorialApprovedSinglePriceKrwV2(product.id)??4900).toLocaleString('ko-KR')}원 · 실제 청구 없음</p><p>발급 완료일부터 1년간 온라인 보관 · 무료 PDF 다운로드</p><p>결제 확정 후 해설이 자동 생성됩니다.</p><button className="saju-design-product-test-button" disabled={busy} onClick={()=>void purchase()}>테스트 결제 확정</button><button disabled={busy} onClick={()=>setConfirm(false)}>취소</button></div>}
   {notice&&<p role="alert">{notice}</p>}
  </div>
