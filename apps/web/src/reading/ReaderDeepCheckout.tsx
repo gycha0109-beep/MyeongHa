@@ -14,7 +14,7 @@ export function ReaderDeepCheckout({product,busy,notice,manual,onConfirm,onCance
    <div className="pr-checkout-product">{reader&&<img src={reader.portrait} alt=""/>}<div><h2 id="pr-checkout-title">{product.title}</h2><p>{reader?.name??product.character} · 전문 해설서</p></div></div>
    <div className="pr-checkout-outline"><h3>해설 구성 · {product.sections.length}개 목차</h3><ol>{product.sections.map(s=><li key={s.id}>{s.title}</li>)}</ol></div>
    <div className="pr-checkout-price"><span>결제 금액</span><strong>{price===null?'가격 미확정':price.toLocaleString('ko-KR')+'원'}</strong></div>
-   <p className="pr-checkout-terms">현재 기본 해설서와 연결된 심화 해설입니다. 발급 후 1년간 온라인 보관되며 PDF를 무료로 소장할 수 있습니다.</p>
+   <p className="pr-checkout-terms">현재 분야별 해설서와 연결된 심화 해설입니다. 발급 후 1년간 온라인 보관되며 PDF를 무료로 소장할 수 있습니다.</p>
    {manual&&<p className="pr-checkout-terms">테스트 결제이며 실제 카드 청구는 없습니다. 해설 생성은 구매 후 직접 요청할 수 있습니다.</p>}
    {notice&&<p className="pr-checkout-notice" role="alert">{notice}</p>}
    <button className="pr-checkout-submit" type="button" data-testid="reader-deep-checkout-confirm" disabled={busy||price===null} onClick={onConfirm}>{busy?'구매 확인 중…':manual?'테스트 결제 후 해설서 열기':'결제 후 해설서 열기'}</button>

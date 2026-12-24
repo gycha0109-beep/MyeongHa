@@ -48,7 +48,7 @@ export function HomePage() {
           </div>
           <div className="mhx-section-actions">
             <span className="mhx-sale-status">판매 준비 중</span>
-            <span className="mhx-gallery-price"><small>기본 해설</small> {SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString('ko-KR')}원</span>
+            <span className="mhx-gallery-price"><small>분야별 해설</small> {SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString('ko-KR')}원</span>
             <a className="mhx-all-link" href="reading.html#saju-design-products-title">전체 해설 보기 <span aria-hidden="true">→</span></a>
           </div>
         </div>
