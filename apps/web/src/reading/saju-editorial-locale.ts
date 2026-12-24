@@ -22,3 +22,4 @@ export function sajuWon(amount:number,locale:WebUiLocale){
  if(locale==='zh-CN')return value+'韩元';
  return '₩'+value;
 }
+export function sajuPrice(amount:number|null|undefined,locale:WebUiLocale){return amount==null?sajuUi('가격 미확정',locale):sajuWon(amount,locale);}

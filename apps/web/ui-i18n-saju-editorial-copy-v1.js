@@ -480,4 +480,11 @@ export const SAJU_EDITORIAL_COPY_V1 = Object.freeze(new Map([
   ["합성 검증용 상대방 동의",{"en-US":"Counterpart consent for synthetic validation","ja-JP":"合成検証用の相手の同意","zh-TW":"合成驗證用的對方同意","zh-CN":"合成验证用的对方同意"}],
   ["실제 카드 청구 없음. 발급 후 1년 온라인 보관, PDF 무료 다운로드. 결제 확정 후 자동 생성됩니다. 실제 AI 비용 한도 0.50달러.",{"en-US":"No actual card charge. Online storage for one year from issuance, with a free PDF. Generated automatically after payment confirmation. Actual AI cost limit: USD 0.50.","ja-JP":"実際のカード請求なし。発行後1年間オンライン保管、PDF無料ダウンロード。決済確定後に自動生成します。実際のAI費用上限0.50ドル。","zh-TW":"無實際扣款。發行後線上保存一年，免費下載PDF。付款確認後自動生成。實際AI費用上限0.50美元。","zh-CN":"无实际扣款。发行后在线保存一年，免费下载PDF。付款确认后自动生成。实际AI费用上限0.50美元。"}],
   ["구매한 특별 해설서가 없습니다.",{"en-US":"No special readings purchased.","ja-JP":"購入した特別鑑定書はありません。","zh-TW":"沒有已購買的特別解讀報告。","zh-CN":"没有已购买的特别解读报告。"}],
+  ["사주 해설 상품 안내",{"en-US":"Saju reading guide","ja-JP":"四柱推命の鑑定商品案内","zh-TW":"四柱命理解讀商品指南","zh-CN":"四柱命理解读商品指南"}],
+  ["상호",{"en-US":"Business name","ja-JP":"商号","zh-TW":"商號","zh-CN":"商号"}],
+  ["대표자",{"en-US":"Representative","ja-JP":"代表者","zh-TW":"負責人","zh-CN":"负责人"}],
+  ["사업자등록번호",{"en-US":"Business registration no.","ja-JP":"事業者登録番号","zh-TW":"營業登記號碼","zh-CN":"营业登记号码"}],
+  ["사업장 주소",{"en-US":"Business address","ja-JP":"事業所住所","zh-TW":"營業地址","zh-CN":"营业地址"}],
+  ["대표전화번호",{"en-US":"Customer service phone","ja-JP":"代表電話番号","zh-TW":"客服電話","zh-CN":"客服电话"}],
+  ["내 정보를 보려면 현재 세션이 필요합니다. 사주·기록·전문 해설 화면은 계속 둘러볼 수 있습니다.",{"en-US":"Sign in to view your account. You can still browse Saju, records and specialist readings.","ja-JP":"アカウント情報を見るにはログインしてください。四柱推命・記録・専門解説の画面は引き続き閲覧できます。","zh-TW":"登入後即可查看帳戶資料。您仍可瀏覽四柱命理、紀錄及專業解讀頁面。","zh-CN":"登录后即可查看账户资料。您仍可浏览四柱命理、记录及专业解读页面。"}],
 ]));
