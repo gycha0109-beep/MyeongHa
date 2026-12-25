@@ -27,7 +27,8 @@ describe('Saju native Subject boundary for Birth and calculated facts', () => {
     expect(screen).toContain('BirthSummaryCard');
     expect(screen).toContain('SajuPillarGrid');
     expect(screen).toContain('mobileSajuErrorCopyV1(state.kind, locale)');
-    expect(screen).toContain('MobileReaderPicker');
+    expect(screen).toContain('MobileEditorialCatalog');
+    expect(screen).not.toContain('MobileReaderPicker');
     expect(screen).toContain('useMobilePullRefreshV1(load)');
     expect(loader).toContain("kind: 'authority_mismatch'");
     expect(birth).toContain('projectMobileSajuBirthFactsV1');

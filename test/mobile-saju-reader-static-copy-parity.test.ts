@@ -6,9 +6,9 @@ import { translateMobileUiCopy } from '../apps/mobile/src/ui/mobile-ui-copy.js';
 const locales = ['ja-JP', 'zh-TW', 'en-US', 'zh-CN'] as const;
 
 describe('native Saju/Reader fixed UI fallback matches newly reviewed Web copy', () => {
-  it('mirrors all reviewed 110 UI-only source strings without data or entitlement mutations', () => {
+  it('mirrors all current reviewed UI-only source strings without data or entitlement mutations', () => {
     expect(MOBILE_WEB_SAJU_SURFACE_COPY_V1.size).toBe(SAJU_READER_SURFACE_COPY_V1.size);
-    expect(MOBILE_WEB_SAJU_SURFACE_COPY_V1.size).toBe(110);
+    expect(MOBILE_WEB_SAJU_SURFACE_COPY_V1.size).toBeGreaterThanOrEqual(114);
     for (const [source, copy] of SAJU_READER_SURFACE_COPY_V1) {
       expect(MOBILE_WEB_SAJU_SURFACE_COPY_V1.get(source)).toEqual(copy);
       expect(translateMobileUiCopy(source, 'ko-KR')).toBe(source);

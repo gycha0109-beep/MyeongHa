@@ -8,7 +8,7 @@ import {
   HomeReadingTopics,
   HomeTodayCard,
 } from '@/features/home/HomeComponents';
-import { HomeCharacterFeature } from '@/features/home/HomeCharacterFeature';
+import { MobileEditorialCatalog } from '@/features/reading/MobileEditorialCatalog';
 import { createMobileHomeViewModelV1 } from '@/features/home/home-view-model';
 import { useMobileHomeV1 } from '@/features/home/use-mobile-home';
 import { mobileColors } from '@/ui/mobile-colors';
@@ -36,7 +36,7 @@ export default function HomeScreen() {
         }
       >
         <HomeBrandHeader greeting={view.greeting} subheading={view.subheading} greetingUsesFallbackName={view.greetingUsesFallbackName} />
-        <HomeCharacterFeature />
+        <MobileEditorialCatalog home />
         <HomeTodayCard card={view.today} />
         <MobileFortuneCookie />
 

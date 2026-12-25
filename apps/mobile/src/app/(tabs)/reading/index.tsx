@@ -1,11 +1,11 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { mobileBirthServiceV1 } from '@/features/birth/native-mobile-birth-service';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
-import { MobileReaderPicker } from '@/features/reading/MobileReaderPicker';
-import type { MobileReaderPresentationIdV1 } from '@/features/reading/mobile-reader-presentation';
+import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
+import { MobileEditorialCatalog } from '@/features/reading/MobileEditorialCatalog';
 import {
   BirthSummaryCard,
   CalculationCompleteness,
@@ -15,9 +15,6 @@ import {
 } from '@/features/saju/SajuCalculationView';
 import { loadMobileCurrentSajuV1, type MobileSajuLoadStateV1 } from '@/features/saju/mobile-saju-loader';
 import { mobileSajuServiceV1 } from '@/features/saju/native-mobile-saju-service';
-import { SajuPreviewReadingView } from '@/features/saju/SajuPreviewReadingView';
-import { resolveMobileHomeSajuFocusV1 } from '@/features/saju/mobile-saju-topic-catalog';
-import { SajuEditorialSummary } from '@/features/saju/SajuEditorialSummary';
 import { mobileSajuErrorCopyV1 } from '@/features/saju/mobile-saju-error-copy';
 import { createMobileSajuViewModelV1 } from '@/features/saju/saju-view-model';
 import { MobileScreen } from '@/ui/MobileScreen';
@@ -34,10 +31,8 @@ type ScreenState =
 export default function SajuScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
-  const { topic: requestedHomeTopic } = useLocalSearchParams<{ topic?: string | string[] }>();
-  const homeFocusTopic = resolveMobileHomeSajuFocusV1(requestedHomeTopic);
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
-  const [presentationReader, setPresentationReader] = useState<MobileReaderPresentationIdV1>('seyeon');
+  const [expanded,setExpanded]=useState(false);
   const focused = useRef(false);
   const requestEpoch = useRef(0);
 
@@ -92,7 +87,7 @@ export default function SajuScreen() {
       {state.kind === 'loading' ? (
         <View style={styles.stateCard}>
           <ActivityIndicator color={mobileColors.navy} />
-          <MobileUiText style={styles.muted}>현재 출생정보와 명식을 확인하는 중입니다…</MobileUiText>
+          <Text style={styles.muted}>{syncedMobileCopy("사주를 펼치고 있습니다…",locale)}</Text>
         </View>
       ) : null}
 
@@ -114,34 +109,15 @@ export default function SajuScreen() {
 
       {viewModel !== null ? (
         <>
-          <SajuEditorialSummary viewModel={viewModel} />
-          <MobileReaderPicker selected={presentationReader} onChange={setPresentationReader} vertical="saju" />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('선택한 Reader와 전체 사주 읽기 시작')}
-            onPress={() => router.push({
-              pathname: '/reading/scene',
-              params: { reader: presentationReader, topic: 'temperament' },
-            })}
-            style={styles.primaryButton}
-          >
-            <MobileUiText style={styles.primaryButtonText}>선택한 연결자로 사주 읽기 시작 →</MobileUiText>
-          </Pressable>
-          <SajuPreviewReadingView
-            key={homeFocusTopic ?? 'no-home-focus'}
-            focusTopicKey={homeFocusTopic}
-            onOpenPreview={(topic) => router.push({
-              pathname: '/reading/scene',
-              params: { reader: presentationReader, topic: topic.key },
-            })}
-          />
-          <BirthSummaryCard birthInput={viewModel.birthInput} />
-          <SajuPillarGrid pillars={viewModel.pillars} />
-          <DayMasterCard dayMaster={viewModel.dayMaster} />
-          <ElementBalance elementBalance={viewModel.elementBalance} />
-          <CalculationCompleteness completeness={viewModel.completeness} />
+          <View style={styles.stateCard}>
+            <SajuPillarGrid pillars={viewModel.pillars.map(p=>({...p,emphasis:false}))} />
+            <Pressable accessibilityRole="button" onPress={()=>setExpanded(v=>!v)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{syncedMobileCopy(expanded?'닫기':'출생 정보 확인',locale)}</Text></Pressable>
+            {expanded&&<><BirthSummaryCard birthInput={viewModel.birthInput} /><DayMasterCard dayMaster={viewModel.dayMaster} /><ElementBalance elementBalance={viewModel.elementBalance} /><CalculationCompleteness completeness={viewModel.completeness} /></>}
+          </View>
         </>
       ) : null}
+
+      <MobileEditorialCatalog />
 
       {state.kind === 'auth_error' ||
       state.kind === 'saju_unavailable' ||

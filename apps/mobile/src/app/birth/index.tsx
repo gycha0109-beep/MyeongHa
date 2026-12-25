@@ -1,5 +1,5 @@
 import { MyeongHaApiClientErrorV1, type BirthCalendarTypeV1, type BirthSexV1 } from '@myeongha/api-client';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import {
   MobileBirthInputValidationErrorV1,
   buildMobileBirthProfileCreateRequestV1,
 } from '@/features/birth/birth-input';
+import { nativeMobileRuntimeV1 as runtime } from '@/core/runtime/native-mobile-runtime';
 import { mobileBirthServiceV1 } from '@/features/birth/native-mobile-birth-service';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { mobileBirthAuthoredErrorCopyV1 } from '@/features/birth/mobile-birth-error-copy';
@@ -42,6 +43,8 @@ const sexOptions = [
 export default function BirthInputScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
+  const editing=useLocalSearchParams<{edit?:string}>().edit==='1';
+  const [revision,setRevision]=useState<string|null>(null);
   const [calendarType, setCalendarType] = useState<BirthCalendarTypeV1>('solar');
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
@@ -66,6 +69,7 @@ export default function BirthInputScreen() {
     ownerEpoch.current += 1;
     ownerChangedRef.current = true;
     setOwnerChanged(true);
+    setRevision(null);
     setCalendarType('solar');
     setYear('');
     setMonth('');
@@ -91,6 +95,22 @@ export default function BirthInputScreen() {
     };
   }, []));
 
+  useFocusEffect(useCallback(()=>{
+    if(!editing)return;
+    const epoch=ownerEpoch.current;let active=true;
+    void (async()=>{try{
+      const member=await runtime.memberSession.read();if(!member?.user.id)throw Error('MEMBER_REQUIRED');
+      const profile=await mobileBirthServiceV1.readCurrent();const after=await runtime.memberSession.read();
+      if(!active||epoch!==ownerEpoch.current||after?.user.id!==member.user.id)return;
+      if(!profile)throw Error('BIRTH_REQUIRED');
+      const input=profile.currentRevision.input;
+      const [y,m,d]=input.birthDate.split('-');setYear(y??'');setMonth(m??'');setDay(d??'');
+      setCalendarType(input.calendarType);setTimeKnown(input.timeKnown);setSex(input.sex??'unspecified');setIsLeapMonth(input.isLeapMonth===true);
+      if(input.timeKnown&&input.birthTime){const [h,min]=input.birthTime.split(':');const hour=Number(h);setMeridiem(hour>=12?'pm':'am');setHour12(String(hour%12||12));setMinute(min??'00')}else{setHour12('');setMinute('00')}
+      setRevision(profile.currentRevision.revisionId);setError('');
+    }catch{if(active&&epoch===ownerEpoch.current)setError('현재 출생 정보를 확인할 수 없습니다.')}})();
+    return()=>{active=false;setRevision(null)};
+  },[editing]));
   const refreshBirthStatus = useCallback(async () => {
     if (submitting || !focused.current || ownerChangedRef.current) return;
     const epoch = ownerEpoch.current;
@@ -114,7 +134,7 @@ export default function BirthInputScreen() {
   };
 
   const submit = async () => {
-    if (!focused.current || ownerChangedRef.current || submitting) return;
+    if (!focused.current || ownerChangedRef.current || submitting || (editing&&!revision)) return;
     const epoch = ownerEpoch.current;
     setError('');
     let request;
@@ -143,12 +163,16 @@ export default function BirthInputScreen() {
 
     setSubmitting(true);
     try {
-      await mobileBirthServiceV1.create(request);
+      if(editing){
+        if(!revision)throw Error('BIRTH_REVISION_REQUIRED');
+        await runtime.memberSession.withMemberBearer(bearer=>runtime.apiClient.requestData({method:'POST',path:'/api/me/birth-profile/edit',bearer,body:{expectedRevisionId:revision,input:request.input}}));
+      }else await mobileBirthServiceV1.create(request);
       if (!focused.current || ownerChangedRef.current || epoch !== ownerEpoch.current) return;
       mobileHomeControllerV1.invalidate();
       router.replace('/reading');
     } catch (cause) {
       if (!focused.current || ownerChangedRef.current || epoch !== ownerEpoch.current) return;
+      if(editing){setError(cause instanceof MyeongHaApiClientErrorV1&&cause.status===409?'다른 화면에서 출생 정보가 수정되었습니다. 다시 열어 주세요.':'출생 정보를 수정하지 못했습니다. 다시 시도해 주세요.');return;}
       if (
         cause instanceof MyeongHaApiClientErrorV1 &&
         cause.kind === 'http' &&
@@ -188,6 +212,7 @@ export default function BirthInputScreen() {
     return <SafeAreaView style={styles.safeArea}><ActivityIndicator color={mobileColors.navy} /></SafeAreaView>;
   }
 
+  if(editing&&!revision&&!error)return <SafeAreaView style={styles.safeArea}><ActivityIndicator color={mobileColors.navy}/></SafeAreaView>;
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -209,7 +234,7 @@ export default function BirthInputScreen() {
 
         <View style={styles.header}>
           <Text style={styles.eyebrow}>BIRTH PROFILE</Text>
-          <MobileUiText style={styles.title}>출생정보</MobileUiText>
+          <Text style={styles.title}>{t(editing?"출생 정보 수정":"출생정보")}</Text>
           <MobileUiText style={styles.description}>
             명식을 계산하기 위한 현재 자기 출생정보를 등록합니다.
           </MobileUiText>

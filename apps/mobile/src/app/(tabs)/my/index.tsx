@@ -1,3 +1,4 @@
+import {MobileCommerceHistory} from '@/features/my/MobileCommerceHistory';
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -217,12 +218,13 @@ export default function MyScreen() {
       ) : state.birth.kind === 'empty' ? (
         <MyBirthEmptyCard />
       ) : (
-        <MyBirthCard birth={createMobileMyBirthViewV1(state.birth.birth, locale)} />
+        <MyBirthCard canEdit={currentAccount==='member'} birth={createMobileMyBirthViewV1(state.birth.birth, locale)} />
       )}
 
       {MOBILE_WITHDRAWAL_CLAIM_UI_ENABLED_V1 && currentAccount === 'member' ? (
         <MobileWithdrawalClaimPanel />
       ) : null}
+      {currentAccount==='member'&&<MobileCommerceHistory/>}
       <MyFlowCards />
       <MyPendingSettings />
     </MobileScreen>

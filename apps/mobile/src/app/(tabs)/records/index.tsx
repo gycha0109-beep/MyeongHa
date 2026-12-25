@@ -97,7 +97,7 @@ function loadingMoreForTab(tab: RecordsTabV1, snapshots: ReturnType<typeof useMo
   return snapshots[tab].status === 'loading_more';
 }
 
-export default function RecordsScreen() {
+export function LegacyRecordsScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { colors } = useMobileTheme();
   const { tab: routeTab } = useLocalSearchParams<{ tab?: string }>();
@@ -206,3 +206,6 @@ const styles = StyleSheet.create({
   loadingText: { color: mobileColors.muted, fontSize: 14 },
 });
 const staticStyles = styles;
+
+import { MobileCurrentReportLibrary } from '@/features/records/MobileCurrentReportLibrary';
+export default MobileCurrentReportLibrary;

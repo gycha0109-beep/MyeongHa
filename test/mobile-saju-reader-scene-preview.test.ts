@@ -37,6 +37,7 @@ describe('native Reader Saju preview scene admission and presentation', () => {
     expect(scene).not.toContain("router.replace('/chat')");
     expect(scene).not.toContain("router.push('/chat')");
     expect(scene).toContain("router.replace('/records?tab=readings')");
-    expect(saju).toContain('onOpenPreview=');
+    expect(saju).toContain('<MobileEditorialCatalog');
+    expect(saju).not.toContain('onOpenPreview=');
   });
 });

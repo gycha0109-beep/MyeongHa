@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   MOBILE_PUSH_ACTIVATION_BINDINGS_V1,
@@ -29,7 +30,7 @@ const completeEnv = {
 describe('Mobile Push activation readiness preflight', () => {
   it('reports the current repository as structurally valid but externally blocked without operator values', async () => {
     const report = await readMobilePushActivationReadinessV1(
-      new URL('..', import.meta.url).pathname,
+      fileURLToPath(new URL('..', import.meta.url)),
       {},
     );
 
