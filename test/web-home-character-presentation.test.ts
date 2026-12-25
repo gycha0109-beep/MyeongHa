@@ -31,6 +31,9 @@ describe('homepage character presentation', () => {
     expect(css).toContain('.mhx-character-art img');
     expect(css).toContain('object-fit:cover');
     expect(css).toContain('.mhx-topic::after');
-    expect(css).toContain('linear-gradient(0deg,var(--topic-surface)');
+    const lightFade = css.match(/\.mhx-topic::after\{[^}]+\}/)?.[0] ?? '';
+    expect(lightFade).toContain('linear-gradient(18deg,var(--topic-surface)');
+    expect(lightFade).not.toContain('radial-gradient');
+    expect(css).toContain('html[data-theme="dark"] .mhx-topic::after{background:linear-gradient(0deg,#14212afc');
   });
 });
