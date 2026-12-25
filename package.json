@@ -19,7 +19,7 @@
     "test": "vitest run && node --test scripts/character-optimization/*.test.mjs && node --test scripts/character-runtime-lab/*.test.mjs && node --test workers/cloudflare-saju-member-zero-control-core.test.mjs",
     "verify:cloudflare-db-handoff": "node scripts/operations/verify-cloudflare-db-handoff.mjs",
     "stage:cloudflare-db-credential": "node scripts/operations/stage-cloudflare-db-credential-version.mjs",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-saju-report-localization.mjs",
     "build:web": "node scripts/build-web-static.mjs && npm run build -w @myeongha/web && node scripts/build-web-commerce-disclosures.mjs",
     "start:saju-owner-test": "node scripts/local/start-approved-saju-owner-sandbox.mjs",
     "start:saju-issuer": "node scripts/local/start-approved-saju-issuers.mjs --serve",

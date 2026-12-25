@@ -20,15 +20,15 @@ function source(input:Uint8Array,changeAttempt=false){
  const r=envelope({...common,version:'saju-family-pilot-release-proof-v1',issuer:trust.release.issuer,keyId:trust.release.keyId,engineProofHash:familyPilotProofDigestV1({payloadDigest:familyPilotProofDigestV1(e.payload),signature:e.signature}),amountKrw:0,maxRecipients:1,maySell:false,mayPublish:false},FAMILY_PILOT_RELEASE_SIGNING_DOMAIN_V1,release.privateKey);
  return {preparedSourceBytes:sample,engineProof:e,releaseProof:r};
 }
-function setup(wrong=false,pdf=Buffer.from('%PDF-1.7\nfixture\n%%EOF\n'),budget=70000){
+function setup(wrong=false,pdf=Buffer.from('%PDF-1.7\nfixture\n%%EOF\n'),budget=70000,reportLocale?:'en-US'){
  const keys={getKey:async()=>({keyRef:'member-zero-key',keyBytes:new Uint8Array(32).fill(2)})};
  let count=0,calls=0,held=0;let encrypted:string|undefined;
  const job=createSajuMemberZeroIssuerJobV1({
-  claimOne:async()=>count++===0?{...lease,releaseRef:trust.releaseRef,providerBudgetMicroUsd:budget}:null,
+  claimOne:async()=>count++===0?{...lease,releaseRef:trust.releaseRef,providerBudgetMicroUsd:budget,...(reportLocale?{reportLocale}:{})}:null,
   trust,now:()=>now,fetchSignedSource:async(_,bytes)=>source(bytes,wrong),
   readExactLeasedBirth:async()=>({calendarType:'solar',birthDate:'1990-02-03',birthTime:null,timeKnown:false,isLeapMonth:null,sex:null}),
-  providerForBudget:(limit,timeoutMs)=>async({user})=>{calls++;expect(limit).toBe(70000);expect(timeoutMs).toBe(225000);expect(user).not.toContain('1990-02-03');return {sections:product.sections.map(s=>({id:s.id,summary:'먼저 순서를 잡으세요.',keyPoint:'쓴 만큼을 먼저 정리하세요.',reflectionQuestion:'최근엔 어떤 선택을 하셨나요?',paragraphs:['들어온 돈과 남은 돈을 따로 보세요.'],evidenceIds:['E1']}))};},
-  keyProvider:keys,renderPdf:async()=>pdf,
+  providerForBudget:(limit,timeoutMs)=>async({user,system})=>{calls++;if(reportLocale){expect(JSON.parse(user).reportLocale).toBe(reportLocale);expect(system).toContain('English');}expect(limit).toBe(70000);expect(timeoutMs).toBe(225000);expect(user).not.toContain('1990-02-03');return {sections:product.sections.map(s=>({id:s.id,summary:'먼저 순서를 잡으세요.',keyPoint:'쓴 만큼을 먼저 정리하세요.',reflectionQuestion:'최근엔 어떤 선택을 하셨나요?',paragraphs:['들어온 돈과 남은 돈을 따로 보세요.'],evidenceIds:['E1']}))};},
+  keyProvider:keys,renderPdf:async(_,timing)=>{expect(timing.reportLocale).toBe(reportLocale??'ko-KR');return pdf;},
   persist:async(_,x)=>{encrypted=JSON.stringify(x.encrypted);return true;},
   hold:async()=>{held++;},
  });
@@ -51,3 +51,5 @@ it('holds invalid PDF and rejects a budget beyond the hard maximum',async()=>{
  const x=setup(false,Buffer.from('not pdf'));expect(await x.job()).toBe('held');expect(x.stats.stored).toBeUndefined();
  const y=setup(false,undefined,251000);expect(await y.job()).toBe('held');expect(y.stats.calls).toBe(0);
 });
+
+it('uses the immutable English checkout language through provider and PDF rendering',async()=>{const x=setup(false,undefined,70000,'en-US');expect(await x.job()).toBe('ready');expect(x.stats.calls).toBe(1);});

@@ -5,8 +5,9 @@ import {getEditorialProductV2} from '../../../../packages/domain/src/saju-editor
 import type {NarrativeReaderSection} from '../../../../packages/api-client/src/saju-narrative-surface.js';
 import {PremiumReportReader} from './PremiumReportReader.js';
 import {directTrialHeaders,isDirectTrialPage,directTrialPageHref} from './direct-trial-access.js';
+import {reportLocaleOrKorean,type SajuReportLocale} from '../../../../packages/domain/src/saju-report-locale.js';
 
-type Report={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';sections?:NarrativeReaderSection[];pdfAvailable?:true};
+type Report={readingId:string;productId:string;phase:'queued'|'generating'|'held'|'ready';sections?:NarrativeReaderSection[];pdfAvailable?:true;reportLocale?:SajuReportLocale};
 import {DIRECT_TRIAL_PRODUCT_IDS as allowed} from '../../../../packages/domain/src/saju-direct-trial-products.js';
 const statusText={queued:'생성 대기 중',generating:'해설 생성 중',held:'생성 실패',ready:'ready'} as const;
 const actor=()=>{try{return readMemberSession()?.user?.id}catch{return undefined}};
@@ -84,7 +85,7 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
   }catch{if(actor()===owner)setNotice('다시 생성하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');}
   finally{setBusy(false)}
  };
- if(report)return <PremiumReportReader title={t(getEditorialProductV2(report.productId).title)} productId={report.productId}
+ if(report)return <PremiumReportReader title={getEditorialProductV2(report.productId).title} productId={report.productId} reportLocale={report.phase==='ready'?reportLocaleOrKorean(report.reportLocale):undefined}
   status={t(statusText[report.phase])} sections={report.sections??null} busy={busy}
   recordsHref={records}
   actions={report.phase==='ready'&&report.pdfAvailable?<button type="button" className="pr-pdf" disabled={busy} onClick={()=>void pdf()}>{t('PDF 다운로드')}</button>:

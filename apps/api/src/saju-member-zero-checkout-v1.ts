@@ -34,6 +34,7 @@ export function createSajuMemberZeroCheckoutV1(input:{
      if(profiles.length>1)throw Error('SAJU_PROFILE_INTEGRITY');
      const birth=profiles[0]?.revision;
      if(!birth||!UUID.test(birth))return {kind:'birth_required' as const};
+     if(selection.reportLocale!==undefined)await client.query("select pg_catalog.set_config('myeongha.report_locale',$1,true)",[selection.reportLocale]);
      const {rows}=await client.query<{reading_id:string;product_id:string;phase:string;amount_krw:number}>(
       input.directTrial?'select * from public.cmd_saju_direct_trial_checkout_v1($1::uuid,$2::uuid,$3::text)':
       'select * from public.cmd_saju_member_zero_checkout_v1($1::uuid,$2::uuid,$3::text)',[id,birth,selection.productId]);

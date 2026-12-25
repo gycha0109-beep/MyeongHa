@@ -50,20 +50,22 @@ export interface SajuNarrativeServiceJobReadPortV1 {
   >;
 }
 
-export type NarrativeCheckoutSelectionV1 = Readonly<{productId:string;readingId?:string;consentId?:string;chargeMode?:'zero-krw'}>;
+import {isSajuReportLocale,type SajuReportLocale} from '../../../packages/domain/src/saju-report-locale.js';
+export type NarrativeCheckoutSelectionV1 = Readonly<{productId:string;readingId?:string;consentId?:string;chargeMode?:'zero-krw';reportLocale?:SajuReportLocale}>;
 export interface NarrativeCheckoutPortV1 {
   // Server-owned order, verified payment and grant; never accept a client price or payment assertion.
   purchase(identityEvidence:unknown, selection:NarrativeCheckoutSelectionV1):Promise<Response>;
 }
 export function parseNarrativeCheckoutSelectionV1(value:unknown,directTrial=false):NarrativeCheckoutSelectionV1|null {
-  if(!isRecord(value)||Object.keys(value).some(k=>!['productId','readingId','consentId','chargeMode'].includes(k)))return null;
+  if(!isRecord(value)||Object.keys(value).some(k=>!['productId','readingId','consentId','chargeMode','reportLocale'].includes(k)))return null;
   const product=SAJU_EDITORIAL_PRODUCTS_V2.find(p=>p.id===value.productId);
   if(!product)return null;
   const reading=value.readingId,consent=value.consentId,charge=value.chargeMode;
   if(charge!==undefined&&charge!=='zero-krw')return null;
+  if(value.reportLocale!==undefined&&!isSajuReportLocale(value.reportLocale))return null;
   if(product.kind==='deep'&&!directTrial ? typeof reading!=='string'||!UUID.test(reading) : reading!==undefined)return null;
   if(product.route==='pair' ? typeof consent!=='string'||!UUID.test(consent) : consent!==undefined)return null;
-  return Object.freeze({productId:product.id,...(typeof reading==='string'?{readingId:reading}:{}),...(typeof consent==='string'?{consentId:consent}:{}),...(charge==='zero-krw'?{chargeMode:'zero-krw' as const}:{})});
+  return Object.freeze({productId:product.id,...(typeof reading==='string'?{readingId:reading}:{}),...(typeof consent==='string'?{consentId:consent}:{}),...(charge==='zero-krw'?{chargeMode:'zero-krw' as const}:{}),...(isSajuReportLocale(value.reportLocale)?{reportLocale:value.reportLocale}:{})});
 }
 export interface SajuNarrativeServiceHttpDependenciesV1 {
   readonly checkout?: NarrativeCheckoutPortV1;

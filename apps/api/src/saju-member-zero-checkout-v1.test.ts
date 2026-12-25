@@ -56,6 +56,12 @@ describe('ordinary member temporarily receives a real 0 KRW quote',()=>{
   expect(x.calls.slice(-2)).toEqual(['COMMIT','WAKE']);
   expect(r.headers.get('cache-control')).toContain('no-store');
  });
+ it('sets the selected report language only inside the authenticated checkout transaction',async()=>{
+  const x=setup({directTrial:true});const r=await x.run({productId:'wealth.base',reportLocale:'ja-JP'});
+  expect(r.status).toBe(200);
+  expect(x.query).toHaveBeenCalledWith("select pg_catalog.set_config('myeongha.report_locale',$1,true)",['ja-JP']);
+  expect(x.calls.slice(-2)).toEqual(['COMMIT','WAKE']);
+ });
  it('uses the separate trial transaction without changing ordinary checkout',async()=>{
   const x=setup({directTrial:true}); const r=await x.run({productId:'wealth.base'});
   expect(r.status).toBe(200);

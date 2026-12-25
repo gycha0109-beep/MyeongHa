@@ -30,7 +30,7 @@ export interface SajuNarrativeCatalogV1 {
 }
 
 /** Customer product selection, not a client-side payment confirmation. */
-export async function purchaseNarrativeProductV1(client:MyeongHaApiClientV1,bearer:string,selection:Readonly<{productId:string;readingId?:string;consentId?:string;chargeMode?:'zero-krw'}>):Promise<void|Readonly<{readingId:string}>>{
+export async function purchaseNarrativeProductV1(client:MyeongHaApiClientV1,bearer:string,selection:Readonly<{productId:string;readingId?:string;consentId?:string;chargeMode?:'zero-krw';reportLocale?:import('../../domain/src/saju-report-locale.js').SajuReportLocale}>):Promise<void|Readonly<{readingId:string}>>{
   const response=await client.requestData({method:'POST',path:ROUTE+'checkout',bearer,body:selection});
   if(selection.chargeMode==='zero-krw'){
     const data=requireRecord(response,'0 KRW checkout');
