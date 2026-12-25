@@ -27,34 +27,37 @@ export function MemberZeroReadingPanel({readingId}:{readingId:string}){
  const [busy,setBusy]=useState(false);
  const [refresh,setRefresh]=useState(0);
  useEffect(()=>{
-  let disposed=false,pending=false;
+  let disposed=false,pending:object|null=null;
   let owner=actor();
   const sync=()=>{
    if(disposed)return;
    const next=actor();
-   if(next!==owner){owner=next;setState(null);setNotice('');}
+   if(next!==owner){owner=next;pending=null;setState(null);setNotice('');}
    if(!owner){setNotice('로그인 후 다시 열어 주세요.');return;}
    if(pending||document.visibilityState!=='visible')return;
-   const start=owner;pending=true;
+   const start=owner;const lease={};pending=lease;
+   const current=()=>!disposed&&pending===lease&&actor()===start;
    void (async()=>{
+    let responseReceived=false;
     try{
      const bearer=await bounded(getActiveBearer());
-     if(disposed||actor()!==start)return;
-     if(bearer?.kind!=='member'){setNotice('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');return;}
+     if(!current())return;
+     if(bearer?.kind!=='member'){setState(null);setNotice('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');return;}
      const r=await fetch(url,{headers:{authorization:'Bearer '+bearer.token,...(trial?directTrialHeaders():{})},cache:'no-store',signal:AbortSignal.timeout(20000)});
-     if(disposed||actor()!==start)return;
-     if(!r.ok){setState(null);setNotice(r.status===401?'로그인 후 다시 열어 주세요.':r.status===404?'이 계정에서 열 수 있는 해설이 없습니다.':'해설 상태를 불러오지 못했습니다. 다시 확인해 주세요.');return;}
+     if(!current())return;
+     responseReceived=true;
+     if(!r.ok){if(r.status===401||r.status===403||r.status===404)setState(null);setNotice(r.status===401?'로그인 후 다시 열어 주세요.':r.status===404?'이 계정에서 열 수 있는 해설이 없습니다.':'해설 상태를 불러오지 못했습니다. 다시 확인해 주세요.');return;}
      const value=await r.json() as Report;
-     if(disposed||actor()!==start)return;
+     if(!current())return;
      if(!allowed.has(value.productId)||value.readingId!==readingId||!['queued','generating','held','ready'].includes(value.phase))throw Error('INVALID_REPORT');
      if(value.phase==='ready'&&(!Array.isArray(value.sections)||value.sections.length!==getEditorialProductV2(value.productId).sections.length))throw Error('INVALID_REPORT_SECTIONS');
      setState({owner:start,report:value});setNotice('');
-    }catch{if(!disposed&&actor()===start){setState(null);setNotice('해설 상태를 불러오지 못했습니다. 다시 확인해 주세요.');}}
-    finally{pending=false;}
+    }catch{if(current()){if(responseReceived)setState(null);setNotice('해설 상태를 불러오지 못했습니다. 다시 확인해 주세요.');}}
+    finally{if(pending===lease)pending=null;}
    })();
   };
   sync();const timer=window.setInterval(sync,7000);
-  const visibility=()=>{if(document.visibilityState==='visible')sync();else setState(null)};
+  const visibility=()=>sync();
   window.addEventListener('storage',sync);window.addEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent,sync);
   window.addEventListener('focus',sync);document.addEventListener('visibilitychange',visibility);
   return()=>{disposed=true;window.clearInterval(timer);window.removeEventListener('storage',sync);

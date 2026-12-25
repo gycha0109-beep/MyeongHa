@@ -4,7 +4,7 @@ import {describe,it,expect} from 'vitest';
 const source=readFileSync(new URL('../apps/web/src/reading/SajuPurchasePanel.tsx',import.meta.url),'utf8');
 describe('records generation polling',()=>{
  it('keeps the same owner’s loaded library while checking generation status',()=>{
-  expect(source).toContain("const quiet=background&&mode==='library'&&!!owner&&loadedOwner.current===owner");
+  expect(source).toContain("const quiet=background&&(mode==='library'||mode==='reader')&&!!owner&&loadedOwner.current===owner");
   expect(source).toContain('const n=quiet?epoch.current:++epoch.current');
   expect(source).toContain("if(!quiet){clearPersonal();setPersonal('loading')");
   expect(source).toContain('await reloadPersonal(true)');
