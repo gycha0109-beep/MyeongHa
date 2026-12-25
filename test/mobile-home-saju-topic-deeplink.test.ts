@@ -35,8 +35,8 @@ describe('mobile Home featured Saju topics link into native Saju selector', () =
       src('apps/mobile/src/features/saju/SajuPreviewReadingView.tsx'),
       src('apps/mobile/src/app/reading/scene.tsx'),
     ]);
-    expect(screen).toContain('resolveMobileHomeSajuFocusV1(requestedHomeTopic)');
-    expect(screen).toContain('focusTopicKey={homeFocusTopic}');
+    expect(screen).toContain('<MobileEditorialCatalog');
+    expect(screen).not.toContain('onOpenPreview=');
     expect(selector).toContain("state.kind === 'idle' ? focusTopicKey : state.topic.key");
     expect(selector).toContain('onPress={() => selectTopic(topic)}');
     expect(selector).not.toContain('useEffect(() => void load(');

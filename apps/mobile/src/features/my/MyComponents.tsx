@@ -288,9 +288,9 @@ export function MySectionError({
 }
 
 export function MyBirthCard({
-  birth,
+  birth,canEdit=false,
 }: {
-  birth: MobileMyBirthViewV1;
+  birth: MobileMyBirthViewV1;canEdit?:boolean;
 }) {
   const themedStyles = useMobileThemedStyles(styles);
   return (
@@ -318,9 +318,7 @@ export function MyBirthCard({
       >
         <MobileUiText style={themedStyles.primaryActionText}>내 사주 보기 →</MobileUiText>
       </Pressable>
-      <View style={themedStyles.pendingAction}>
-        <MobileUiText style={themedStyles.pendingText}>출생 정보 수정 · 준비 중</MobileUiText>
-      </View>
+      {canEdit&&<Pressable accessibilityRole="button" style={themedStyles.pendingAction} onPress={()=>router.push({pathname:"/birth",params:{edit:"1"}})}><MobileUiText style={themedStyles.pendingText}>출생 정보 수정</MobileUiText></Pressable>}
       <Text style={themedStyles.caption}>{birth.revisionLabel}</Text>
     </View>
   );

@@ -12,7 +12,8 @@ describe('mobile M3-B Saju Preview Reading structure', () => {
       'apps/mobile/src/features/saju/SajuPreviewReadingView.tsx',
     );
 
-    expect(screen).toContain('SajuPreviewReadingView');
+    expect(screen).toContain('MobileEditorialCatalog');
+    expect(screen).not.toContain('SajuPreviewReadingView');
     expect(screen).not.toContain('/api/me/saju/preview-reading');
     expect(screen).not.toContain('fetch(');
     expect(view).toContain('mobileSajuPreviewServiceV1.read');

@@ -15,9 +15,9 @@ describe('mobile premium chat and Saju presentation', () => {
     expect(hero).toContain('하루 운세나 미래를 예측한 내용이 아닙니다');
     expect(hero).not.toContain('fetch(');
     expect(hero).not.toContain('useEffect');
-    expect(screen).toContain('<SajuEditorialSummary viewModel={viewModel} />');
-    expect(screen).toContain('<SajuPreviewReadingView');
-    expect(screen).toContain('<SajuPillarGrid pillars={viewModel.pillars} />');
+    expect(screen).toContain('<MobileEditorialCatalog');
+    expect(screen).not.toContain('<SajuPreviewReadingView');
+    expect(screen).toContain('viewModel.pillars.map(p=>({...p,emphasis:false}))');
     expect(screen).toContain('loadMobileCurrentSajuV1');
   });
 

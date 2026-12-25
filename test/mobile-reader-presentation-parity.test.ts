@@ -36,14 +36,14 @@ describe('mobile Saju and Face Reader presentation parity', () => {
       source('apps/mobile/src/app/(tabs)/reading/face.tsx'),
       source('apps/mobile/src/features/reading/MobileReaderPicker.tsx'),
     ]);
-    expect(saju).toContain('<MobileReaderPicker');
-    expect(saju).toContain('vertical="saju"');
-    expect(saju).toContain('<SajuPreviewReadingView');
-    expect(saju).toContain('onOpenPreview=');
-    expect(saju).toContain("pathname: '/reading/scene'");
+    expect(saju).toContain('<MobileEditorialCatalog');
+    expect(saju).not.toContain('<MobileReaderPicker');
+    expect(saju).not.toContain('onOpenPreview=');
+    expect(saju).not.toContain("pathname: '/reading/scene'");
     expect(face).toContain('<MobileReaderPicker');
     expect(face).toContain('vertical="face"');
-    expect(face).toContain('disabled\n        style={styles.primaryDisabled}');
+    expect(face).toMatch(/disabled\s+style=\{styles\.primaryDisabled\}/u);
+    expect(face).toContain('<Redirect href="/reading" />');
     expect(picker).toContain('해석 근거와 내용은 변경되지 않습니다.');
     expect(picker).toContain('사진 분석과 Reader 풀이는 아직 열리지 않았습니다.');
     expect(picker).toContain('disabled={!available}');

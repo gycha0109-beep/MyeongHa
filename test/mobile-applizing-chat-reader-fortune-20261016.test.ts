@@ -40,7 +40,8 @@ describe('mobile chat + Reader portrait + Fortune Cookie parity', () => {
     expect(picker).toContain('style={styles.selectedPortrait}');
     expect(picker).toContain('style={styles.optionPortrait}');
     expect(face).toContain('<MobileReaderPicker');
-    expect(saju).toContain('<MobileReaderPicker');
+    expect(saju).toContain('<MobileEditorialCatalog');
+    expect(saju).not.toContain('<MobileReaderPicker');
   });
 
 

@@ -12,7 +12,8 @@ describe('premium mobile Home and character roster', () => {
   it('uses only the bundled canonical portrait resolver in the Home hero', async () => {
     const home = await read('apps/mobile/src/app/(tabs)/index.tsx');
     const hero = await read('apps/mobile/src/features/home/HomeCharacterFeature.tsx');
-    expect(home).toContain('<HomeCharacterFeature />');
+    expect(home).toContain('<MobileEditorialCatalog home />');
+    expect(home).not.toContain('<HomeCharacterFeature />');
     expect(home).toContain('<HomeTodayCard card={view.today} />');
     expect(home).toContain('<MobileFortuneCookie />');
     expect(hero).toContain("resolveMobileChatPortraitV1('seyeon')");

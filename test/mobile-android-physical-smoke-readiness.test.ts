@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import { readFile } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
@@ -37,7 +38,7 @@ const validEas = {
 describe('Mobile Android physical smoke build readiness', () => {
   it('reports the current repository as ready for a standalone no-EAS-credential APK build', async () => {
     const report = await readMobileAndroidPhysicalSmokeReadinessV1(
-      new URL('..', import.meta.url).pathname,
+      fileURLToPath(new URL('..', import.meta.url)),
     );
     expect(report).toEqual({
       ready: true,
