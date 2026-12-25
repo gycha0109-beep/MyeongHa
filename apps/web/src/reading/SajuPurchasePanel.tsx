@@ -67,6 +67,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const [checkout,setCheckout]=useState<{productId:string;readingId?:string}|null>(null);
  const [pair,setPair]=useState<NarrativePairOptions|null>(null);
  const epoch=useRef(0);
+ const readSequence=useRef(0);
  const loadedOwner=useRef<string|null>(null);
  const checkoutLock=useRef(false);
  const editorialOwned=editorialTarget?items.filter(x=>x.editorialProductId===editorialProduct?.id&&x.specialtyId===editorialTarget.specialtyId&&x.chapterId===editorialTarget.chapterId):[];
@@ -74,12 +75,13 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
  const reloadCatalog=useCallback(async()=>{setCatalogState('loading');try{setCatalog(await readSajuNarrativeCatalogV1(client()));setCatalogState('ready')}catch{setCatalog(null);setCatalogState('error')}},[]);
  const reloadPersonal=useCallback(async(background=false)=>{
   let owner:string|null|undefined;try{owner=readMemberSession()?.user?.id}catch{owner=null}
-  const quiet=background&&mode==='library'&&!!owner&&loadedOwner.current===owner;
+  const quiet=background&&(mode==='library'||mode==='reader')&&!!owner&&loadedOwner.current===owner;
   const n=quiet?epoch.current:++epoch.current;
+  const sequence=++readSequence.current;
   const clearPersonal=()=>{loadedOwner.current=null;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setSections(null);setPair(null);};
   if(!quiet){clearPersonal();setPersonal('loading');setNotice('');setBusy(false);}
   if(!owner){clearPersonal();setPersonal('login');return}
-  const current=()=>{try{return n===epoch.current&&readMemberSession()?.user?.id===owner}catch{return false}};
+  const current=()=>{try{return sequence===readSequence.current&&n===epoch.current&&readMemberSession()?.user?.id===owner}catch{return false}};
   try{
    const bearer=await getActiveBearer();if(!current())return;
    if(bearer?.kind!=='member'){clearPersonal();setPersonal('login');return}
@@ -95,15 +97,16 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
    setLibraryComplete('value' in libraryResult&&'value' in ordersResult&&ordersResult.value.available);
    loadedOwner.current=owner;setItems(library);setBirth(profile);setPair(pairOptions);setPersonal('ready');
    const item=library.find(x=>x.readingId===readingId&&x.specialtyId===specialty&&x.chapterId===chapter);
-   if(mode==='reader'&&item?.status==='ready'){
+   if(mode==='reader'&&item?.status==='ready'&&!item.retention?.expired){
     try{const content=await readSajuNarrativeArtifactV1(api,bearer.token,item.readingId,item.specialtyId,narrativeTarget(item.chapterId));if(current())setSections(narrativeRehearsal.enabled?narrativeRehearsal.project(content,item):projectNarrativeReader(content,item))}
-    catch(e){if(current())setNotice(denied(e)?"열람 권한을 확인할 수 없습니다.":"해설을 불러오지 못했습니다.")}
-   }
+    catch(e){if(current()){if(denied(e))setSections(null);setNotice(denied(e)?"열람 권한을 확인할 수 없습니다.":"해설을 불러오지 못했습니다.")}}
+   }else if(mode==='reader')setSections(null);
   }catch(e){if(current()&&(!quiet||denied(e))){clearPersonal();setPersonal(denied(e)?'login':'error');}}
  },[mode,readingId,specialty,chapter]);
  useEffect(()=>{void reloadCatalog();const cb=()=>setLocale(getUiLocale());document.addEventListener('myeongha:localechange',cb);return()=>document.removeEventListener('myeongha:localechange',cb)},[reloadCatalog]);
  useEffect(()=>bindPersonalReadLifecycle({
   reload:reloadPersonal,clear:()=>{epoch.current++;loadedOwner.current=null;setLibraryComplete(false);setItems([]);setMemberOrders([]);setBirth(null);setPair(null);setSections(null);setPersonal('loading')},
+  ...(mode==='library'||mode==='reader'?{foregroundOwner:()=>readMemberSession()?.user?.id??null}:{}),
   currentKey:()=>{const current=readMemberSession();return current?.user?.id?current.user.id+':'+current.accessToken:null},
   authEvent:PRODUCT_AUTH_STORAGE_V1.changedEvent,storageKey:PRODUCT_AUTH_STORAGE_V1.memberSession,
  }),[reloadPersonal]);
