@@ -31,7 +31,7 @@ export function TrialCheckoutPanel({product}:{product:EditorialProductV2}){
   if(lock.current||!state.birth||!baseReady)return;
   const owner=readMemberSession()?.user?.id;if(!owner)return;lock.current=true;setBusy(true);setNotice('');
   try{const b=await getActiveBearer();if(b?.kind!=='member'||readMemberSession()?.user?.id!==owner)throw Error();
-   const r=await fetch('/api/saju/trial/checkout',{method:'POST',headers:{Authorization:'Bearer '+b.token,'Content-Type':'application/json',...directTrialHeaders()},body:JSON.stringify({productId:product.id}),cache:'no-store',signal:AbortSignal.timeout(30000)});
+   const r=await fetch('/api/saju/trial/checkout',{method:'POST',headers:{Authorization:'Bearer '+b.token,'Content-Type':'application/json',...directTrialHeaders()},body:JSON.stringify({productId:product.id,reportLocale:locale}),cache:'no-store',signal:AbortSignal.timeout(30000)});
    const data=await r.json();
    if(r.status===409&&data?.error==='BIRTH_PROFILE_REQUIRED'){location.assign('birth.html?trial=1');return;}
    if(!r.ok||data?.data?.productId!==product.id||data?.data?.amountKrw!==0||!isMemberOrderReadingId(data?.data?.readingId))throw Error();

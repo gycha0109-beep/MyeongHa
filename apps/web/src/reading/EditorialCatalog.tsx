@@ -44,7 +44,7 @@ function Card({product:p,locale,additional=[],direct=false,trialProducts=[]}:{pr
     const bearer=await getActiveBearer();
     if(bearer?.kind!=='member'||readMemberSession()?.user?.id!==owner)return;
     const response=await fetch(trial?'/api/saju/trial/checkout':'/api/saju/narrative/checkout',{method:'POST',credentials:trial?'same-origin':'omit',cache:'no-store',
-      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json',...(trial?directTrialHeaders():{})},body:JSON.stringify({productId:p.id})});
+      headers:{Authorization:'Bearer '+bearer.token,'Content-Type':'application/json',...(trial?directTrialHeaders():{})},body:JSON.stringify({productId:p.id,reportLocale:locale})});
     const body=await response.json();
     if(readMemberSession()?.user?.id!==owner)return;
     if(response.status===409&&body?.error==='BIRTH_PROFILE_REQUIRED'){window.location.assign(trial?'birth.html?trial=1':'birth.html');return;}

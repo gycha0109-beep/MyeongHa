@@ -22,6 +22,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/package.json ./
 COPY --from=build /app/dist/ ./dist/
+COPY --from=build /app/apps/web/ui-i18n-saju-editorial-copy-v1.js ./dist/apps/web/ui-i18n-saju-editorial-copy-v1.js
 COPY --from=build /app/node_modules/ ./node_modules/
 COPY --from=build /app/apps/api/assets/reading-pdf/ ./apps/api/assets/reading-pdf/
 COPY --from=build /app/scripts/operations/run-production-member-zero-job-v1.mjs ./scripts/operations/

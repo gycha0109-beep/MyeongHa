@@ -4,11 +4,12 @@ import {admitCustomerEditorialOutput,editorialFormatOnlySystem,writeAdmittedCust
 import {verifyFamilyPilotPreparedSourceV1,type FamilyPilotSourceTrustV1,type FamilyPilotExactLeaseV1} from './saju-family-pilot-prepared-proof-v1.js';
 import {expertV11Digest} from './saju-expert-v11-service-adapter.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import {reportLocaleOrKorean,SAJU_REPORT_LANGUAGE,type SajuReportLocale} from '../../../packages/domain/src/saju-report-locale.js';
 
 type FamilyPilotLease=Omit<FamilyPilotExactLeaseV1,'sourceRequestHash'>;
 type Prompt=ReturnType<typeof prepareCustomerEditorialPrompt>;
 export type Birth=Readonly<{calendarType:'solar'|'lunar';birthDate:string;birthTime:string|null;timeKnown:boolean;isLeapMonth:boolean|null;sex:'male'|'female'|'unspecified'|null}>;
-export type JobLease=FamilyPilotLease&Readonly<{releaseRef:string;providerBudgetMicroUsd:number}>;
+export type JobLease=FamilyPilotLease&Readonly<{releaseRef:string;providerBudgetMicroUsd:number;reportLocale?:SajuReportLocale}>;
 type SourceRequest=Readonly<{version:'family-pilot-source-request-v1';lease:FamilyPilotLease;birth:Birth;referenceAt:string;period:Readonly<{startMonth:Readonly<{year:number;month:number}>;monthCount:12}>}>;
 type SourceProof=Readonly<{preparedSourceBytes:Uint8Array;engineProof:unknown;releaseProof:unknown}>;
 const idPattern=/^E[1-9]\d*$/u;
@@ -38,6 +39,16 @@ export function readMemberZeroCheckoutPromptV1(bytes:Uint8Array,lease:FamilyPilo
  return {system,user:wire.user,promptHash:expertV11Digest({system,user:wire.user}),allowed,references,evidenceMetrics:undefined};
 }
 
+/** The signed evidence is unchanged; only the customer-facing prose language
+ * is selected from the order's immutable, allowlisted locale. */
+export function localizeMemberZeroPromptV1(prompt:Prompt,locale:SajuReportLocale):Prompt{
+ if(locale==='ko-KR')return prompt;
+ const language=SAJU_REPORT_LANGUAGE[locale];
+ const system=prompt.system.replaceAll('자연스러운 한국어로',`${language}로`)+'\n\nOUTPUT LANGUAGE: Write all customer-facing prose (summary, keyPoint, reflectionQuestion, paragraphs, basis, and monthly reading values) in natural '+language+' exclusively. This supersedes any earlier instruction to write the output in Korean. Retain all JSON keys, section IDs, evidence IDs, month identifiers and the exact signed factual evidence. Preserve the character voice and analysis; do not invent new facts or change the interpretation. Use the appropriate local wording for technical terms without copying Korean prose.';
+ const user=JSON.stringify({...JSON.parse(prompt.user),reportLocale:locale});
+ return {...prompt,system,user,promptHash:expertV11Digest({system,user})};
+}
+
 
 /** Composition for a distinct operator-scoped runner. The browser calls only
  * checkout. It cannot select a subject, release, provider, cost, or signing key. */
@@ -48,7 +59,7 @@ export function createSajuMemberZeroIssuerJobV1(input:{
   // Configure independently of the old single-subject QA signer.
   trust:Omit<FamilyPilotSourceTrustV1,'releaseRef'>;
   providerForBudget(budgetMicroUsd:number,timeoutMs:number,captureRaw:(raw:string)=>void):CustomerEditorialProvider;
-  renderPdf(report:ReturnType<typeof admitCustomerEditorialOutput>,timing:{issuedAt:string;referenceAt:string;period:SourceRequest['period']}):Promise<Uint8Array>;
+  renderPdf(report:ReturnType<typeof admitCustomerEditorialOutput>,timing:{issuedAt:string;referenceAt:string;period:SourceRequest['period'];reportLocale:SajuReportLocale}):Promise<Uint8Array>;
   keyProvider:SajuNarrativeArtifactKeyProviderV1;
   persist(lease:JobLease,sealed:{sourceHash:string;encrypted:Awaited<ReturnType<typeof encryptSajuNarrativeArtifactBodyV1>>}):Promise<boolean>;
   hold(lease:JobLease):Promise<void>;
@@ -76,7 +87,8 @@ export function createSajuMemberZeroIssuerJobV1(input:{
     lease:{...lease,sourceRequestHash},nowMs:input.now()});
    requireValue(authority&&authority.expiresAtMs-input.now()>=150000);
    stage='prompt';
-   const prompt=readMemberZeroCheckoutPromptV1(bundle.preparedSourceBytes,lease);
+   const reportLocale=reportLocaleOrKorean(job.reportLocale);
+   const prompt=localizeMemberZeroPromptV1(readMemberZeroCheckoutPromptV1(bundle.preparedSourceBytes,lease),reportLocale);
    const privateFields=/"(?:birthDate|birthTime|dateOfBirth|birthRevisionId|birthplace|personRef|subjectId)"\s*:/iu;
    requireValue(![prompt.user,prompt.system].some(text=>privateFields.test(text)||text.includes(birth.birthDate)));
    stage='writer';
@@ -87,13 +99,13 @@ export function createSajuMemberZeroIssuerJobV1(input:{
    const report=await writeAdmittedCustomerEditorialManuscript({productId,source:{sourceHash}},prompt,provider,0);
    stage='pdf';
    const issuedAt=new Date(input.now()).toISOString();
-   const pdf=Buffer.from(await input.renderPdf(report,{issuedAt,referenceAt:request.referenceAt,period:request.period}));
+   const pdf=Buffer.from(await input.renderPdf(report,{issuedAt,referenceAt:request.referenceAt,period:request.period,reportLocale}));
    requireValue(pdf.length>=12&&pdf.length<=650000&&pdf.subarray(0,5).toString()==='%PDF-'&&pdf.subarray(-128).includes(Buffer.from('%%EOF')));
    requireValue(input.now()<authority.expiresAtMs);
    stage='archive';
    const encrypted=await encryptSajuNarrativeArtifactBodyV1({identity:{
     subjectId,readingId,artifactId:readingId,originatingGrantId:readingId,target:{kind:'base'},sourcePayloadHash:sourceHash,editionRef:'member-zero-v1:'+productId,
-   },plaintext:JSON.stringify({version:'member-zero-report-pdf-v1',sections:report.sections,pdfBase64:pdf.toString('base64')}),keyProvider:input.keyProvider});
+   },plaintext:JSON.stringify({version:'member-zero-report-pdf-v1',reportLocale,sections:report.sections,pdfBase64:pdf.toString('base64')}),keyProvider:input.keyProvider});
    requireValue(await input.persist(job,{sourceHash,encrypted}));
    return 'ready';
   }catch(error){

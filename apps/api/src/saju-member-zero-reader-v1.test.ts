@@ -6,9 +6,9 @@ const ids=(i:number)=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 const product='wealth.base',reading=ids(4),owner=ids(2),source='b'.repeat(64);
 const keyProvider={getKey:vi.fn(async()=>({keyRef:'member-zero-test',keyBytes:Buffer.alloc(32,8)}))};
 const pdf=Buffer.from('%PDF-1.7\nfixture\n%%EOF\n');
-async function setup(actor=owner, rowVisible=true){
- const plain={version:'member-zero-report-pdf-v1',pdfBase64:pdf.toString('base64'),
-  sections:getEditorialProductV2(product).sections.map(s=>({id:s.id,title:s.title,paragraphs:['확인용 문장.'],evidenceIds:['E1']}))};
+async function setup(actor=owner, rowVisible=true,reportLocale?:string){
+ const plain={version:'member-zero-report-pdf-v1',...(reportLocale?{reportLocale}:{}),pdfBase64:pdf.toString('base64'),
+  sections:getEditorialProductV2(product).sections.map(s=>({id:s.id,title:s.title,paragraphs:[reportLocale==='en-US'?'Your original English reading.':'확인용 문장.'],evidenceIds:['E1']}))};
  const artifact=await encryptSajuNarrativeArtifactBodyV1({
   identity:{subjectId:owner,readingId:reading,artifactId:reading,originatingGrantId:reading,target:{kind:'base'},
    sourcePayloadHash:source,editionRef:'member-zero-v1:'+product},
@@ -38,9 +38,12 @@ describe('ordinary 0 KRW order reopens the original report and PDF only for its 
  });
  it('renders the stored owner report and PDF from the same sealed artifact',async()=>{
   const f=await setup();const a=await f.read();expect(a.status).toBe(200);const v=await a.json();
-  expect(v.pdfAvailable).toBe(true);expect(v.sections.length).toBe(8);expect(v.sections[0].evidenceIds).toBeUndefined();
+  expect(v.pdfAvailable).toBe(true);expect(v.reportLocale).toBe('ko-KR');expect(v.sections.length).toBe(8);expect(v.sections[0].evidenceIds).toBeUndefined();
   const b=await f.read(true);expect(b.headers.get('content-type')).toBe('application/pdf');
   expect(Buffer.from(await b.arrayBuffer())).toEqual(pdf);
+ });
+ it('reopens the original English report regardless of the reader UI language',async()=>{
+  const f=await setup(owner,true,'en-US');const r=await f.read();expect(r.status).toBe(200);const v=await r.json();expect(v.reportLocale).toBe('en-US');expect(v.sections[0].paragraphs).toEqual(['Your original English reading.']);
  });
  it('denies unsigned and unrelated accounts without opening their artifact',async()=>{
   const a=await setup(ids(3),false);

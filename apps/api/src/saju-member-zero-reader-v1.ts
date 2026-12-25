@@ -3,6 +3,7 @@ import {executePostgresSubjectTransactionV1,type PostgresSubjectPoolV1} from './
 import {decryptSajuNarrativeArtifactBodyV1,type SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 import type {SajuNarrativeServiceIdentityVerifierV1} from './saju-narrative-service-http-v1.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import {isSajuReportLocale,reportLocaleOrKorean} from '../../../packages/domain/src/saju-report-locale.js';
 
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const products=DIRECT_TRIAL_PRODUCT_IDS;
@@ -57,7 +58,7 @@ export function createSajuMemberZeroReaderV1(ctx:{
    const body=JSON.parse(await decryptSajuNarrativeArtifactBodyV1({identity:key,encrypted:sealed,keyProvider:ctx.keyProvider}));
    const expected=getEditorialProductV2(row.product_id).sections;
    if(body.version!=='member-zero-report-pdf-v1'||!Array.isArray(body.sections)||body.sections.length!==expected.length||
-    typeof body.pdfBase64!=='string')throw Error('SAJU_MEMBER_ZERO_READER_PAYLOAD');
+    typeof body.pdfBase64!=='string'||(body.reportLocale!==undefined&&!isSajuReportLocale(body.reportLocale)))throw Error('SAJU_MEMBER_ZERO_READER_PAYLOAD');
    const pdf=Buffer.from(body.pdfBase64,'base64');
    if(pdf.length<12||pdf.length>1_000_000||pdf.subarray(0,5).toString()!=='%PDF-'||
     !pdf.subarray(-128).includes(Buffer.from('%%EOF')))throw Error('SAJU_MEMBER_ZERO_READER_PDF');
@@ -70,7 +71,7 @@ export function createSajuMemberZeroReaderV1(ctx:{
     return {id:x.id,title:x.title,paragraphs:x.paragraphs,...Object.fromEntries(
      ['summary','keyPoint','reflectionQuestion','basis'].filter(k=>typeof x[k]==='string'&&x[k].trim()).map(k=>[k,x[k]]))};
    });
-   return reply(200,{productId:row.product_id,readingId,phase:'ready',sections,pdfAvailable:true});
+   return reply(200,{productId:row.product_id,readingId,phase:'ready',reportLocale:reportLocaleOrKorean(body.reportLocale),sections,pdfAvailable:true});
   }catch{return reply(503,{error:'READING_UNAVAILABLE'});}
  };
 }

@@ -161,7 +161,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
     const currentBase=before.find(x=>x.readingId===base.readingId&&x.specialtyId===base.specialtyId&&x.chapterId===null&&x.jobId===base.jobId);
     if(!currentBase||currentBase.status!=='ready'||currentBase.retention?.expired)throw Error('BASE_READING_NOT_AVAILABLE');
     let owned=findOwnedDeepReading(before,base,productId);
-    if(!owned){await purchaseNarrativeProductV1(api,bearer.token,{productId,readingId:base.readingId});confirmed=true;}
+    if(!owned){await purchaseNarrativeProductV1(api,bearer.token,{productId,readingId:base.readingId,reportLocale:locale});confirmed=true;}
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
     if(!owned)owned=findOwnedDeepReading(await readNarrativeLibrary(api,bearer.token),base,productId);
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
@@ -169,7 +169,7 @@ export function SajuPurchasePanel({mode,productId,compact=false}: {mode:'detail'
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true)await startConfirmedReading([owned],()=>true,()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));
      if(n===epoch.current&&readMemberSession()?.user?.id===owner)window.location.assign(ownedDeepReaderHref(owned));return;
    }
-   const receipt=await purchaseNarrativeProductV1(api,bearer.token,{productId,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
+   const receipt=await purchaseNarrativeProductV1(api,bearer.token,{productId,reportLocale:locale,...(reading?{readingId:reading}:{}),...(zero?{chargeMode:'zero-krw' as const}:{})});confirmed=true;setCheckout(null);
     if(n!==epoch.current||readMemberSession()?.user?.id!==owner)return;
     if(zero&&receipt){window.location.assign(memberOrderReadingHref(receipt.readingId));return;}
     if(narrativeRehearsal.enabled||catalog?.release.officialIssuanceEnabled===true){const rows=await readNarrativeLibrary(api,bearer.token);await startConfirmedReading(rows,x=>x.editorialProductId===productId&&(!reading||x.readingId===reading),()=>n===epoch.current&&readMemberSession()?.user?.id===owner,item=>requestSajuNarrativeGenerationV1(api,bearer.token,{readingId:item.readingId,specialtyId:item.specialtyId,target:narrativeTarget(item.chapterId),requestIdempotencyKey:narrativeGenerationKey(item)}));}

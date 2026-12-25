@@ -1,4 +1,5 @@
 import type { CustomerEditorialProvider } from './saju-customer-editorial-writer-v1.js';
+import {localizedReportMonth,reportLocaleOrKorean} from '../../../packages/domain/src/saju-report-locale.js';
 
 export const CUSTOMER_EDITORIAL_MODEL='deepseek/deepseek-v4.1-flash-1017';
 const CONTEXT_LIMIT=1048576;
@@ -54,7 +55,8 @@ export function normalizeEditorialProviderOutput(user:string,raw:unknown):unknow
   }
   return {...unchanged,id,paragraphs:[...unchanged.paragraphs,...monthOutline.map(month=>{
    const body=monthMap.get(month)?.join('\n\n');
-   return body?month+' — '+body:month;
+   const title=localizedReportMonth(month,reportLocaleOrKorean(req.reportLocale));
+   return body?title+' — '+body:title;
   })]};
  })};
 }

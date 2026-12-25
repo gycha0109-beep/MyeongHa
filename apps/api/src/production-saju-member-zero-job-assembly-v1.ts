@@ -1,6 +1,8 @@
 import {DIRECT_TRIAL_PRODUCT_IDS} from '../../../packages/domain/src/saju-direct-trial-products.js';
 import {renderPersonalReadingPdf} from './saju-personal-reading-pdf.js';
 import {getEditorialProductV2} from '../../../packages/domain/src/saju-editorial-products-v2.js';
+import {isSajuReportLocale,type SajuReportLocale} from '../../../packages/domain/src/saju-report-locale.js';
+import {reportText,reportPeriod} from './saju-report-localization.js';
 import type {PostgresTransactionQueryV1} from './postgres-subject-execution.js';
 import type {SajuNarrativeArtifactKeyProviderV1} from './saju-narrative-artifact-crypto-v1.js';
 import {createProductionMemberZeroEditorialProviderV1} from './saju-customer-editorial-openrouter-v1.js';
@@ -39,12 +41,12 @@ export function assembleProductionMemberZeroJobV1(input:{
  return createSajuMemberZeroIssuerJobV1({trust:input.trust,keyProvider:input.artifactKeys,now:Date.now,
   claimOne:()=>input.executeIssuer(async db=>{
    const {rows}=await db.query<{subject_id:string;reading_id:string;attempt_id:string;birth_revision_id:string;product_id:string;
-    release_ref:string;provider_budget_micro_usd:number}>('select * from public.internal_saju_member_zero_claim_v1()');
+    release_ref:string;provider_budget_micro_usd:number;report_locale:SajuReportLocale}>('select * from public.internal_saju_member_zero_claim_v2()');
    need(rows.length<=1);
    const r=rows[0];if(!r)return null;
-   const productId=r.product_id;need(DIRECT_TRIAL_PRODUCT_IDS.has(productId));
+   const productId=r.product_id;need(DIRECT_TRIAL_PRODUCT_IDS.has(productId)&&isSajuReportLocale(r.report_locale));
    return {subjectId:r.subject_id,readingId:r.reading_id,attemptId:r.attempt_id,birthRevisionId:r.birth_revision_id,
-    productId,releaseRef:r.release_ref,providerBudgetMicroUsd:r.provider_budget_micro_usd};
+    productId,releaseRef:r.release_ref,providerBudgetMicroUsd:r.provider_budget_micro_usd,reportLocale:r.report_locale};
   }),
   readExactLeasedBirth:l=>input.executeIssuer(async db=>{
    const {rows}=await db.query<{calendar_type:Birth['calendarType'];birth_date:string;birth_time:string|null;time_known:boolean;
@@ -76,11 +78,11 @@ export function assembleProductionMemberZeroJobV1(input:{
    need(preparedSourceBytes.length<=FAMILY_PILOT_PREPARED_SOURCE_MAX_BYTES_V1&&preparedSourceBytes.toString('base64')===envelope.preparedSourceBase64);
    return {preparedSourceBytes,engineProof:envelope.engineProof,releaseProof:envelope.releaseProof};
   },
-  async renderPdf(report,{issuedAt,referenceAt,period}){
+  async renderPdf(report,{issuedAt,referenceAt,period,reportLocale}){
    const {year,month}=period.startMonth,end=new Date(Date.UTC(year,month+10,1));
    const character: string|undefined=({baekheon:'백헌',taegyeom:'태겸',yeoul:'여울',mira:'미라',seyeon:'세연',rahyeon:'라현',doyun:'도윤',seorin:'서린',yunho:'윤호'} as Record<string,string>)[report.character];need(character);
-   return renderPersonalReadingPdf({title:getEditorialProductV2(report.productId).title,character,issuedAt,referenceAt,
-    periodLabel:year+'년 '+month+'월 ~ '+end.getUTCFullYear()+'년 '+(end.getUTCMonth()+1)+'월',preview:false,sections:report.sections},font);
+   return renderPersonalReadingPdf({title:reportText(getEditorialProductV2(report.productId).title,reportLocale),character,issuedAt,referenceAt,reportLocale,
+    periodLabel:reportPeriod(year,month,end.getUTCFullYear(),end.getUTCMonth()+1,reportLocale),preview:false,sections:report.sections.map(s=>({...s,title:reportText(s.title,reportLocale)}))},font);
   },
   observeFailure:(stage,code)=>console.warn(JSON.stringify({event:'member-zero-issue-failure',stage,code})),
   providerForBudget:(budgetMicroUsd,timeoutMs,captureRaw)=>createProductionMemberZeroEditorialProviderV1({apiKey:input.dedicatedEditorialApiKey,timeoutMs,
