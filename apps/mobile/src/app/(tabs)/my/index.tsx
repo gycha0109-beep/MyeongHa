@@ -8,7 +8,7 @@ import {
   MyBirthEmptyCard,
   MyFlowCards,
   MyMemberAuthCard,
-  MyPendingSettings,
+  MySettings,
   MyProfileCard,
   MySectionError,
 } from '@/features/my/MyComponents';
@@ -30,6 +30,7 @@ import { MobileUiText } from '@/ui/MobileUiText';
 import { mobileColors } from '@/ui/mobile-colors';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobileTheme } from '@/ui/mobile-theme';
+import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
 import { useMobilePullRefreshV1 } from '@/ui/use-mobile-pull-refresh';
 
 export default function MyScreen() {
@@ -144,11 +145,11 @@ export default function MyScreen() {
 
   return (
     <MobileScreen
-      eyebrow="MY MYEONGHA"
-      title={t('마이')}
+      eyebrow="MY PAGE"
+      title={syncedMobileCopy('마이페이지',locale)}
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}
-      description={t('나의 계정과 이야기, 설정을 살펴보세요.')}
+      description={syncedMobileCopy('내 계정과 이용 정보를 관리합니다.',locale)}
     >
       <MyEditorialWelcome account={currentAccount} />
       <MyMemberAuthCard
@@ -205,6 +206,12 @@ export default function MyScreen() {
         <MyProfileCard profile={createMobileMyProfileViewV1(state.profile.profile)} />
       )}
 
+      <View style={{gap:10}}>
+        <Text style={{color:colors.ink,fontWeight:'700',fontSize:19}}>{syncedMobileCopy('구매 내역 · 내 이용권',locale)}</Text>
+        <Text style={{color:colors.muted,fontSize:13}}>{syncedMobileCopy('결제한 상품과 보유 이용권을 확인합니다.',locale)}</Text>
+        {currentAccount==='member'?<MobileCommerceHistory/>:<Text style={{color:colors.muted,fontSize:13}}>{syncedMobileCopy('로그인 후 구매 내역과 이용권을 확인하세요.',locale)}</Text>}
+      </View>
+      <Text style={{color:colors.ink,fontWeight:'700',fontSize:19}}>{syncedMobileCopy('출생 정보',locale)}</Text>
       {state.birth.kind === 'loading' ? (
         <View style={styles.loadingCard}>
           <ActivityIndicator color={colors.navy} />
@@ -224,9 +231,8 @@ export default function MyScreen() {
       {MOBILE_WITHDRAWAL_CLAIM_UI_ENABLED_V1 && currentAccount === 'member' ? (
         <MobileWithdrawalClaimPanel />
       ) : null}
-      {currentAccount==='member'&&<MobileCommerceHistory/>}
+      <MySettings />
       <MyFlowCards />
-      <MyPendingSettings />
     </MobileScreen>
   );
 }

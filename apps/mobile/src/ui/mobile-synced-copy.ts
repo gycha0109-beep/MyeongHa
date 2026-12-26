@@ -1,6 +1,19 @@
 import {SAJU_EDITORIAL_COPY_V1} from '../../../web/ui-i18n-saju-editorial-copy-v1.js';
 import {translateMobileUiCopy,type MobileUiLocale} from './mobile-ui-copy.js';
 const copy:Record<string,readonly [string,string,string,string]>={
+ "이미 발급받은 해설서는 보관함에서 확인하세요.":["Find your issued reports in the reading library.","発行済みの鑑定書はライブラリでご確認ください。","已签发的解读报告可在收藏夹中查看。","已簽發的解讀報告可在收藏夾中查看。"],
+ "마이페이지":["My page", "マイページ", "我的页面", "我的頁面"],
+ "내 계정과 이용 정보를 관리합니다.":["Manage your account and service information.", "アカウントと利用情報を管理します。", "管理您的账户及服务信息。", "管理您的帳戶及服務資訊。"],
+ "구매 내역 · 내 이용권":["Purchases & passes", "購入履歴・利用券", "购买记录・使用券", "購買紀錄・使用券"],
+ "결제한 상품과 보유 이용권을 확인합니다.":["Review purchases and your active passes.", "購入した商品と保有する利用券を確認します。", "查看已购商品与持有的使用券。", "查看已購商品與持有的使用券。"],
+ "로그인 후 구매 내역과 이용권을 확인하세요.":["Sign in to view purchases and passes.", "ログインして購入履歴と利用券を確認してください。", "登录后查看购买记录与使用券。", "登入後查看購買紀錄與使用券。"],
+ "출생 정보":["Birth details", "出生情報", "出生信息", "出生資訊"],
+ "설정":["Settings", "設定", "设置", "設定"],
+ "화면 및 언어":["Display & language", "画面と言語", "显示与语言", "顯示與語言"],
+ "테마 · 언어 설정":["Theme and language preferences", "テーマ・言語設定", "主题与语言设置", "主題與語言設定"],
+ "문의":["Contact", "お問い合わせ", "联系我们", "聯絡我們"],
+ "관리자에게 문의하기":["Contact customer support", "サポートへ問い合わせる", "联系客户支持", "聯絡客戶支援"],
+ "문의 페이지를 열 수 없습니다.":["Unable to open the contact page.", "お問い合わせページを開けません。", "无法打开联系页面。", "無法開啟聯絡頁面。"],
  "사업의 가능성과 운영, 적합한 시기와 확장 방향":["Business potential, management, timing and growth", "事業の可能性、運営、時期と拡大の方向性", "事业潜力、经营、时机与扩展方向", "事業潛力、經營、時機與擴展方向"],
  "학습 성향과 진로 선택, 학업의 성장 방향":["Learning style, academic choices and growth", "学習傾向と進路選択、学びの成長方向", "学习倾向、升学选择与成长方向", "學習傾向、升學選擇與成長方向"],
  "배우자와의 인연, 결혼의 흐름과 부부관계":["Spouse connections, marriage and partnership", "配偶者との縁、結婚の流れと夫婦関係", "伴侣缘分、婚姻走势与夫妻关系", "伴侶緣分、婚姻走勢與夫妻關係"],

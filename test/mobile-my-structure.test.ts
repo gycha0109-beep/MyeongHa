@@ -67,15 +67,17 @@ describe('mobile M4-C My structure', () => {
     expect(screen).not.toContain('fetch(');
   });
 
-  it('keeps unavailable settings as non-Pressable information rows', async () => {
+  it('replaces unavailable placeholders with working appearance and support controls', async () => {
     const components = await readRepoFile('apps/mobile/src/features/my/MyComponents.tsx');
     const pendingBlock = components.slice(
-      components.indexOf('export function MyPendingSettings'),
+      components.indexOf('export function MySettings'),
       components.indexOf('const styles'),
     );
-    expect(pendingBlock).toContain('준비 중');
-    expect(pendingBlock).not.toContain('<Pressable');
-    expect(pendingBlock).not.toContain('onPress=');
+    expect(pendingBlock).not.toContain('준비 중');
+    expect(pendingBlock).toContain('<MyThemeSelector />');
+    expect(pendingBlock).toContain('<MyLocaleSelector />');
+    expect(pendingBlock).toContain("MOBILE_PRODUCTION_API_ORIGIN_V1+'/contact.html'");
+    expect(pendingBlock).not.toContain('pendingSettings');
   });
 
   it('exposes only working navigation cards for current mobile routes', async () => {
