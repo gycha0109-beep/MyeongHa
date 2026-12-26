@@ -22,6 +22,25 @@ export function clearSajuTabChart(storage = undefined) {
   try { (storage ?? globalThis.sessionStorage)?.removeItem(KEY); } catch { /* Optional presentation cache. */ }
 }
 
+// An opaque same-origin marker tells other tabs a birth profile changed. No
+// birth details, account IDs or tokens are stored in this shared marker.
+export const SAJU_BIRTH_REVISION_CHANGE_KEY_V1 = 'myeongha.sajuBirthRevisionChanged.v1';
+export const SAJU_BIRTH_REVISION_CHANGE_EVENT_V1 = 'myeongha:saju-birth-revision-changed';
+
+export function readSajuBirthChangeTokenV1() {
+  try { return globalThis.localStorage ? globalThis.localStorage.getItem(SAJU_BIRTH_REVISION_CHANGE_KEY_V1) : undefined; }
+  catch { return undefined; }
+}
+
+export function invalidateSajuBirthRevisionV1() {
+  clearSajuTabChart();
+  try {
+    globalThis.localStorage?.setItem(SAJU_BIRTH_REVISION_CHANGE_KEY_V1,
+      globalThis.crypto?.randomUUID?.() ?? (Date.now() + ':' + Math.random()));
+  } catch { /* Optional cross-tab invalidation; persistent fortune cache is disabled without this storage. */ }
+  try { globalThis.dispatchEvent?.(new Event(SAJU_BIRTH_REVISION_CHANGE_EVENT_V1)); } catch { /* Optional presentation signal. */ }
+}
+
 function isMatchingChart(profile, calculation) {
   return Boolean(matchCurrentSajuBirthProfileV1(profile, calculation) &&
     profile.profileKind === 'self' && profile.archivedAt === null &&

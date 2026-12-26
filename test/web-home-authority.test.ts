@@ -41,7 +41,11 @@ describe('web Home authority boundary', () => {
   it('discloses currently available preview scope without inventing monthly or daily interpretations', () => {
     expect(homeSource).toContain('className="mhx-sale-status">판매 준비 중');
     expect(homeSource).toContain('판매 준비 중 · 구성 살펴보기');
-    expect(page).toContain('공식 사주 운세와는 별개입니다.');
+    const zodiac = readFileSync(join(webRoot, 'src', 'home', 'DailyZodiac.tsx'), 'utf8');
+    expect(page).toContain('dailyZodiacUiV1(locale).title');
+    expect(zodiac).toContain('개인 사주 해설과는 별개의 전통적 참고 운세입니다.');
+    expect(zodiac).toContain('isDailyZodiacReadyCurrentV1');
+    expect(zodiac).toContain('dailyZodiacFortuneV1(state.branch');
     expect(homeSource).not.toContain('href="reading-detail.html?scope=month"');
     expect(homeSource).not.toContain('오늘의 흐름은 사주 화면에서 직접 펼쳐볼 수 있습니다.');
     expect(homeSource).not.toContain('좋은 흐름을 만듭니다');

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { clearSajuTabChart, readSajuTabChart, writeSajuTabChart } from '../apps/web/saju-tab-chart-cache.js';
+import { clearSajuTabChart, invalidateSajuBirthRevisionV1, readSajuBirthChangeTokenV1, readSajuTabChart, SAJU_BIRTH_REVISION_CHANGE_EVENT_V1, SAJU_BIRTH_REVISION_CHANGE_KEY_V1, writeSajuTabChart } from '../apps/web/saju-tab-chart-cache.js';
 import { matchCurrentSajuBirthProfileV1 } from '../apps/web/saju-current-birth-authority.js';
 
 const now = Date.now(), release = 'engine-a';
@@ -97,4 +97,28 @@ describe('same-tab previously authorized Saju chart', () => {
     expect(storage.map.size).toBe(0);
   });
 
+
+  it('broadcasts only an opaque birth-change marker and clears the same-tab chart', () => {
+    const {storage, session} = fixture();
+    const local = storageFixture();
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('sessionStorage',storage);
+    vi.stubGlobal('localStorage',local);
+    vi.stubGlobal('dispatchEvent',dispatchEvent);
+    try {
+      expect(readSajuBirthChangeTokenV1()).toBeNull();
+      invalidateSajuBirthRevisionV1();
+      const marker = readSajuBirthChangeTokenV1();
+      expect(typeof marker).toBe('string');
+      expect(local.map.size).toBe(1);
+      expect(local.map.get(SAJU_BIRTH_REVISION_CHANGE_KEY_V1)).toBe(marker);
+      expect(marker).not.toContain(session.accessToken);
+      expect(marker).not.toContain(session.user.id);
+      expect(marker).not.toContain('revision-a');
+      expect(storage.map.size).toBe(0);
+      expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({type:SAJU_BIRTH_REVISION_CHANGE_EVENT_V1}));
+      invalidateSajuBirthRevisionV1();
+      expect(readSajuBirthChangeTokenV1()).not.toBe(marker);
+    } finally { vi.unstubAllGlobals(); }
+  });
 });

@@ -121,3 +121,5 @@
 .daily-zodiac-footnote { margin: 0; color: #66584a; font-size: 12px; text-align: center; }
 .daily-zodiac-action { color: #69461e; font-weight: 700; font-size: 15px; cursor:pointer; background: transparent; border: 1px solid #a98451; padding: 7px 12px; border-radius: 4px; text-decoration:none; }
 .daily-zodiac-action:focus-visible { outline: 3px solid #c99958; outline-offset: 3px; }
+
+.daily-zodiac-animal { display: block; flex: 0 0 auto; width: 36px; height: 36px; object-fit: contain; }

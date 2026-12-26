@@ -29,6 +29,7 @@ const assert = (condition, message) => {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // Synthetic, local-only authority fixture; never deployed to the public API.
 const zodiacTestId = 'daily-zodiac-browser-member';
+let zodiacAuthorityRequests = 0;
 const zodiacToken = [
   Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url'),
   Buffer.from(JSON.stringify({sub:zodiacTestId,session_id:'daily-zodiac-session',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),
@@ -43,6 +44,7 @@ async function serve() {
       const pathname = decodeURIComponent(url.pathname === '/' ? '/hall.html' : url.pathname);
       if (req.headers.authorization === 'Bearer ' + zodiacToken &&
         (pathname === '/api/me/birth-profile' || pathname === '/api/me/saju/calculation')) {
+        zodiacAuthorityRequests++;
         const data = pathname === '/api/me/birth-profile' ?
           {birthProfile:{birthProfileId:'local-zodiac-profile',profileKind:'self',archivedAt:null,currentRevision:{revisionId:'local-zodiac-revision',revisionNo:1,input:{birthDate:'2002-06-10',timeKnown:true,birthTime:'13:15',calendarType:'solar',isLeapMonth:false,sex:null}}}} :
           {calculation:{birthRevisionRef:'local-zodiac-revision',snapshot:{pillars:{year:{status:'resolved',value:{branch:{value:'오',hanja:'午'}}}},completeness:{fullyResolved:true}}}};
@@ -426,12 +428,28 @@ try {
   await waitForVisible(client, '.daily-zodiac-date');
   const actualZodiac = await client.evaluate(`(() => ({date:document.querySelector('.daily-zodiac-date')?.textContent, text:document.querySelector('#daily-zodiac-reveal-message')?.textContent}))()`);
   assert(actualZodiac.date?.includes('말띠') && actualZodiac.text?.split('.').filter(Boolean).length===2, `Authorized zodiac did not show a resolved sign and two sentences: ${JSON.stringify(actualZodiac)}`);
+  const authorizedRequests = zodiacAuthorityRequests;
+  assert(authorizedRequests > 0, 'The first authorized zodiac reveal did not verify current birth authority');
+  await client.evaluate(`document.querySelector('.daily-zodiac-reveal-close')?.click()`);
+  await client.evaluate(`document.querySelector('.mhx-content-grid button.mhx-content-card')?.click()`);
+  await waitForVisible(client, '.daily-zodiac-date');
+  const reopenedZodiac = await client.evaluate(`(() => ({date:document.querySelector('.daily-zodiac-date')?.textContent, text:document.querySelector('#daily-zodiac-reveal-message')?.textContent}))()`);
+  await sleep(200);
+  assert(reopenedZodiac.date === actualZodiac.date && reopenedZodiac.text === actualZodiac.text &&
+    zodiacAuthorityRequests === authorizedRequests, 'Reopening the confirmed daily zodiac changed its result or made a new authority request');
+  await client.evaluate(`document.dispatchEvent(new CustomEvent('myeongha:localechange',{detail:{locale:'en-US'}}));`);
+  await sleep(100);
+  assert(await client.evaluate(`document.querySelector('.daily-zodiac-date')?.textContent?.includes('Horse')`) &&
+    zodiacAuthorityRequests === authorizedRequests, 'Changing zodiac locale unexpectedly made an authority request or retained Korean sign');
+  await client.evaluate(`document.dispatchEvent(new CustomEvent('myeongha:localechange',{detail:{locale:'ko-KR'}}));`);
+
+
   await client.evaluate(`localStorage.removeItem('myeongha.memberSession.v1');window.dispatchEvent(new StorageEvent('storage',{key:'myeongha.memberSession.v1'}));`);
   await waitForVisible(client,'.daily-zodiac-action');
   assert(await client.evaluate(`!document.querySelector('.daily-zodiac-date')&&document.querySelector('.daily-zodiac-action')?.getAttribute('href')==='auth.html?next=hall.html'`),'Account switch leaked the previous zodiac result');
   await client.evaluate(`document.querySelector('.daily-zodiac-reveal-close')?.click()`);
   await artifact(client, '-home');
-  console.log('Daily zodiac browser: guest CTA, confirmed sign, two sentences, and account-switch isolation passed.');
+  console.log('Daily zodiac browser: guest CTA, confirmed sign, two sentences, no request on same-day reopen, and account-switch isolation passed.');
 
   await verifySharedHeaderGeometry(client, origin,
     ['/hall.html','/reading.html','/face-reading.html','/chat-hub.html','/chat.html','/records.html','/my.html','/reading-detail.html','/auth.html'], 92);

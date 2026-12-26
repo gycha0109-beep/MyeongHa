@@ -1,4 +1,4 @@
-import { currentSajuSessionIdentity, clearSajuTabChart, readSajuTabChart, writeSajuTabChart } from './saju-tab-chart-cache.js';
+import { currentSajuSessionIdentity, clearSajuTabChart, readSajuTabChart, writeSajuTabChart, invalidateSajuBirthRevisionV1 } from './saju-tab-chart-cache.js';
 import { ensureActiveBearer, getActiveBearer, invalidateGuestSession, invalidateMemberSession, readMemberSession, PRODUCT_AUTH_STORAGE_V1 } from './product-auth.js';
 import { getUiLocale } from './ui-i18n.js';
 import { resumePreviewHrefV1 } from './reading-preview-continuation.js';
@@ -692,6 +692,7 @@ async function submitBirthProfile(event) {
     activeBearer = await ensureActiveBearer();
     const token = activeBearer.token;
     await createBirthProfile(token, request);
+    invalidateSajuBirthRevisionV1();
     profileCreated = true;
     const calculation = await calculateSaju(token);
     const profile = await readDisplayBirthProfile(token);
