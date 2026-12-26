@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -31,8 +31,10 @@ type ScreenState =
 export default function SajuScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
+  const params=useLocalSearchParams<{product?:string}>();
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [expanded,setExpanded]=useState(false);
+  const [chartTab,setChartTab]=useState<'pillars'|'elements'>('pillars');
   const focused = useRef(false);
   const requestEpoch = useRef(0);
 
@@ -78,6 +80,7 @@ export default function SajuScreen() {
   return (
     <MobileScreen
       eyebrow="READING"
+      decorativeHeader="saju"
       title={t('사주')}
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}
@@ -110,14 +113,15 @@ export default function SajuScreen() {
       {viewModel !== null ? (
         <>
           <View style={styles.stateCard}>
-            <SajuPillarGrid pillars={viewModel.pillars.map(p=>({...p,emphasis:false}))} />
+            <View style={styles.chartTabs}>{(['pillars','elements'] as const).map(tab=><Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:chartTab===tab}} onPress={()=>setChartTab(tab)} style={[styles.chartTab,chartTab===tab&&styles.chartTabActive]}><MobileUiText style={styles.chartTabText}>{tab==='pillars'?'나의 명식':'오행 균형'}</MobileUiText></Pressable>)}</View>
+            {chartTab==='pillars'?<SajuPillarGrid pillars={viewModel.pillars.map(p=>({...p,emphasis:false}))} />:<ElementBalance elementBalance={viewModel.elementBalance} />}
             <Pressable accessibilityRole="button" onPress={()=>setExpanded(v=>!v)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{syncedMobileCopy(expanded?'닫기':'출생 정보 확인',locale)}</Text></Pressable>
-            {expanded&&<><BirthSummaryCard birthInput={viewModel.birthInput} /><DayMasterCard dayMaster={viewModel.dayMaster} /><ElementBalance elementBalance={viewModel.elementBalance} /><CalculationCompleteness completeness={viewModel.completeness} /></>}
+            {expanded&&<><BirthSummaryCard birthInput={viewModel.birthInput} /><DayMasterCard dayMaster={viewModel.dayMaster} /><CalculationCompleteness completeness={viewModel.completeness} /></>}
           </View>
         </>
       ) : null}
 
-      <MobileEditorialCatalog />
+      <MobileEditorialCatalog {...(typeof params.product==='string'?{initialProduct:params.product}:{})} />
 
       {state.kind === 'auth_error' ||
       state.kind === 'saju_unavailable' ||
@@ -146,9 +150,13 @@ const styles = StyleSheet.create({
     borderColor: mobileColors.border,
     borderRadius: 18,
     backgroundColor: mobileColors.surface,
-    padding: 20,
+    padding: 15,
     gap: 12,
   },
+  chartTabs:{flexDirection:'row',gap:6,padding:3,borderWidth:1,borderColor:mobileColors.border,borderRadius:10},
+  chartTab:{flex:1,minHeight:42,alignItems:'center',justifyContent:'center',borderRadius:8},
+  chartTabActive:{backgroundColor:mobileColors.canvas,borderWidth:1,borderColor:mobileColors.gold},
+  chartTabText:{color:mobileColors.ink,fontSize:14,fontWeight:'700'},
   cardTitle: { color: mobileColors.ink, fontSize: 23, fontWeight: '800' },
   muted: { color: mobileColors.muted, fontSize: 16, lineHeight: 25, fontWeight: '500' },
   error: { color: mobileColors.seal, fontSize: 14, lineHeight: 20 },

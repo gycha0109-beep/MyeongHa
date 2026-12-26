@@ -8,6 +8,8 @@ import { resolveMobileZodiacAnimalV1 } from './mobile-zodiac-animal';
 import type { MobileHomeControllerSnapshotV1 } from './mobile-home-controller';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { mobileColors } from '@/ui/mobile-colors';
+import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
+import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { MobileUiText } from '@/ui/MobileUiText';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
@@ -54,16 +56,13 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
 
   return (
     <View style={styles.section}>
-      <View style={styles.head}>
-        <Text style={styles.kicker}>DAILY ZODIAC</Text>
-        <MobileUiText style={styles.title}>오늘의 띠별 운세</MobileUiText>
-      </View>
       <Pressable accessibilityRole="button" onPress={openFortune} style={styles.card}>
         <View style={styles.symbol}>
           <Text style={styles.symbolText}>✦</Text>
         </View>
         <View style={styles.copy}>
-          <MobileUiText style={styles.callToAction}>띠별 운세 보기</MobileUiText>
+          <MobileUiText style={styles.callToAction}>오늘의 띠별 운세</MobileUiText>
+          <Text style={styles.cardSub}>{syncedMobileCopy("출생 정보를 등록하면 오늘의 띠별 운세를 볼 수 있어요.",locale)}</Text>
         </View>
         <Text style={styles.arrow}>→</Text>
       </Pressable>
@@ -77,7 +76,7 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
                 <Text style={styles.closeText}>✕</Text>
               </Pressable>
             </View>
-            <MobileUiText style={styles.dialogTitle}>오늘의 띠별 운세</MobileUiText>
+            <MobileBrandTitle style={styles.dialogTitle}>{t("오늘의 띠별 운세")}</MobileBrandTitle>
             {animal ? <Image source={animal} style={styles.animal} resizeMode="contain" accessible={false} />
               : <Text style={styles.ornament}>✦</Text>}
             {fortune && <Text style={styles.metadata}>{fortune.date} · {fortune.zodiac}</Text>}
@@ -114,19 +113,20 @@ const styles = StyleSheet.create({
   title: { color: mobileColors.ink, fontSize: 23, fontWeight: '900' },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 15,
-    borderRadius: 19, backgroundColor: mobileColors.surface,
+    borderRadius: 12, backgroundColor: mobileColors.surface,
     borderWidth: 1, borderColor: mobileColors.border,
-    padding: 18, minHeight: 106,
+    padding: 12, minHeight: 76,
   },
   symbol: {
-    width: 61, height: 61, borderRadius: 31,
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: mobileColors.canvas,
     borderWidth: 1, borderColor: mobileColors.gold,
     alignItems: 'center', justifyContent: 'center',
   },
-  symbolText: { color: mobileColors.gold, fontSize: 32 },
+  symbolText: { color: mobileColors.gold, fontSize: 25 },
   copy: { flex: 1, gap: 7 },
   callToAction: { color: mobileColors.ink, fontSize: 16, fontWeight: '900' },
+  cardSub:{fontSize:13,lineHeight:19,color:mobileColors.muted},
   arrow: { color: mobileColors.navy, fontSize: 22, fontWeight: '700' },
   overlay: {
     flex: 1, justifyContent: 'center', padding: 22,
