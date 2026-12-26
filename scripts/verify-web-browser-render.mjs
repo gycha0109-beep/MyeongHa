@@ -27,12 +27,30 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+// Synthetic, local-only authority fixture; never deployed to the public API.
+const zodiacTestId = 'daily-zodiac-browser-member';
+const zodiacToken = [
+  Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url'),
+  Buffer.from(JSON.stringify({sub:zodiacTestId,session_id:'daily-zodiac-session',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),
+  'localtest',
+].join('.');
+
 
 async function serve() {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       const pathname = decodeURIComponent(url.pathname === '/' ? '/hall.html' : url.pathname);
+      if (req.headers.authorization === 'Bearer ' + zodiacToken &&
+        (pathname === '/api/me/birth-profile' || pathname === '/api/me/saju/calculation')) {
+        const data = pathname === '/api/me/birth-profile' ?
+          {birthProfile:{birthProfileId:'local-zodiac-profile',profileKind:'self',archivedAt:null,currentRevision:{revisionId:'local-zodiac-revision',revisionNo:1,input:{birthDate:'2002-06-10',timeKnown:true,birthTime:'13:15',calendarType:'solar',isLeapMonth:false,sex:null}}}} :
+          {calculation:{birthRevisionRef:'local-zodiac-revision',snapshot:{pillars:{year:{status:'resolved',value:{branch:{value:'오',hanja:'午'}}}},completeness:{fullyResolved:true}}}};
+        res.setHeader('Content-Type','application/json');
+        res.end(JSON.stringify({ok:true,data}));
+        return;
+      }
+
       const relative = normalize(pathname).replace(/^[/\\]+/, '');
       const file = resolve(root, relative);
       assert(file.startsWith(`${root}${sep}`), 'request escaped static root');
@@ -390,20 +408,30 @@ try {
     return {
       seyeon: hrefFor('seyeon'), baekheon: hrefFor('baekheon'), yeoul: hrefFor('yeoul'),
       staleRecent: !!document.querySelector('.mhx-recent-card'),
-      floatingFortune: !!document.querySelector('.fortune-cookie'),
+      floatingZodiac: !!document.querySelector('.daily-zodiac-overlay'),
     };
   })()`);
   assert(directEntry.seyeon === 'reading.html?view=detail&product=romance.base' && directEntry.baekheon === 'reading.html?view=detail&product=wealth.base' && directEntry.yeoul === 'reading.html?view=detail&product=career.base', `Home character direct entry mismatch: ${JSON.stringify(directEntry)}`);
-  assert(!directEntry.staleRecent && !directEntry.floatingFortune, `Retired Home UI still visible: ${JSON.stringify(directEntry)}`);
+  assert(!directEntry.staleRecent && !directEntry.floatingZodiac, `Retired Home UI still visible: ${JSON.stringify(directEntry)}`);
   await client.evaluate(`document.querySelector('.mhx-content-grid button.mhx-content-card')?.click()`);
-  await waitForVisible(client, '.fortune-cookie-reveal');
+  await waitForVisible(client, '.daily-zodiac-reveal');
   const fortune = await client.evaluate(`(() => ({
-    text: document.querySelector('#fortune-cookie-reveal-message')?.textContent?.trim() ?? '',
-    intermediate: !!document.querySelector('.fortune-cookie-panel'),
+    text: document.querySelector('#daily-zodiac-reveal-message')?.textContent?.trim() ?? '',
+    intermediate: !!document.querySelector('.daily-zodiac-panel'),
   }))()`);
-  assert(fortune.text && !fortune.intermediate, `Home fortune did not open directly: ${JSON.stringify(fortune)}`);
-  await client.evaluate(`document.querySelector('.fortune-cookie-reveal-close')?.click()`);
+  assert(fortune.text && !fortune.intermediate, `Home zodiac did not open directly: ${JSON.stringify(fortune)}`);
+  assert(await client.evaluate(`document.querySelector('.daily-zodiac-action')?.getAttribute('href') === 'auth.html?next=hall.html'`), 'Guest zodiac must direct the visitor to authentication');
+  await client.evaluate(`document.querySelector('.daily-zodiac-reveal-close')?.click()`);
+  await client.evaluate(`localStorage.setItem('myeongha.memberSession.v1', ${JSON.stringify(JSON.stringify({accessToken:zodiacToken,user:{id:zodiacTestId},expiresAt:new Date(Date.now()+3600_000).toISOString()}))});document.querySelector('.mhx-content-grid button.mhx-content-card')?.click()`);
+  await waitForVisible(client, '.daily-zodiac-date');
+  const actualZodiac = await client.evaluate(`(() => ({date:document.querySelector('.daily-zodiac-date')?.textContent, text:document.querySelector('#daily-zodiac-reveal-message')?.textContent}))()`);
+  assert(actualZodiac.date?.includes('말띠') && actualZodiac.text?.split('.').filter(Boolean).length===2, `Authorized zodiac did not show a resolved sign and two sentences: ${JSON.stringify(actualZodiac)}`);
+  await client.evaluate(`localStorage.removeItem('myeongha.memberSession.v1');window.dispatchEvent(new StorageEvent('storage',{key:'myeongha.memberSession.v1'}));`);
+  await waitForVisible(client,'.daily-zodiac-action');
+  assert(await client.evaluate(`!document.querySelector('.daily-zodiac-date')&&document.querySelector('.daily-zodiac-action')?.getAttribute('href')==='auth.html?next=hall.html'`),'Account switch leaked the previous zodiac result');
+  await client.evaluate(`document.querySelector('.daily-zodiac-reveal-close')?.click()`);
   await artifact(client, '-home');
+  console.log('Daily zodiac browser: guest CTA, confirmed sign, two sentences, and account-switch isolation passed.');
 
   await verifySharedHeaderGeometry(client, origin,
     ['/hall.html','/reading.html','/face-reading.html','/chat-hub.html','/chat.html','/records.html','/my.html','/reading-detail.html','/auth.html'], 92);

@@ -15,7 +15,7 @@ describe('premium mobile Home and character roster', () => {
     expect(home).toContain('<MobileEditorialCatalog home />');
     expect(home).not.toContain('<HomeCharacterFeature />');
     expect(home).toContain('<HomeTodayCard card={view.today} />');
-    expect(home).toContain('<MobileFortuneCookie />');
+    expect(home).toContain('<MobileDailyZodiacFortune snapshot={snapshot} onRefresh={refresh} />');
     expect(hero).toContain("resolveMobileChatPortraitV1('seyeon')");
     expect(hero).toContain("router.push('/narrative')");
     expect(hero).not.toContain("router.push('/chat')");

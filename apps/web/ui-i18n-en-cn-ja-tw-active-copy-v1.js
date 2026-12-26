@@ -26,7 +26,6 @@ export const EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1 = Object.freeze(new Map([
   ["라이트", Object.freeze({ 'ja-JP': "ライト", 'zh-TW': "淺色" })],
   ["다크", Object.freeze({ 'ja-JP': "ダーク", 'zh-TW': "深色" })],
   ["전체", Object.freeze({ 'ja-JP': "すべて", 'zh-TW': "全部" })],
-  ["행운의 쪽지 열기", Object.freeze({ 'ja-JP': "幸運のメモを開く", 'zh-TW': "開啟幸運紙條" })],
   ["사주 프리뷰를 불러오지 못했습니다.", Object.freeze({ 'ja-JP': "四柱推命のプレビューを読み込めませんでした。", 'zh-TW': "無法載入八字預覽。" })],
   ["{count}/4 기둥 확정", Object.freeze({ 'ja-JP': "{count}/4柱が確定", 'zh-TW': "已確認 {count}/4 柱" })],
   ["사주로 돌아가기", Object.freeze({ 'ja-JP': "四柱推命に戻る", 'zh-TW': "返回八字頁面" })],

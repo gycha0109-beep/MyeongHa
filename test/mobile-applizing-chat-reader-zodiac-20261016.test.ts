@@ -4,14 +4,12 @@ import { MOBILE_READER_VISIBLE_LAUNCH_PRESENTATIONS_V1 } from '../apps/mobile/sr
 import { describe, expect, it } from 'vitest';
 
 import { MOBILE_CHAT_LAUNCH_ROSTER_V1, MOBILE_CHAT_PENDING_ROSTER_V1 } from '../apps/mobile/src/features/chat/chat-launch-roster.js';
-import { FORTUNE_COOKIE_MESSAGES_V1 as webMessages, pickFortuneCookieIndexV1 as webPick } from '../apps/web/src/home/fortune-cookie.js';
-import { FORTUNE_COOKIE_MESSAGES_V1 as mobileMessages, pickFortuneCookieIndexV1 as mobilePick } from '../apps/mobile/src/features/home/mobile-fortune-cookie.js';
 
 async function source(path: string): Promise<string> {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 }
 
-describe('mobile chat + Reader portrait + Fortune Cookie parity', () => {
+describe('mobile chat + Reader portrait + daily zodiac parity', () => {
   it('keeps only six public chat cards while preserving three dormant identities as metadata', async () => {
     expect(MOBILE_CHAT_LAUNCH_ROSTER_V1.map(x => x.characterId)).toEqual([
       'seyeon', 'yeoul', 'rahyeon', 'taegyeom', 'yunho', 'baekheon',
@@ -67,24 +65,16 @@ describe('mobile chat + Reader portrait + Fortune Cookie parity', () => {
     }
   });
 
-  it('keeps Web and Android fortune-cookie messages byte-for-byte identical and nonrepeating', async () => {
-    expect(mobileMessages).toEqual(webMessages);
-    expect(mobileMessages.length).toBeGreaterThanOrEqual(50);
-    const previous = 5;
-    for (const value of [0, 0.1, 0.5, 0.9999]) {
-      expect(mobilePick(previous, () => value)).toBe(webPick(previous, () => value));
-      expect(mobilePick(previous, () => value)).not.toBe(previous);
-    }
+  it('uses the shared daily zodiac engine and current Home chart in Web and Android', async () => {
     const home = await source('apps/mobile/src/app/(tabs)/index.tsx');
-    const cookie = await source('apps/mobile/src/features/home/MobileFortuneCookie.tsx');
-    expect(home).toContain('<MobileFortuneCookie />');
-    expect(cookie).toContain('오늘의 쪽지');
-    expect(cookie).toContain('function openNote()');
-    expect(cookie).toContain('if (index === -1)');
-    expect(cookie).not.toContain('다른 쪽지 뽑기');
-    expect(cookie).not.toContain('재미로 보는');
-    expect(cookie).not.toContain('재미로 읽는');
-    expect(cookie).not.toContain('개인 사주 풀이가 아닙니다');
+    const fortune = await source('apps/mobile/src/features/home/MobileDailyZodiacFortune.tsx');
+    expect(home).toContain('<MobileDailyZodiacFortune snapshot={snapshot} onRefresh={refresh} />');
+    expect(fortune).toContain('오늘의 띠별 운세');
+    expect(fortune).toContain('dailyZodiacFortuneV1(availability.branch, locale, now)');
+    expect(fortune).toContain('mobileDailyZodiacAvailabilityV1(snapshot.state, snapshot.refreshing)');
+    expect(fortune).toContain('subscribeMobileSubjectCredentialChangesV1');
+    expect(fortune).not.toContain('Math.random');
+    expect(fortune).not.toContain('fetch(');
   });
 
   it('never downgrades chat room read credentials from Member to Guest and shows a safe retry code', async () => {

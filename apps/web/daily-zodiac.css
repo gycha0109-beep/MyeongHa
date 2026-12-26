@@ -1,25 +1,25 @@
-/* The Home card opens the centered, entertainment-only fortune reveal directly. */
-.fortune-cookie-reveal-head {
+/* The Home card opens the centered, daily zodiac reveal directly. */
+.daily-zodiac-reveal-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
-.fortune-cookie-eyebrow {
+.daily-zodiac-eyebrow {
   display: block;
   margin-bottom: 7px;
   color: #987348;
   font: 700 10px Georgia, serif;
   letter-spacing: .14em;
 }
-.fortune-cookie-reveal h2 {
+.daily-zodiac-reveal h2 {
   margin: 0;
   color: #263346;
   font-family: var(--mh-serif, Georgia, serif);
   font-size: 21px;
   line-height: 1.4;
 }
-.fortune-cookie-reveal-close {
+.daily-zodiac-reveal-close {
   flex: 0 0 auto;
   width: 34px;
   height: 34px;
@@ -30,18 +30,18 @@
   font-size: 25px;
   cursor: pointer;
 }
-.fortune-cookie-reveal-close:focus-visible { outline: 3px solid #c99958; outline-offset: 3px; }
+.daily-zodiac-reveal-close:focus-visible { outline: 3px solid #c99958; outline-offset: 3px; }
 /* Portal into document.body keeps the modal centered independently of home stacking contexts. */
-.fortune-cookie-overlay {
+.daily-zodiac-overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
   padding: 20px;
-  animation: fortune-backdrop-appear 230ms ease both;
+  animation: daily-zodiac-backdrop-appear 230ms ease both;
 }
-.fortune-cookie-backdrop {
+.daily-zodiac-backdrop {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -49,7 +49,7 @@
   background: rgba(10, 20, 32, .48);
   cursor: pointer;
 }
-.fortune-cookie-reveal {
+.daily-zodiac-reveal {
   position: relative;
   z-index: 1;
   width: min(510px, 100%);
@@ -61,14 +61,14 @@
   color: #373027;
   background: #fbf6ec;
   box-shadow: 0 25px 70px rgba(4, 16, 28, .32);
-  animation: fortune-reveal-appear 360ms cubic-bezier(.2,.75,.18,1) both;
+  animation: daily-zodiac-reveal-appear 360ms cubic-bezier(.2,.75,.18,1) both;
 }
-.fortune-cookie-reveal-stage {
+.daily-zodiac-reveal-stage {
   margin: 21px 0;
   padding: 6px 0;
   perspective: 800px;
 }
-.fortune-cookie-reveal-paper {
+.daily-zodiac-reveal-paper {
   min-height: 205px;
   display: flex;
   flex-direction: column;
@@ -83,10 +83,10 @@
     #f6ead8;
   box-shadow: inset 0 0 0 6px rgba(255,255,255,.22), 0 10px 24px rgba(75,47,25,.09);
   transform-origin: 50% 50%;
-  animation: fortune-paper-unfold 490ms cubic-bezier(.16,.85,.25,1) both;
+  animation: daily-zodiac-paper-unfold 490ms cubic-bezier(.16,.85,.25,1) both;
 }
-.fortune-cookie-reveal-ornament { color: #a98451; font-size: 18px; }
-.fortune-cookie-reveal-message {
+.daily-zodiac-reveal-ornament { color: #a98451; font-size: 18px; }
+.daily-zodiac-reveal-message {
   margin: 0;
   color: #39332e;
   font-family: var(--mh-serif, Georgia, serif);
@@ -96,23 +96,28 @@
   text-align: center;
   word-break: keep-all;
 }
-@keyframes fortune-backdrop-appear {
+@keyframes daily-zodiac-backdrop-appear {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes fortune-reveal-appear {
+@keyframes daily-zodiac-reveal-appear {
   from { opacity: 0; transform: translateY(15px) scale(.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@keyframes fortune-paper-unfold {
+@keyframes daily-zodiac-paper-unfold {
   from { opacity: 0; clip-path: inset(43% 0 43% 0); transform: scaleY(.28); }
   to { opacity: 1; clip-path: inset(0 0 0 0); transform: scaleY(1); }
 }
 @media (max-width: 767px) {
-  .fortune-cookie-reveal { max-height: calc(100dvh - 24px); }
-  .fortune-cookie-overlay { padding: 12px; }
-  .fortune-cookie-reveal-paper { min-height: 180px; padding: 20px; }
+  .daily-zodiac-reveal { max-height: calc(100dvh - 24px); }
+  .daily-zodiac-overlay { padding: 12px; }
+  .daily-zodiac-reveal-paper { min-height: 180px; padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fortune-cookie-overlay, .fortune-cookie-reveal, .fortune-cookie-reveal-paper { animation: none; }
+  .daily-zodiac-overlay, .daily-zodiac-reveal, .daily-zodiac-reveal-paper { animation: none; }
 }
+
+.daily-zodiac-date { margin: 0; color: #805e36; font-size: 13px; font-weight: 600; text-align: center; }
+.daily-zodiac-footnote { margin: 0; color: #66584a; font-size: 12px; text-align: center; }
+.daily-zodiac-action { color: #69461e; font-weight: 700; font-size: 15px; cursor:pointer; background: transparent; border: 1px solid #a98451; padding: 7px 12px; border-radius: 4px; text-decoration:none; }
+.daily-zodiac-action:focus-visible { outline: 3px solid #c99958; outline-offset: 3px; }
