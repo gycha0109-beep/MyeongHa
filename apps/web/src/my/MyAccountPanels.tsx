@@ -12,6 +12,7 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
  function update(p:Partial<BirthInput>){setDraft(d=>({...d,...p}));}
  async function save(){
   if(busy)return;
+  if(draft.sex!=='male'&&draft.sex!=='female'){setMessage('성별 입력을 확인해 주세요.');return;}
   setBusy(true);setMessage('');
   const client=createMyRuntimeClient();
   try{
@@ -29,7 +30,7 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
     <label>{t('달력 기준')}<select value={draft.calendarType} onChange={e=>update({calendarType:e.target.value as BirthInput['calendarType'],isLeapMonth:false})}><option value="solar">{t('양력')}</option><option value="lunar">{t('음력')}</option></select></label>
     {draft.calendarType==='lunar'&&<label className="my-birth-check"><input type="checkbox" checked={draft.isLeapMonth} onChange={e=>update({isLeapMonth:e.target.checked})}/>{t('윤달')}</label>}
     <label>{t('출생 시간')}<input type="time" required={draft.timeKnown} disabled={!draft.timeKnown} value={draft.birthTime??''} onChange={e=>update({birthTime:e.target.value})}/></label>
-    <label>{t('성별')}<select value={draft.sex??''} onChange={e=>update({sex:(e.target.value||null) as BirthInput['sex']})}><option value="">{t('미입력')}</option><option value="male">{t('남성')}</option><option value="female">{t('여성')}</option><option value="unspecified">{t('미지정')}</option></select></label>
+    <label>{t('성별')}<select required value={draft.sex==='male'||draft.sex==='female'?draft.sex:''} onChange={e=>{const sex=e.target.value;if(sex==='male'||sex==='female')update({sex});}}><option value="" disabled hidden>{t('성별 입력')}</option><option value="male">{t('남성')}</option><option value="female">{t('여성')}</option></select></label>
     <label className="my-birth-check"><input type="checkbox" checked={!draft.timeKnown} onChange={e=>update({timeKnown:!e.target.checked,birthTime:e.target.checked?null:''})}/>{t('시간 모름')}</label>
    </fieldset>
    <p>{t('수정된 정보는 이후 사주 계산에 적용되며 기존 해설서는 유지됩니다.')}</p>
