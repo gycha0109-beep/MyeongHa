@@ -1,6 +1,8 @@
 import type { SocialAuthProviderV1 } from '@myeongha/api-client';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import { useState } from 'react';
 
 import type {
   MobileMyBirthViewV1,
@@ -13,6 +15,8 @@ import { MobileUiText } from '@/ui/MobileUiText';
 import { useMobileTheme } from '@/ui/mobile-theme';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
+import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
+import { MOBILE_PRODUCTION_API_ORIGIN_V1 } from '@/core/config/mobile-runtime-config';
 
 export function MyProfileCard({
   profile,
@@ -34,6 +38,12 @@ export function MyProfileCard({
     </View>
   );
 }
+
+const loginBrands={
+  google:{background:'#FFFFFF',border:'#747775',ink:'#1F1F1F',icon:require('../../../assets/brand/login-google.png')},
+  kakao:{background:'#FEE500',border:'#FEE500',ink:'#191919',icon:require('../../../assets/brand/login-kakao.png')},
+  naver:{background:'#03A94D',border:'#03A94D',ink:'#FFFFFF',icon:require('../../../assets/brand/login-naver.png')},
+} as const;
 
 export function MyMemberAuthCard({
   subjectKind,
@@ -75,6 +85,7 @@ export function MyMemberAuthCard({
 }) {
   const themedStyles = useMobileThemedStyles(styles);
   const { t, locale } = useMobileUiLocale();
+  const [googleFontReady] = useFonts({ GoogleSans: require('../../../assets/brand/GoogleSans-Variable.ttf') });
   if (subjectKind === 'checking') {
     return (
       <View style={themedStyles.card}>
@@ -123,19 +134,23 @@ export function MyMemberAuthCard({
               ['google', 'Google로 계속'],
               ['kakao', '카카오로 계속'],
               ['naver', '네이버로 계속'],
-            ] as const).map(([provider, label]) => (
-              <Pressable
+            ] as const).map(([provider, label]) => {
+              const brand=loginBrands[provider];
+              return <Pressable
                 key={provider}
+                testID={`member-social-${provider}`}
                 accessibilityRole="button"
+                accessibilityLabel={t(label)}
                 disabled={pending}
                 onPress={() => onSocialSignIn(provider)}
-                style={[themedStyles.socialAction, pending && themedStyles.disabledAction]}
+                style={[themedStyles.socialAction, {backgroundColor:brand.background,borderColor:brand.border}, pending && themedStyles.disabledAction]}
               >
-                <Text style={themedStyles.socialActionText}>
+                <Image source={brand.icon} accessible={false} resizeMode="contain" style={[themedStyles.socialIcon,provider==='naver'&&themedStyles.naverIcon]}/>
+                <Text numberOfLines={1} style={[themedStyles.socialActionText,{color:brand.ink},provider==='google'&&googleFontReady?{fontFamily:'GoogleSans',fontWeight:'500'}:null]}>
                   {t(socialPendingProvider === provider ? '확인 중…' : label)}
                 </Text>
-              </Pressable>
-            ))}
+              </Pressable>;
+            })}
           </View>
           {socialPendingProvider !== null ? (
             <>
@@ -376,13 +391,6 @@ export function MyFlowCards() {
   );
 }
 
-const pendingSettings = Object.freeze([
-  '이용권 · 결제',
-  '계정 관리',
-  '고객지원',
-] as const);
-
-
 const localeChoices = [
   { value: 'ko-KR', label: '한국어' },
   { value: 'ja-JP', label: '日本語' },
@@ -417,7 +425,7 @@ function MyLocaleSelector() {
                 },
               ]}
             >
-              <Text style={{ color: selected ? colors.canvas : colors.ink, fontSize: 13, fontWeight: '800' }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} style={{ color: selected ? colors.canvas : colors.ink, fontSize: 14, fontWeight: '700', flexShrink:1 }}>
                 {choice.label}
               </Text>
             </Pressable>
@@ -471,29 +479,32 @@ function MyThemeSelector() {
   );
 }
 
-export function MyPendingSettings() {
+export function MySettings() {
   const themedStyles = useMobileThemedStyles(styles);
   const { colors } = useMobileTheme();
-  const { t } = useMobileUiLocale();
+  const { locale } = useMobileUiLocale();
+  const tr=(copy:string)=>syncedMobileCopy(copy,locale);
+  const [displayOpen,setDisplayOpen]=useState(true);
+  const [contactError,setContactError]=useState(false);
+  const contact=()=>{setContactError(false);void Linking.openURL(MOBILE_PRODUCTION_API_ORIGIN_V1+'/contact.html').catch(()=>setContactError(true));};
   return (
     <View style={themedStyles.section}>
       <View style={themedStyles.sectionIntro}>
         <Text style={themedStyles.kicker}>SETTINGS</Text>
-        <MobileUiText style={themedStyles.sectionTitle}>설정</MobileUiText>
+        <Text style={themedStyles.sectionTitle}>{tr('설정')}</Text>
       </View>
       <View style={[themedStyles.settingsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <MyThemeSelector />
-        <MyLocaleSelector />
-        {pendingSettings.map((title) => (
-          <View key={title} style={themedStyles.settingRow}>
-            <Text style={[themedStyles.settingTitle, { color: colors.ink }]}>{t(title)}</Text>
-            <MobileUiText style={themedStyles.pendingBadge}>준비 중</MobileUiText>
-          </View>
-        ))}
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:displayOpen}} onPress={()=>setDisplayOpen(!displayOpen)} style={themedStyles.settingRow}>
+          <View style={{flex:1,gap:4}}><Text style={[themedStyles.settingTitle,{color:colors.ink}]}>{tr('화면 및 언어')}</Text><Text style={themedStyles.caption}>{tr('테마 · 언어 설정')}</Text></View>
+          <Text style={{color:colors.gold,fontSize:20}}>{displayOpen?'−':'+'}</Text>
+        </Pressable>
+        {displayOpen&&<><MyThemeSelector /><MyLocaleSelector /></>}
+        <Pressable accessibilityRole="button" onPress={contact} style={themedStyles.settingRow}>
+          <View style={{flex:1,gap:4}}><Text style={[themedStyles.settingTitle,{color:colors.ink}]}>{tr('문의')}</Text><Text style={themedStyles.caption}>{tr('관리자에게 문의하기')}</Text></View>
+          <Text style={{color:colors.gold,fontSize:20}}>↗</Text>
+        </Pressable>
+        {contactError&&<Text style={[themedStyles.error,{padding:14}]}>{tr('문의 페이지를 열 수 없습니다.')}</Text>}
       </View>
-      <MobileUiText style={themedStyles.caption}>
-        연결되지 않은 결제·상세 계정관리·지원 상태는 임의로 표시하지 않습니다.
-      </MobileUiText>
     </View>
   );
 }
@@ -567,7 +578,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: mobileColors.canvas,
   },
-  socialActionText: { color: mobileColors.ink, fontSize: 14, fontWeight: '800' },
+  socialActionText: { color: mobileColors.ink, fontSize: 14, fontWeight: '600',maxWidth:'72%',textAlign:'center' },
+  socialIcon:{position:'absolute',left:12,width:20,height:20},
+  naverIcon:{left:0,width:48,height:48},
   authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   authDividerLine: {
     flex: 1,
@@ -616,8 +629,8 @@ const styles = StyleSheet.create({
   themeSection: { paddingHorizontal: 17, paddingTop: 18, paddingBottom: 12, gap: 12 },
   themeChoices: { flexDirection: 'row', gap: 10 },
   localeSection: { paddingHorizontal: 17, paddingTop: 12, paddingBottom: 18, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: mobileColors.border },
-  localeChoices: { flexDirection: 'row', gap: 8 },
-  localeChoice: { flex: 1, minHeight: 49, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  localeChoices: { flexDirection: 'row', flexWrap:'wrap',gap: 8 },
+  localeChoice: { flexGrow:1, flexBasis:'30%',minWidth:84, minHeight: 49, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   settingsCard: {
     borderWidth: 1,
     borderColor: mobileColors.border,

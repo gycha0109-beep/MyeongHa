@@ -35,7 +35,11 @@ export function MobileScreen({ title, eyebrow, description, banner, decorativeHe
         )}
       >
         <View style={[styles.header,headerArt&&[styles.decorativeHeader,{backgroundColor:colors.surface,borderColor:colors.border}]]}>
-          {headerArt&&<Image source={headerArt} resizeMode="cover" accessible={false} style={[styles.headerArt,{opacity:theme==='dark'?.22:.20}]}/>}
+          {headerArt&&<View pointerEvents="none" style={styles.headerArtFrame}>
+            <Image source={headerArt} resizeMode="cover" accessible={false} style={[styles.headerArt,{opacity:theme==='dark'?.76:.43}]}/>
+            <Image source={theme==='dark'?require('../../assets/brand/hero-fade-dark.png'):require('../../assets/brand/hero-fade-light.png')} resizeMode="stretch" accessible={false} style={[styles.headerArt,{tintColor:colors.surface}]}/>
+            {decorativeHeader==='archive'&&<Image source={theme==='dark'?require('../../assets/brand/portrait-fade-dark.png'):require('../../assets/brand/portrait-fade-light.png')} resizeMode="stretch" accessible={false} style={[styles.headerBottomBlend,{tintColor:colors.surface}]}/>}
+          </View>}
           {eyebrow ? <Text style={[styles.eyebrow, { color: theme === 'light' ? '#89602C' : colors.gold }]}>{eyebrow}</Text> : null}
           <MobileBrandTitle accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</MobileBrandTitle>
           {description ? <Text style={[styles.description, { color: colors.muted }]}>{description}</Text> : null}
@@ -60,7 +64,9 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 36, gap: 22 },
   header: { gap: 8 },
   decorativeHeader:{minHeight:151,padding:19,borderRadius:14,borderWidth:1,overflow:'hidden',justifyContent:'center'},
-  headerArt:{position:'absolute',right:0,top:0,width:'80%',height:'100%'},
+  headerArtFrame:{position:'absolute',top:0,right:0,bottom:0,left:0},
+  headerArt:{position:'absolute',top:0,right:0,bottom:0,left:0,width:'100%',height:'100%'},
+  headerBottomBlend:{position:'absolute',bottom:0,left:0,width:'100%',height:'28%',opacity:.82},
   eyebrow: { color: mobileColors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 1.1 },
   title: { color: mobileColors.ink, fontSize: 32, lineHeight: 42, fontWeight: '800' },
   description: { color: mobileColors.muted, fontSize: 17, lineHeight: 27, fontWeight: '500' },

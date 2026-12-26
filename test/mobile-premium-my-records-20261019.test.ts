@@ -20,23 +20,24 @@ describe('mobile premium My and Records presentation', () => {
     expect(screen).not.toContain('fetch(');
   });
 
-  it('keeps genuine theme preference separate from pending settings', async () => {
+  it('keeps genuine theme and contact controls without placeholder settings', async () => {
     const components = await source('apps/mobile/src/features/my/MyComponents.tsx');
     const theme = components.slice(
       components.indexOf('function MyThemeSelector()'),
-      components.indexOf('export function MyPendingSettings()'),
+      components.indexOf('export function MySettings()'),
     );
     expect(theme).toContain("['light', 'dark']");
     expect(theme).toContain('accessibilityRole="radio"');
     expect(theme).toContain('onPress={() => setTheme(option)}');
     expect(theme).toContain('themeSection');
     const pending = components.slice(
-      components.indexOf('export function MyPendingSettings()'),
+      components.indexOf('export function MySettings()'),
       components.indexOf('const styles = StyleSheet.create'),
     );
     expect(pending).toContain('<MyThemeSelector />');
-    expect(pending).toContain('준비 중');
-    expect(pending).not.toContain('<Pressable');
+    expect(pending).not.toContain('준비 중');
+    expect(pending).toContain('<MyLocaleSelector />');
+    expect(pending).toContain("MOBILE_PRODUCTION_API_ORIGIN_V1+'/contact.html'");
     expect(components).toContain("router.push('/birth')");
     expect(components).toContain('기존 계정으로 로그인');
   });

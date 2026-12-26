@@ -10,13 +10,13 @@ describe('mobile local appearance preference', () => {
     const components = await source('apps/mobile/src/features/my/MyComponents.tsx');
     const selector = components.slice(
       components.indexOf('function MyThemeSelector()'),
-      components.indexOf('export function MyPendingSettings()'),
+      components.indexOf('export function MySettings()'),
     );
     expect(selector).toContain("['light', 'dark']");
     expect(selector).toContain('accessibilityRole="radio"');
     expect(selector).toContain('accessibilityState={{ selected: theme === option }}');
     expect(selector).toContain('onPress={() => setTheme(option)}');
-    const pending = components.slice(components.indexOf('export function MyPendingSettings()'));
+    const pending = components.slice(components.indexOf('export function MySettings()'));
     expect(pending).toContain('<MyThemeSelector />');
   });
 
