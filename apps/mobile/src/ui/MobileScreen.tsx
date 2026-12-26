@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { mobileColors } from '@/ui/mobile-colors';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobileTheme } from '@/ui/mobile-theme';
@@ -10,13 +11,15 @@ type MobileScreenProps = PropsWithChildren<{
   eyebrow?: string;
   description?: ReactNode;
   banner?: ReactNode;
+  decorativeHeader?: "archive"|"saju";
   refreshing?: boolean;
   onRefresh?: () => void;
 }>;
 
-export function MobileScreen({ title, eyebrow, description, banner, refreshing = false, onRefresh, children }: MobileScreenProps) {
+export function MobileScreen({ title, eyebrow, description, banner, decorativeHeader, refreshing = false, onRefresh, children }: MobileScreenProps) {
   const styles = useMobileThemedStyles(staticStyles);
   const { colors, theme } = useMobileTheme();
+  const headerArt=decorativeHeader==='archive'?require('../../assets/brand/records-archive.webp'):decorativeHeader==='saju'?(theme==='dark'?require('../../assets/brand/saju-dark.webp'):require('../../assets/brand/saju-light.webp')):null;
   return (
     <View style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       {banner ? <View style={{paddingHorizontal:24,paddingTop:8}}>{banner}</View> : null}
@@ -31,9 +34,10 @@ export function MobileScreen({ title, eyebrow, description, banner, refreshing =
           />
         )}
       >
-        <View style={styles.header}>
+        <View style={[styles.header,headerArt&&[styles.decorativeHeader,{backgroundColor:colors.surface,borderColor:colors.border}]]}>
+          {headerArt&&<Image source={headerArt} resizeMode="cover" accessible={false} style={[styles.headerArt,{opacity:theme==='dark'?.22:.20}]}/>}
           {eyebrow ? <Text style={[styles.eyebrow, { color: theme === 'light' ? '#89602C' : colors.gold }]}>{eyebrow}</Text> : null}
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</Text>
+          <MobileBrandTitle accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</MobileBrandTitle>
           {description ? <Text style={[styles.description, { color: colors.muted }]}>{description}</Text> : null}
         </View>
         {children}
@@ -53,10 +57,12 @@ export function FoundationCard({ title, body }: { title: string; body: string })
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: mobileColors.canvas },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 36, gap: 22 },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 36, gap: 22 },
   header: { gap: 8 },
+  decorativeHeader:{minHeight:151,padding:19,borderRadius:14,borderWidth:1,overflow:'hidden',justifyContent:'center'},
+  headerArt:{position:'absolute',right:0,top:0,width:'80%',height:'100%'},
   eyebrow: { color: mobileColors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 1.1 },
-  title: { color: mobileColors.ink, fontSize: 36, lineHeight: 44, fontWeight: '800' },
+  title: { color: mobileColors.ink, fontSize: 32, lineHeight: 42, fontWeight: '800' },
   description: { color: mobileColors.muted, fontSize: 17, lineHeight: 27, fontWeight: '500' },
   card: { borderWidth: 1, borderColor: mobileColors.border, borderRadius: 18, backgroundColor: mobileColors.surface, padding: 22, gap: 10 },
   cardTitle: { color: mobileColors.ink, fontSize: 23, lineHeight: 30, fontWeight: '800' },
