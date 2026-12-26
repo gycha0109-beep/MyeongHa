@@ -225,6 +225,7 @@ function buildBirthRequest() {
   const timeKnown = !byId('saju-time-unknown').checked;
   const birthTime = timeKnown ? byId('saju-birth-time').value : null;
   const sexValue = byId('saju-birth-sex').value;
+  if (sexValue !== 'male' && sexValue !== 'female') throw new Error('성별 입력을 확인해 주세요.');
 
   if (timeKnown && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(birthTime ?? '')) throw new Error('출생시간을 HH:mm 형식(00:00~23:59)으로 입력해 주세요.');
 
@@ -236,7 +237,7 @@ function buildBirthRequest() {
       birthTime,
       timeKnown,
       isLeapMonth: calendarType === 'lunar' ? byId('saju-leap-month').checked : false,
-      sex: ['male', 'female', 'unspecified'].includes(sexValue) ? sexValue : null,
+      sex: sexValue,
     }),
   });
 }

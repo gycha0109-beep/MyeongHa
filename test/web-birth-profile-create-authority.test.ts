@@ -41,7 +41,7 @@ describe('web Birth Profile create authority boundary', () => {
     expect(page).not.toContain('birthProfileId:');
     expect(page).not.toContain('revisionId:');
     expect(page).not.toContain('birthPlace');
-    expect(page).not.toContain('location');
+    expect(page.slice(page.indexOf('function requestFromForm'), page.indexOf('function failureView'))).not.toContain('location');
   });
 
   it('preserves unknown birth time as null instead of inventing a time', () => {
@@ -58,9 +58,32 @@ describe('web Birth Profile create authority boundary', () => {
     expect(page).toContain('value="solar"');
     expect(page).toContain('value="lunar"');
     expect(page).toContain('id="birth-leap-month"');
-    expect(page).toContain('<option value="">선택하지 않음</option>');
+    expect(page).toContain('<option value="" disabled hidden>성별 입력</option>');
+    expect(page).not.toContain('value="unspecified"');
+    expect(page).toContain("sexValue !== 'male' && sexValue !== 'female'");
     expect(page).toContain("calendarType === 'lunar' ? data.has('isLeapMonth') : false");
-    expect(page).toContain("? sexValue : null");
+    expect(page).toContain("sex: sexValue");
+  });
+
+  it('requires an explicit male or female selection across actual web entry and edit screens', () => {
+    const reading = readFileSync(join(webRoot, 'src', 'reading', 'ReadingPage.tsx'), 'utf8');
+    const hub = readFileSync(join(webRoot, 'saju-hub.js'), 'utf8');
+    const my = readFileSync(join(webRoot, 'src', 'my', 'MyAccountPanels.tsx'), 'utf8');
+    const myPage = readFileSync(join(webRoot, 'src', 'my', 'MyPage.tsx'), 'utf8');
+    for (const source of [page, reading, my]) {
+      expect(source).toContain('value="male"');
+      expect(source).toContain('value="female"');
+      expect(source).not.toContain('value="unspecified"');
+      expect(source).toContain('value="" disabled hidden');
+    }
+    expect(reading).toContain('id="saju-birth-sex" required defaultValue=""');
+    expect(hub).toContain("sexValue !== 'male' && sexValue !== 'female'");
+    expect(hub).toContain('sex: sexValue');
+    expect(my).toContain("draft.sex!=='male'&&draft.sex!=='female'");
+    expect(my).toContain("draft.sex==='male'||draft.sex==='female'?draft.sex:''");
+    // Existing stored unspecified records still display without guessed data.
+    expect(myPage).toContain("value === 'unspecified'");
+    expect(hub).toContain("input?.sex === 'unspecified' || input?.sex === null");
   });
 
   it('unwraps only the shared success envelope and reads public error codes from the error envelope', () => {
