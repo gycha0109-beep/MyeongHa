@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { FORTUNE_COOKIE_MESSAGES_V1, displayFortuneCookieNoteV1 } from '../apps/mobile/src/features/home/mobile-fortune-cookie.js';
+import { dailyZodiacFortuneV1 } from '../packages/domain/src/daily-zodiac.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -153,9 +153,9 @@ describe('Mobile / Web UI localization parity', () => {
     }
   });
 
-  it('does not leak photographed Korean-only fixed copy or fortune notes when Japanese/Chinese is selected', async () => {
+  it('does not leak photographed Korean-only fixed copy or zodiac fortunes when Japanese/Chinese is selected', async () => {
     const visibleCopy = [
-      '행운의 쪽지 열기', 'MY MYEONGHA · 나의 공간',
+      '오늘의 띠별 운세', '띠별 운세 보기', '운세 닫기', '정확한 띠를 확인하려면 출생 시각을 확인해 주세요.', 'MY MYEONGHA · 나의 공간',
       '계정, 출생정보와 명하에서 이어지는 길을 한곳에서 살펴보세요.',
       '지나온 이야기에도', '나의 결이 남습니다.',
       '아직 기록이 없습니다', '아직 현세록이 없습니다',
@@ -169,15 +169,17 @@ describe('Mobile / Web UI localization parity', () => {
         expect(translated, copy).not.toBe(copy);
         expect(translated, copy).not.toMatch(/[가-힣]/u);
       }
-      for (let index = 0; index < FORTUNE_COOKIE_MESSAGES_V1.length; index += 1) {
-        const note = displayFortuneCookieNoteV1(index, locale);
-        expect(note).not.toBe('');
-        expect(note).not.toMatch(/[가-힣]/u);
+      for (const branch of ['자','축','인','묘','진','사','오','미','신','유','술','해']) {
+        for (let day = 1; day <= 31; day++) {
+          const fortune = dailyZodiacFortuneV1(branch, locale, new Date(Date.UTC(2026, 11, day, 3)));
+          expect(fortune?.text).toBeTruthy();
+          expect(fortune?.text).not.toMatch(/[가-힣]/u);
+        }
       }
     }
-    expect(displayFortuneCookieNoteV1(0, 'ko-KR')).toBe(FORTUNE_COOKIE_MESSAGES_V1[0]);
-    expect(displayFortuneCookieNoteV1(-1, 'ja-JP')).toBe('');
-    expect(displayFortuneCookieNoteV1(FORTUNE_COOKIE_MESSAGES_V1.length, 'zh-TW')).toBe('');
+    expect(dailyZodiacFortuneV1('자', 'ko-KR', new Date('2026-12-26T00:00:00Z'))?.text).toMatch(/[가-힣]/u);
+    expect(dailyZodiacFortuneV1(null, 'ja-JP')).toBeNull();
+
   });
 
   it('translates static catalog/empty states while retaining personal names and official reading output', async () => {

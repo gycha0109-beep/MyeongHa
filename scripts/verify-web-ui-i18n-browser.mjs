@@ -248,13 +248,13 @@ try {
   // The Home card opens the localized fortune result immediately, with no launcher or intermediate panel.
   await navigate(client,origin,'/hall.html','.mhx-content-grid button.mhx-content-card');
   await sleep(350);
-  const trigger=await inspect("(() => ({lang:document.documentElement.lang,text:document.querySelector('.mhx-content-grid button.mhx-content-card')?.textContent.trim(),pending:document.documentElement.dataset.uiPending??null,boot:!!document.querySelector('script[src=\"/ui-i18n-boot.js\"]'),floating:!!document.querySelector('.fortune-cookie')}))()");
-  assert(trigger.lang==='ja-JP' && trigger.text && !trigger.floating,'Japanese Home fortune card unavailable or floating launcher visible: '+JSON.stringify(trigger));
+  const trigger=await inspect("(() => ({lang:document.documentElement.lang,text:document.querySelector('.mhx-content-grid button.mhx-content-card')?.textContent.trim(),pending:document.documentElement.dataset.uiPending??null,boot:!!document.querySelector('script[src=\"/ui-i18n-boot.js\"]'),floating:!!document.querySelector('.daily-zodiac-overlay')}))()");
+  assert(trigger.lang==='ja-JP' && trigger.text && !trigger.floating,'Japanese Home zodiac card unavailable or floating launcher visible: '+JSON.stringify(trigger));
   assert(trigger.pending===null && trigger.boot,'Early locale bootstrap was missing or never completed');
   await inspect("(() => {document.querySelector('.mhx-content-grid button.mhx-content-card').click();return true;})()");
   await sleep(300);
-  const daily=await inspect("(() => ({message:document.querySelector('#fortune-cookie-reveal-message')?.textContent.trim(),title:document.querySelector('#fortune-cookie-reveal-title')?.textContent.trim(),intermediate:!!document.querySelector('.fortune-cookie-panel')}))()");
-  assert(daily.message && !daily.intermediate && !/[가-힣]/u.test(daily.message+daily.title),'Daily fortune must reveal immediately in Japanese: '+JSON.stringify(daily));
+  const daily=await inspect("(() => ({message:document.querySelector('#daily-zodiac-reveal-message')?.textContent.trim(),title:document.querySelector('#daily-zodiac-reveal-title')?.textContent.trim(),intermediate:!!document.querySelector('.daily-zodiac-panel')}))()");
+  assert(daily.message && !daily.intermediate && !/[가-힣]/u.test(daily.message+daily.title),'Daily zodiac must reveal immediately in Japanese: '+JSON.stringify(daily));
   // Offline/unavailable chat is still a fixed UI state. It is not a user
   // message and must show the chosen language even on a failed API request.
   await navigate(client,origin,'/chat.html?character=seyeon','[data-compose-status]');

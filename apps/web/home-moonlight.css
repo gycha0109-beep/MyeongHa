@@ -1,5 +1,5 @@
 /* Home 1st structure improvement: one hero, one product row, three utility actions.
- * The shared header, footer, and FortuneCookie remain independently styled. */
+ * The shared header, footer, and DailyZodiac remain independently styled. */
 body.gm-page[data-page="home"] .gm-home-main {padding:0}
 .mhx-home {
  --home-bg:#f3eee6;--home-surface:#fbf7f0;--home-ink:#2c2430;--home-muted:#54494d;--home-edge:#bdad99;

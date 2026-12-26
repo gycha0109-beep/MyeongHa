@@ -5,7 +5,7 @@ import { getUiLocale } from '../../ui-i18n.js';
 import { SAJU_EDITORIAL_PRODUCTS_V2, SAJU_EDITORIAL_BASE_PRICE_KRW_V2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { editorialProductPresentation } from '../reading/editorial-product-presentation.js';
 import { readingProductHref } from '../reading/reading-product-routes.js';
-import { FortuneCookie } from './FortuneCookie.js';
+import { DailyZodiac, dailyZodiacUiV1 } from './DailyZodiac.js';
 
 import { bindHomeCarousel } from './home-carousel.js';
 
@@ -81,9 +81,9 @@ export function HomePage() {
       <section className="mhx-section" aria-labelledby="mhx-today-title">
         <h2 id="mhx-today-title" className="mhx-section-title">일상 속 명하</h2>
         <div className="mhx-content-grid">
-          <button type="button" className="mhx-content-card" onClick={() => document.dispatchEvent(new Event('myeongha:open-fortune-cookie'))}>
+          <button type="button" className="mhx-content-card" onClick={() => document.dispatchEvent(new Event('myeongha:open-daily-zodiac'))}>
             <span className="mhx-content-icon" aria-hidden="true">☼</span>
-            <span className="mhx-content-copy"><strong>오늘의 포춘쿠키</strong><small>가벼운 오늘의 한마디 · 공식 사주 운세와는 별개입니다.</small></span>
+            <span className="mhx-content-copy"><strong data-ui-react-owned>{dailyZodiacUiV1(locale).title}</strong><small data-ui-react-owned>{dailyZodiacUiV1(locale).subtitle}</small></span>
             <span className="mhx-content-arrow" aria-hidden="true">›</span>
           </button>
           <a className="mhx-content-card" href={readingProductHref({view:'detail',product:'month'})}>
@@ -98,7 +98,7 @@ export function HomePage() {
           </a>
         </div>
       </section>
-      <FortuneCookie />
+      <DailyZodiac />
     </div>
   );
 }

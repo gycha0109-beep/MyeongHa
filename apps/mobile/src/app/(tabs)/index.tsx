@@ -14,7 +14,7 @@ import { useMobileHomeV1 } from '@/features/home/use-mobile-home';
 import { mobileColors } from '@/ui/mobile-colors';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobileTheme } from '@/ui/mobile-theme';
-import { MobileFortuneCookie } from '@/features/home/MobileFortuneCookie';
+import { MobileDailyZodiacFortune } from '@/features/home/MobileDailyZodiacFortune';
 
 export default function HomeScreen() {
   const styles = useMobileThemedStyles(staticStyles);
@@ -38,7 +38,7 @@ export default function HomeScreen() {
         <HomeBrandHeader greeting={view.greeting} subheading={view.subheading} greetingUsesFallbackName={view.greetingUsesFallbackName} />
         <MobileEditorialCatalog home />
         <HomeTodayCard card={view.today} />
-        <MobileFortuneCookie />
+        <MobileDailyZodiacFortune snapshot={snapshot} onRefresh={refresh} />
 
 
       </ScrollView>
