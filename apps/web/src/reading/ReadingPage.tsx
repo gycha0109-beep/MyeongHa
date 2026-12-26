@@ -85,12 +85,11 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
             </div>
 
             <label className="saju-field saju-field-select">
-              <span>성별 입력 <small>선택 사항</small></span>
-              <select id="saju-birth-sex" defaultValue="">
-                <option value="">선택하지 않음</option>
+              <span>성별 입력</span>
+              <select id="saju-birth-sex" required defaultValue="">
+                <option value="" disabled hidden>성별 입력</option>
                 <option value="male">남성</option>
                 <option value="female">여성</option>
-                <option value="unspecified">미지정</option>
               </select>
             </label>
 
