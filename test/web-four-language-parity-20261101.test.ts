@@ -11,8 +11,8 @@ const read = (name: string) => readFileSync(resolve(web, name), 'utf8');
 const locales = ['ko-KR', 'ja-JP', 'zh-TW', 'en-US', 'zh-CN'] as const;
 
 describe('Full Japanese and Traditional Chinese parity baseline', () => {
-  it('completes all 243 Japanese/Traditional Chinese-only fixed UI translations in English and Simplified Chinese', () => {
-    expect(JA_TW_TO_EN_CN_STATIC_UI_COPY_V1.size).toBe(243);
+  it('completes all 244 Japanese/Traditional Chinese-only fixed UI translations in English and Simplified Chinese', () => {
+    expect(JA_TW_TO_EN_CN_STATIC_UI_COPY_V1.size).toBe(244);
     for (const [source, values] of JA_TW_TO_EN_CN_STATIC_UI_COPY_V1) {
       for (const locale of ['en-US', 'zh-CN'] as const) {
         expect(values[locale], source).toBeTruthy();
@@ -27,15 +27,22 @@ describe('Full Japanese and Traditional Chinese parity baseline', () => {
     const start = ui.indexOf('const COPY = new Map(') + 'const COPY = new Map('.length;
     const end = ui.indexOf('].map(([source', start) + 1;
     const baseline = JSON.parse(ui.slice(start, end)) as Array<[string, string, string]>;
-    expect(baseline.length).toBe(781);
+    // The previous main actually contained 782 entries; seven retired
+    // random-note strings were intentionally removed in favor of daily zodiac.
+    expect(baseline.length).toBe(782 - 7);
+    const active = new Set(baseline.map(([source]) => source));
+    for (const retired of ['오늘의 포춘쿠키','가벼운 한마디를 뽑아보세요. 공식 사주 운세와는 별개입니다.','포춘쿠키 접기','오늘의 작은 행운을 쪽지로 열어 보세요.','행운의 쪽지 열기 ✦','쪽지 닫기','오늘의 쪽지']) {
+      expect(active.has(retired)).toBe(false);
+    }
     for (const [source, japanese, traditionalChinese] of baseline) {
       expect(translateStaticUi(source, 'ja-JP'), source).toBe(japanese);
       expect(translateStaticUi(source, 'zh-TW'), source).toBe(traditionalChinese);
     }
   });
 
-  it('also localizes the 55 previously English/Simplified Chinese-only strings referenced by live web code', () => {
-    expect(EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1.size).toBe(55);
+  it('also localizes the 54 remaining previously English/Simplified Chinese-only strings referenced by live web code', () => {
+    expect(EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1.size).toBe(55 - 1);
+    expect(EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1.has('행운의 쪽지 열기')).toBe(false);
     for (const [source, values] of EN_CN_TO_JA_TW_ACTIVE_STATIC_UI_COPY_V1) {
       for (const locale of ['ja-JP', 'zh-TW'] as const) {
         expect(translateStaticUi(source, locale), source).toBe(values[locale]);

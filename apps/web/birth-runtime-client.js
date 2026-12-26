@@ -1,4 +1,4 @@
-import { clearSajuTabChart } from './saju-tab-chart-cache.js';
+import { clearSajuTabChart, invalidateSajuBirthRevisionV1 } from './saju-tab-chart-cache.js';
 import { readApiErrorCode, unwrapApiSuccessEnvelope, WebApiEnvelopeError } from './api-envelope.js';
 import { ensureActiveBearer, invalidateGuestSession, invalidateMemberSession } from './product-auth.js';
 
@@ -204,9 +204,11 @@ export function createBirthRuntimeClient(options = {}) {
         throw new BirthRuntimeError('WEB_BIRTH_REQUEST_FAILED', `Birth Profile API request failed with status ${response.status}.`);
       }
 
-      return assertCreateResponse(
+      const receipt = assertCreateResponse(
         await parseSuccessEnvelope(response, 'WEB_BIRTH_MALFORMED_RESPONSE', 'Birth Profile API'),
       );
+      invalidateSajuBirthRevisionV1();
+      return receipt;
     },
   });
 }

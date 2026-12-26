@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, AppState } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View, AppState, Image } from 'react-native';
 import { router } from 'expo-router';
 
 import { dailyZodiacFortuneV1 } from '../../../../../packages/domain/src/daily-zodiac';
 import { mobileDailyZodiacAvailabilityV1 } from './mobile-daily-zodiac';
+import { resolveMobileZodiacAnimalV1 } from './mobile-zodiac-animal';
 import type { MobileHomeControllerSnapshotV1 } from './mobile-home-controller';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { mobileColors } from '@/ui/mobile-colors';
@@ -22,6 +23,8 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
   const availability = mobileDailyZodiacAvailabilityV1(snapshot.state, snapshot.refreshing);
   const fortune = availability.kind === 'ready'
     ? dailyZodiacFortuneV1(availability.branch, locale, now) : null;
+  const animal = fortune && availability.kind === 'ready'
+    ? resolveMobileZodiacAnimalV1(availability.branch) : null;
 
   useEffect(() => subscribeMobileSubjectCredentialChangesV1(() => setRevealed(false)), []);
   useEffect(() => {
@@ -75,8 +78,9 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
               </Pressable>
             </View>
             <MobileUiText style={styles.dialogTitle}>오늘의 띠별 운세</MobileUiText>
+            {animal ? <Image source={animal} style={styles.animal} resizeMode="contain" accessible={false} />
+              : <Text style={styles.ornament}>✦</Text>}
             {fortune && <Text style={styles.metadata}>{fortune.date} · {fortune.zodiac}</Text>}
-            <Text style={styles.ornament}>✦</Text>
             <Text style={styles.message}>{message}</Text>
             <Text style={styles.ornament}>◇</Text>
             {fortune && <MobileUiText style={styles.caption}>한국 시간 기준 · 개인 사주 해설과는 별개의 전통적 참고 운세입니다.</MobileUiText>}
@@ -139,6 +143,7 @@ const styles = StyleSheet.create({
   closeText: { color: mobileColors.ink, fontSize: 17 },
   dialogTitle: { color: mobileColors.ink, fontSize: 23, fontWeight: '900' },
   ornament: { color: mobileColors.gold, fontSize: 28, fontWeight: '800' },
+  animal: { width: 36, height: 36 },
   metadata: { color: mobileColors.ink, fontSize: 15, textAlign: 'center' },
   action: { borderRadius: 12, backgroundColor: mobileColors.navy, paddingVertical: 12, paddingHorizontal: 18 },
   actionText: { color: mobileColors.surface, fontSize: 15, fontWeight: '800' },

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { normalizeUiLocale, UI_LOCALE_STORAGE_KEY } from '../../ui-i18n.js';
 import type { WebUiLocale } from '../../ui-i18n.js';
-import { readMemberSession, PRODUCT_AUTH_STORAGE_V1 } from '../../product-auth.js';
+import { PRODUCT_AUTH_STORAGE_V1 } from '../../product-auth.js';
 import { dailyZodiacFortuneV1 } from '../../../../packages/domain/src/daily-zodiac.js';
-import { loadDailyZodiacV1, type DailyZodiacStateV1 } from './daily-zodiac-authority.js';
+import { dailyZodiacAnimalUrlV1 } from './daily-zodiac-animal.js';
+import { clearDailyZodiacCacheV1, dailyZodiacOwnerKeyV1, isDailyZodiacReadyCurrentV1, loadDailyZodiacV1, readCachedDailyZodiacV1, type DailyZodiacStateV1 } from './daily-zodiac-authority.js';
+import { SAJU_BIRTH_REVISION_CHANGE_EVENT_V1, SAJU_BIRTH_REVISION_CHANGE_KEY_V1 } from '../../saju-tab-chart-cache.js';
 
 const copy = {
   'ko-KR': ['오늘의 띠별 운세','출생 정보를 등록하면 오늘의 띠별 운세를 볼 수 있어요.','운세 닫기','띠별 운세를 확인하고 있어요…','로그인하고 출생 정보를 등록하면 매일 나의 띠별 운세를 볼 수 있어요.','출생 정보를 등록하고 오늘의 운세를 확인해 보세요.','출생 시간에 따라 띠가 달라질 수 있어요. 출생 정보를 다시 확인해 주세요.','운세를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.','로그인 / 회원가입','출생 정보 등록','출생 정보 확인','다시 시도','한국시간 기준 · 개인 사주 해설과는 별개의 전통적 참고 운세입니다.'],
@@ -30,29 +32,43 @@ export function DailyZodiac() {
   const [locale, setLocale] = useState<WebUiLocale>(savedLocale);
   const [now, setNow] = useState(() => Date.now());
   const generation = useRef(0);
+  const stateRef = useRef(state);
+  const revealedRef = useRef(false);
   const owner = useRef<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const ui = dailyZodiacUiV1(locale);
-  function memberId() {
-    try { return readMemberSession()?.user?.id ?? null; } catch { return null; }
+  function display(value: DailyZodiacStateV1) {
+    stateRef.current = value;
+    setState(value);
   }
   function load() {
     const request = ++generation.current;
-    owner.current = memberId();
-    setState({ kind: 'loading' });
+    owner.current = dailyZodiacOwnerKeyV1();
+    const cached = readCachedDailyZodiacV1();
+    if (cached) {
+      setNow(Date.now());
+      display(cached);
+      return;
+    }
+    display({ kind: 'loading' });
     void loadDailyZodiacV1().then(value => {
       if (generation.current !== request) return;
-      if (owner.current !== memberId()) { setState({ kind: 'guest' }); return; }
+      if (value.kind === 'ready' && !isDailyZodiacReadyCurrentV1(value)) {
+        display({ kind: 'guest' });
+        return;
+      }
+      owner.current = dailyZodiacOwnerKeyV1();
       setNow(Date.now());
-      setState(value);
+      display(value);
     });
   }
   useEffect(() => {
     const open = () => {
       const active = document.activeElement;
       openerRef.current = active instanceof HTMLElement ? active : null;
+      revealedRef.current = true;
       setRevealed(true);
       load();
     };
@@ -61,34 +77,48 @@ export function DailyZodiac() {
   }, []);
   useEffect(() => {
     const onLocaleChange = (event: Event) => setLocale(normalizeUiLocale((event as CustomEvent<{ locale: string }>).detail?.locale));
-    const onAuthChange = () => {
-      if (owner.current === memberId()) return;
+    const invalidate = () => {
       ++generation.current;
-      owner.current = null;
-      setState({ kind: 'guest' });
+      clearDailyZodiacCacheV1();
+      owner.current = dailyZodiacOwnerKeyV1();
+      if (revealedRef.current) load();
+      else display({ kind: 'loading' });
+    };
+    const onAuthChange = () => {
+      if (owner.current === dailyZodiacOwnerKeyV1()) return;
+      invalidate();
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === PRODUCT_AUTH_STORAGE_V1.memberSession || event.key === null) onAuthChange();
+      if (event.key === SAJU_BIRTH_REVISION_CHANGE_KEY_V1 || event.key === null) invalidate();
+      else if (event.key === PRODUCT_AUTH_STORAGE_V1.memberSession) onAuthChange();
     };
     document.addEventListener('myeongha:localechange', onLocaleChange);
     window.addEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent, onAuthChange);
+    window.addEventListener(SAJU_BIRTH_REVISION_CHANGE_EVENT_V1, invalidate);
     window.addEventListener('storage', onStorage);
     return () => {
       document.removeEventListener('myeongha:localechange', onLocaleChange);
       window.removeEventListener(PRODUCT_AUTH_STORAGE_V1.changedEvent, onAuthChange);
+      window.removeEventListener(SAJU_BIRTH_REVISION_CHANGE_EVENT_V1, invalidate);
       window.removeEventListener('storage', onStorage);
     };
   }, []);
   function closeReveal() {
     ++generation.current;
+    revealedRef.current = false;
     setRevealed(false);
-    setState({ kind: 'loading' });
+    display({ kind: 'loading' });
     openerRef.current?.focus();
   }
   useEffect(() => {
     if (!revealed) return;
     closeRef.current?.focus();
-    const syncClock = () => setNow(Date.now());
+    const syncClock = () => {
+      const time = Date.now();
+      setNow(time);
+      const value = stateRef.current;
+      if (value.kind === 'ready' && !isDailyZodiacReadyCurrentV1(value, time)) load();
+    };
     const timer = window.setInterval(syncClock, 1000);
     document.addEventListener('visibilitychange', syncClock);
     function onKeyDown(event: KeyboardEvent) {
@@ -105,8 +135,9 @@ export function DailyZodiac() {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', syncClock); document.removeEventListener('keydown', onKeyDown); };
   }, [revealed]);
 
-  const result = state.kind === 'ready' && state.memberId === memberId()
+  const result = state.kind === 'ready' && isDailyZodiacReadyCurrentV1(state, now)
     ? dailyZodiacFortuneV1(state.branch, locale, new Date(now + state.clockOffset)) : null;
+  const animal = result && state.kind === 'ready' ? dailyZodiacAnimalUrlV1(state.branch) : null;
   const text = result?.text ?? (state.kind === 'ready' ? ui.error : ui[state.kind]);
   return revealed && typeof document !== 'undefined' ? createPortal(
     <div className="daily-zodiac-overlay" data-ui-react-owned>
@@ -118,7 +149,7 @@ export function DailyZodiac() {
         </header>
         <div className="daily-zodiac-reveal-stage" data-scroll-animation-slot>
           <div className="daily-zodiac-reveal-paper">
-            <span className="daily-zodiac-reveal-ornament" aria-hidden="true">✦</span>
+            {animal ? <img className="daily-zodiac-animal" src={animal} alt="" aria-hidden="true" width={36} height={36} /> : <span className="daily-zodiac-reveal-ornament" aria-hidden="true">✦</span>}
             {result && <p className="daily-zodiac-date">{result.date} · {result.zodiac}</p>}
             <p id="daily-zodiac-reveal-message" className="daily-zodiac-reveal-message" aria-live="polite">{text}</p>
             {state.kind === 'guest' && <a className="daily-zodiac-action" href="auth.html?next=hall.html">{ui.login}</a>}

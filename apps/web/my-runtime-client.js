@@ -1,4 +1,4 @@
-import { clearSajuTabChart } from './saju-tab-chart-cache.js';
+import { invalidateSajuBirthRevisionV1 } from './saju-tab-chart-cache.js';
 import { getUiLocaleRequestHeadersV1 } from './ui-i18n.js';
 import { unwrapApiSuccessEnvelope, WebApiEnvelopeError } from './api-envelope.js';
 import { getActiveBearer, invalidateGuestSession, invalidateMemberSession } from './product-auth.js';
@@ -210,7 +210,7 @@ export function createMyRuntimeClient(options = {}) {
     },
     async editBirthProfile(body) {
       const receipt=await readAuthorizedJson({fetchImpl,endpoint:'/api/me/birth-profile/edit',resolveBearer,method:'POST',body,failureCode:'WEB_MY_BIRTH_EDIT_FAILED',malformedCode:'WEB_MY_BIRTH_EDIT_MALFORMED',assertPayload:p=>{if(!isRecord(p)||typeof p.revisionId!=='string'||!Number.isSafeInteger(p.revisionNo))malformed('WEB_MY_BIRTH_EDIT_MALFORMED','Invalid revision receipt');return p;}});
-      clearSajuTabChart();
+      invalidateSajuBirthRevisionV1();
       return receipt;
     },
     readCommerceHistory(){
