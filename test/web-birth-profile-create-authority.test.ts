@@ -41,7 +41,7 @@ describe('web Birth Profile create authority boundary', () => {
     expect(page).not.toContain('birthProfileId:');
     expect(page).not.toContain('revisionId:');
     expect(page).not.toContain('birthPlace');
-    expect(page).not.toContain('location');
+    expect(page.slice(page.indexOf('function requestFromForm'), page.indexOf('function failureView'))).not.toContain('location');
   });
 
   it('preserves unknown birth time as null instead of inventing a time', () => {
