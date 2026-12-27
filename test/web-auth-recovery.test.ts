@@ -17,7 +17,7 @@ describe('web auth recovery boundary', () => {
   });
 
   it('does not redirect a stale stored member session away from reauthentication', () => {
-    expect(authPage).toContain('현재 브라우저에 이전 로그인 세션이 있습니다.');
+    expect(authPage).toContain('이전에 로그인한 계정이 있습니다. 다른 계정으로 이용하려면 다시 로그인해 주세요.');
     expect(authPage).not.toContain("setTimeout(() => location.assign(nextHref()), 350)");
     expect(authPage).not.toContain('이미 로그인되어 있습니다. 잠시 후 이전 화면으로 이동합니다.');
   });

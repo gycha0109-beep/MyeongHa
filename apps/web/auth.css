@@ -25,11 +25,16 @@
   margin: 0;
   max-width: 620px;
   font-family: var(--font-serif, Georgia, serif);
-  font-size: clamp(38px, 5.1vw, 66px);
+  font-size: clamp(34px, 4.3vw, 56px);
   font-weight: 600;
   line-height: 1.13;
   letter-spacing: -.045em;
   color: var(--mh-ink-strong, #1d2730);
+}
+
+.auth-intro h1 span {
+  display: block;
+  white-space: nowrap;
 }
 
 .auth-intro p {
@@ -262,7 +267,7 @@
   }
 
   .auth-intro h1 {
-    font-size: clamp(34px, 10vw, 48px);
+    font-size: clamp(28px, 9vw, 42px);
   }
 
   .auth-intro p {

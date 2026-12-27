@@ -805,7 +805,7 @@ export function createAuthPageController(adapter) {
   } else {
     const confirmationReturn = consumeConfirmationReturn();
     if (readMemberSession() && !confirmationReturn) {
-      setStatus('현재 브라우저에 이전 로그인 세션이 있습니다. 계정 상태가 맞지 않으면 아래에서 다시 로그인해 세션을 갱신할 수 있습니다.');
+      setStatus('이전에 로그인한 계정이 있습니다. 다른 계정으로 이용하려면 다시 로그인해 주세요.');
     }
   }
 
