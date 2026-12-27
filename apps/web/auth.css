@@ -293,3 +293,32 @@
 .recovery-link{display:inline-block;margin-top:20px;margin-right:16px}
 .recovery-card [hidden]{display:none!important}
 #password-fields{display:grid;gap:18px}
+
+.recovery-navigation { display: contents; }
+.recovery-id-mode h1 { margin-bottom: 22px; }
+.recovery-id-mode .recovery-section-heading {
+  margin: 0 0 7px;
+  color: var(--mh-ink-strong);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.recovery-id-mode .recovery-note {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.65;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+html[lang="ko-KR"] .recovery-id-mode .recovery-note { word-break: keep-all; }
+.recovery-id-mode #provider-note { margin-bottom: 8px; }
+.recovery-id-mode #provider-link { margin: 0; font-size: 14px; font-weight: 600; }
+.recovery-id-mode .recovery-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--mh-ink-faint, #aaa) 25%, transparent);
+}
+.recovery-id-mode .recovery-navigation a { margin: 0; font-size: 14px; }
