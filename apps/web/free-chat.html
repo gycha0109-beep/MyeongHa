@@ -1,5 +1,49 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>명하 · 대화</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/free-chat.css" vite-ignore></head><body>
-<header><div class="brand"><div><div class="brand-name">명하</div><span class="brand-sub">MyeongHa</span></div><span class="seal">命<br>河</span></div><nav><a href="/hall.html">홈</a><a href="/reading.html">사주</a><a class="on" href="/free-chat.html">대화</a><a href="/records.html">기록</a></nav><div class="utilities"><button class="round" id="theme" aria-label="테마 전환"><i class="icon icon-theme"></i></button><a class="round" href="/my.html" aria-label="마이페이지"><i class="icon icon-my"></i></a><span class="lang">한국어</span></div></header>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>명하 · 대화</title><meta name="robots" content="noindex"><script src="/ui-i18n-boot.js"></script>
+  <link rel="stylesheet" href="product.css" vite-ignore />
+  <link rel="stylesheet" href="free-chat.css" vite-ignore />
+  <script src="product-theme.js"></script>
+  <link rel="stylesheet" href="ui-i18n.css" vite-ignore />
+  <link rel="stylesheet" href="product-clarity.css" vite-ignore />
+  <link rel="stylesheet" href="shared-product-header.css" vite-ignore />
+  <script type="module" src="/ui-i18n.js"></script></head><body class="product-page free-chat-page" data-page="free-chat">
+<header class="product-header">
+    <div class="product-shell product-header-inner">
+      <a class="product-brand" href="hall.html" aria-label="명하 홈">
+        <span class="product-brand-name">명하</span>
+        <span class="product-brand-seal" aria-hidden="true">命河</span>
+        <span class="product-brand-sub">MyeongHa</span>
+      </a>
+      <nav class="product-nav" aria-label="주요 메뉴">
+        <a class="product-nav-link" href="hall.html">홈</a>
+        <a class="product-nav-link" href="reading.html">사주</a>
+        <a class="product-nav-link" href="free-chat.html" aria-current="page">대화</a>
+        <a class="product-nav-link" href="records.html">기록</a>
+
+      </nav>
+      <div class="product-utilities">
+        <button class="product-theme-toggle" type="button" aria-label="다크 모드로 전환" aria-pressed="false" title="다크 모드"><span class="product-theme-toggle-mark" aria-hidden="true"></span></button>
+        <a class="product-profile" href="my.html" aria-label="마이 페이지" title="마이페이지">
+          <span class="product-profile-mark" aria-hidden="true">之</span>
+        </a>
+        <label class="ui-locale-picker" data-ui-locale-picker>
+          <span class="ui-locale-sr-only">언어 선택</span>
+          <select class="ui-locale-select" aria-label="언어 선택" title="언어 변경">
+            <option value="ko-KR">한국어</option>
+            <option value="en-US">English</option>
+            <option value="ja-JP">日本語</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="zh-CN">简体中文</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </header>
 <main class="shell"><aside id="sidebar"><h1 class="aside-title">대화</h1><button class="new" id="new">＋ 새 대화</button><div id="history" class="history"></div><div class="info"><strong>대화 기록</strong>캐릭터와 관계없이 저장됩니다.</div></aside><section class="chat"><div class="chatbar"><button class="round mobile-only" id="openHistory" aria-label="대화 기록">☰</button><button class="select-person" id="select" aria-expanded="false"></button><div class="credit"><div class="balance-line"><span id="balance">불러오는 중</span><button id="topup" type="button" class="topup-button">충전</button></div><span class="local">답변 1회 10크레딧</span><button id="profileButton" type="button">출생정보</button></div></div><div id="picker" class="picker" hidden><h2>캐릭터 선택</h2><p>대화 내용은 그대로 유지됩니다.</p><div id="choices"></div></div><div class="scroll" id="scroll"><div id="conversation" class="conversation"></div></div><form id="form" class="composer"><div class="composer-inner"><textarea id="input" rows="1" maxlength="2000" placeholder="이어지는 고민을 편하게 물어보세요." aria-label="메시지"></textarea><button class="send" id="send" type="submit" aria-label="보내기" disabled>↑</button></div><div class="foot">AI와 대화하는 서비스입니다. 답변은 부정확할 수 있으며 중요한 결정의 근거로만 삼지 마세요. 사주 질문에는 등록된 명식과 관련 계산 정보를 사용합니다. · 답변 1회 10크레딧</div></form></section></main>
-<div class="bottom"><a href="/hall.html"><i class="icon icon-home"></i>홈</a><a href="/reading.html"><i class="icon icon-saju"></i>사주</a><a class="on" href="/free-chat.html" aria-current="page"><i class="icon icon-talk"></i>대화</a><a href="/records.html"><i class="icon icon-report"></i>기록</a><a href="/my.html"><i class="icon icon-my"></i>마이</a></div>
+<nav class="mobile-bottom-nav" aria-label="모바일 주요 메뉴">
+    <a class="mobile-nav-link" href="hall.html"><span class="mobile-nav-icon" aria-hidden="true">⌂</span><span>홈</span></a>
+    <a class="mobile-nav-link" href="reading.html"><span class="mobile-nav-icon" aria-hidden="true">✦</span><span>사주</span></a>
+    <a class="mobile-nav-link" href="free-chat.html" aria-current="page"><span class="mobile-nav-icon" aria-hidden="true">⌑</span><span>대화</span></a>
+    <a class="mobile-nav-link" href="records.html"><span class="mobile-nav-icon" aria-hidden="true">▤</span><span>기록</span></a>
+    <a class="mobile-nav-link" href="my.html"><span class="mobile-nav-icon" aria-hidden="true">♙</span><span>마이</span></a>
+  </nav>
 <dialog id="historyDialog"><form id="historyForm"><h2 id="historyDialogTitle">대화 관리</h2><p id="historyDialogCopy"></p><label id="historyTitleLabel">새 제목<input id="historyTitleInput" type="text" maxlength="80" autocomplete="off"></label><p id="historyError" role="alert"></p><div class="dialogActions"><button type="button" id="historyCancel">취소</button><button type="submit" id="historyConfirm">저장</button></div></form></dialog><dialog id="creditDialog"><form method="dialog"><h2>크레딧 충전</h2><p>질문에 답변이 완료될 때마다 10크레딧이 사용됩니다.</p><div id="creditProducts" class="credit-products"></div><p class="credit-terms" id="creditFree">신규 가입자에게 무료 30크레딧(3회)을 제공합니다.</p><div class="dialogActions"><button type="button" id="creditClose">닫기</button><button type="button" disabled>충전 준비 중</button></div><p class="credit-note">충전 상품은 준비 중이며 아직 결제할 수 없습니다.</p></form></dialog><script type="module" src="/free-chat.js"></script></body></html>
