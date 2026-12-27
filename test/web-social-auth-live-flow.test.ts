@@ -21,7 +21,7 @@ describe('web social auth live flow', () => {
     expect(authPage).toContain('returnedState !== pending.state');
     expect(authPage).toContain('readGuestBearer() !== pending.guestBearer');
     expect(authPage).toContain('signInWithSocialRefreshToken(refreshToken)');
-    expect(authPage).toContain('await finishAuthenticated(session)');
+    expect(authPage).toContain('await finishAuthenticated(session, pending.rememberLoginMethod ? pending.provider : undefined)');
     expect(authPage).not.toContain('sessionStorage.setItem');
   });
 

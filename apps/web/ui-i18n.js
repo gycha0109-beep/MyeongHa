@@ -34,6 +34,7 @@ for (const [source, localized] of [
   ['이전에 로그인한 계정이 있습니다. 다른 계정으로 이용하려면 다시 로그인해 주세요.', { 'en-US': 'You have signed in before. Sign in again to use a different account.', 'ja-JP': '以前ログインしたアカウントがあります。別のアカウントをご利用の場合は、再度ログインしてください。', 'zh-CN': '您之前登录过账号。如需使用其他账号，请重新登录。', 'zh-TW': '您之前登入過帳號。如需使用其他帳號，請重新登入。' }],
 ]) registerStaticCopy(source, localized);
 
+registerStaticCopy('최근 사용', { 'en-US': 'Last used', 'ja-JP': '前回使用', 'zh-CN': '最近使用', 'zh-TW': '最近使用' });
 // All four non-Korean languages use one lookup with identical precedence.
 for (const [source, row] of RECORDS_HUB_STATIC_UI_COPY_V1) registerStaticCopy(source, row);
 for (const [source, row] of JA_TW_TO_EN_CN_STATIC_UI_COPY_V1) registerStaticCopy(source, row);

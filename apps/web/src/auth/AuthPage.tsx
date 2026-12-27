@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createAuthPageController } from '../../auth-page.js';
+import { readRecentLoginMethod } from '../../recent-login-method.js';
 
 type AuthMode = 'sign-in' | 'sign-up';
 type StatusKind = '' | 'error' | 'success';
@@ -20,6 +21,7 @@ type AuthController = {
 export function AuthPage() {
   const controller = useRef<AuthController | null>(null);
   const [mode, setMode] = useState<AuthMode>('sign-in');
+  const [recentMethod] = useState(() => readRecentLoginMethod());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({ message: '', kind: '' as StatusKind });
 
@@ -70,12 +72,14 @@ export function AuthPage() {
                 key={provider}
                 className="auth-social-button"
                 data-provider={provider}
+                data-recent={!signingUp && recentMethod === provider ? "true" : undefined}
                 type="button"
                 disabled={busy}
                 onClick={() => handleSocialSignIn(provider)}
               >
                 <img className="auth-social-icon" src={`/assets/auth/login-${provider}.png`} alt="" aria-hidden="true" />
-                <span>{label}</span>
+                <span className="auth-social-label">{label}</span>
+                {!signingUp && recentMethod === provider && <span className="auth-recent-login">최근 사용</span>}
               </button>
             ))}
           </div>
@@ -85,13 +89,13 @@ export function AuthPage() {
         </div>
 
         <form className="auth-form" id="auth-form" noValidate onSubmit={handleSubmit}>
-          <div className="auth-field"><label htmlFor="auth-email">이메일</label><input id="auth-email" name="email" type="email" autoComplete="email" inputMode="email" maxLength={320} required /></div>
+          <div className="auth-field"><label className="auth-email-label" htmlFor="auth-email">이메일{!signingUp && recentMethod === "email" && <span className="auth-recent-login">최근 사용</span>}</label><input id="auth-email" name="email" type="email" autoComplete="email" inputMode="email" maxLength={320} required /></div>
           <div className="auth-field"><label htmlFor="auth-password">비밀번호</label><input id="auth-password" name="password" type="password" autoComplete={signingUp ? 'new-password' : 'current-password'} maxLength={1024} required /></div>
           <div className="auth-field" id="auth-confirm-field" hidden={!signingUp}><label htmlFor="auth-password-confirm">비밀번호 확인</label><input id="auth-password-confirm" name="passwordConfirm" type="password" autoComplete="new-password" maxLength={1024} required={signingUp} /></div>
           <button className="auth-submit" id="auth-submit" type="submit" disabled={busy}>{submitLabel}</button>
           <p className={`auth-status${status.kind ? ` is-${status.kind}` : ''}`} id="auth-status" role="status" aria-live="polite">{status.message}</p>
         </form>
-        {!signingUp && <nav className="auth-recovery-links" aria-label="계정 복구"><a href="recover.html?mode=id">아이디 찾기</a><span aria-hidden="true">·</span><a href="recover.html?mode=password">비밀번호 찾기</a></nav>}
+        {!signingUp && <nav className="auth-recovery-links" aria-label="계정 복구"><a href="recover.html?mode=password">비밀번호 찾기</a></nav>}
       </section>
     </div>
   );
