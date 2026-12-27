@@ -59,3 +59,17 @@ describe('Standalone production chat',()=>{
   expect((await tryHandleFreeChatV1(new Request('https://myeongha.gycha0109.workers.dev/api/free-chat/turn'),{}))?.status).toBe(405);
  });
 });
+
+describe('Shared customer header',()=>{
+ it('keeps the chat layout on the same product header markup, theme and nav sources',()=>{
+  const read=(p:string)=>readFileSync(new URL('../apps/web/'+p,import.meta.url),'utf8');
+  const chat=read('free-chat.html'),my=read('my.html'),css=read('free-chat.css'),js=read('free-chat.js');
+  const links=(html:string)=>[...html.matchAll(/class="product-nav-link" href="([^"]+)"/g)].map(m=>m[1]);
+  expect(links(chat)).toEqual(links(my));
+  expect(chat).toContain('class="product-header"');expect(chat).toContain('shared-product-header.css');
+  expect(chat).toContain('product-theme.js');expect(chat).toContain('ui-i18n.js');
+  expect(chat.match(/href="free-chat.html" aria-current="page"/g)).toHaveLength(2);
+  expect(chat.match(/class="mobile-nav-link"/g)).toHaveLength(5);
+  expect(css).not.toMatch(/^header\s*\{/m);expect(js).not.toContain("$('theme').onclick");
+ });
+});
