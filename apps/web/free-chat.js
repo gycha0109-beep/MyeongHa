@@ -1,6 +1,10 @@
+import {findReaderPresentation} from './reader-presentation-catalog.js';
 import {getMemberAccessToken,readMemberSession,readGuestBearer,normalizeGuestBearer,invalidateGuestSession} from './product-auth.js';
 
-const PEOPLE=[{"key": "seorin", "name": "서린", "tone": "과거와 지금의 흐름을 차분하게 연결해 설명합니다.", "src": "/assets/characters/seorin-portrait-v2.webp"}, {"key": "seyeon", "name": "세연", "tone": "부드럽게 흐름을 풀어 설명합니다.", "src": "/assets/characters/seyeon-portrait-v2.webp"}, {"key": "yeoul", "name": "여울", "tone": "돌려 말하지 않고 필요한 지점부터 봅니다.", "src": "/assets/characters/yeoul-portrait-v2.webp"}, {"key": "baekheon", "name": "백헌", "tone": "구조와 선택을 단정하게 짚습니다.", "src": "/assets/characters/baekheon-portrait-v2.webp"}, {"key": "rahyeon", "name": "라현", "tone": "겉보다 실제로 흔들리는 지점을 읽습니다.", "src": "/assets/characters/rahyeon-portrait-v2.webp"}, {"key": "mira", "name": "미라", "tone": "과장 없이 지금 쓸 수 있는 정보부터 봅니다.", "src": "/assets/characters/mira-portrait-v2.webp"}, {"key": "taegyeom", "name": "태겸", "tone": "낙관보다 확인되는 구조와 행동을 봅니다.", "src": "/assets/characters/taegyeom-portrait-v2.webp"}, {"key": "yunho", "name": "윤호", "tone": "구조와 시기를 차례대로 정리합니다.", "src": "/assets/characters/yunho-portrait-v2.webp"}, {"key": "doyoon", "name": "도윤", "tone": "복잡한 설명보다 걸리는 부분부터 시작합니다.", "src": "/assets/characters/doyoon-portrait-v2.webp"}];const find=k=>PEOPLE.find(p=>p.key===k)||PEOPLE[0];const $=id=>document.getElementById(id);let selected='seorin',active=crypto.randomUUID(),lastNotice=false;let threads=[], state=null, busy=false, status='', hold=null;
+const PEOPLE=['seorin','seyeon','yeoul','baekheon','rahyeon','mira','taegyeom','yunho','doyoon'].map(key=>{
+ const p=findReaderPresentation(key==='doyoon'?'doyun':key);
+ return {key,name:p.name,tone:p.tone,src:'/'+p.portrait}
+});const find=k=>PEOPLE.find(p=>p.key===k)||PEOPLE[0];const $=id=>document.getElementById(id);let selected='seorin',active=crypto.randomUUID(),lastNotice=false;let threads=[], state=null, busy=false, status='', hold=null;
 active=crypto.randomUUID();
 function el(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function av(key){let i=el('img','av');i.src=find(key).src;i.alt=find(key).name;return i}

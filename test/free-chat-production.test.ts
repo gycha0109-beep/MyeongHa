@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {findReaderPresentation} from '../apps/web/reader-presentation-catalog.js';
 import {describe,it,expect,vi} from 'vitest';
 import {snapshot,getContext} from '../workers/free-chat-engine-pinned.mjs';
 import {createFreeChatResponder,FREE_CHAT_CHARACTERS,FREE_CHAT_MODEL} from '../workers/free-chat-responder.mjs';
@@ -34,6 +36,22 @@ describe('Standalone production chat',()=>{
  it('does not return a partial, filtered or non-DeepSeek provider answer',async()=>{
   const fetcher=vi.fn().mockResolvedValueOnce(Response.json({model:FREE_CHAT_MODEL,choices:[{finish_reason:'length',message:{content:'partial'}}]}));
   await expect(createFreeChatResponder({key:' sk-or-fixture-123456789 '+String.fromCharCode(10),fetchImpl:fetcher})({character:'yeoul',text:'안녕',history:[],getSource:vi.fn()})).rejects.toThrow();
+ });
+ it('keeps current product portraits and maps legacy Doyoon key through shared catalog',()=>{
+  expect(findReaderPresentation('yeoul')?.portrait).toBe('assets/characters/yeoul-portrait-uploaded.svg');
+  expect(findReaderPresentation('mira')?.portrait).toBe('assets/characters/mira-portrait-uploaded.svg');
+  expect(findReaderPresentation('doyun')?.portrait).toBe('assets/characters/doyoon-portrait-v2.webp');
+  const ui=readFileSync(new URL('../apps/web/free-chat.js',import.meta.url),'utf8');
+  expect(ui).toContain("findReaderPresentation(key==='doyoon'?'doyun':key)");
+  expect(ui).not.toContain('yeoul-portrait-v2.webp');expect(ui).not.toContain('mira-portrait-v2.webp');
+ });
+ it('returns grounded conversation when polish still repeats solar-term jargon or exact date',async()=>{
+  const fetcher=vi.fn().mockResolvedValueOnce(model('{"mode":"saju","followup":false,"domains":["career"],"scope":"monthly","year":2027,"month":1}'))
+   .mockResolvedValueOnce(model('소한 지나기 전까지는 1월 5일에 중요한 변화가 있어요. 무리하지 마세요.'))
+   .mockResolvedValueOnce(model('소한 지나고 나면 1월 5일에 협업을 점검하세요. 무리하지 마세요.'));
+  const r=await createFreeChatResponder({key:'sk-or-fixture-123456789',fetchImpl:fetcher})({character:'yeoul',text:'2027년 1월 직장 인간관계의 사주 흐름이 어때?',history:[],getSource:route=>getContext(chart,route)});
+  expect(r.engineHash).toBe(chart.calculationHash);
+  expect(r.answer).not.toContain('소한');expect(r.answer).not.toContain('1월 5일');expect(r.answer).toContain('무리하지 마세요');
  });
  it('isolates route and rejects malformed query before any auth',async()=>{
   expect(await tryHandleFreeChatV1(new Request('https://myeongha.gycha0109.workers.dev/api/chat'),{})).toBeNull();

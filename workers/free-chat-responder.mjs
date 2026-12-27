@@ -65,6 +65,34 @@ return [core,'공식 말투 '+JSON.stringify(canon.speech),'공식 인물 프로
 const technicalQuestion=q=>/(?:소한|절입|편관|원국|겁재|일간|십신|월운|대운|천간|정관|정재|편재|상관|오행|용신|격국|통근|조후|정인|편인).{0,12}(?:뜻|의미|뭐|무엇|설명|알려|말하는|인가|이야|이에요)|(?:뜻|의미).{0,8}(?:소한|편관|원국|십신|대운)/u.test(q);
 const unwanted=q=>hasCustomerEditorialJargon(q)||/(?:[자축인묘진사오미신유술해]\s*[자축인묘진사오미신유술해])\s*(?:충|합|형|해|파)(?=\s|[은는이가을를의도,.)]|$)/u.test(q)||/(?:소한|절입|원국|편관|겁재|월운|대운|천간|일간|십신|격국|용신|지장간|사주 명식|명식을 살펴보니)/u.test(q)||((q.match(/편이 좋습니다|것으로 보입니다/gu)||[]).length>1);
 const overlyPreciseTiming=q=>/(?:\d{1,2}월\s*(?:초\s*며칠|초순|중순|하순|중반|후반|첫째\s*주|둘째\s*주|셋째\s*주|넷째\s*주|\d{1,2}일)|\d{1,2}시\s*\d{1,2}분)/u.test(q);
+function monthLevelEvidence(value){
+ if(typeof value==='string')return value.replace(/\b(\d{4})-(\d{2})-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?/gu,'$1-$2');
+ if(Array.isArray(value))return value.map(monthLevelEvidence);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,monthLevelEvidence(v)]));
+ return value;
+}
+function coarsenChatTiming(text){
+ return text.replace(/(\d{1,2}월)\s*(?:초\s*며칠|초순|중순|하순|중반|후반|첫째\s*주|둘째\s*주|셋째\s*주|넷째\s*주|\d{1,2}일)(?:\s*(?:이후|이전|부터|까지|경|쯤))?/gu,'$1')
+ .replace(/\d{1,2}시\s*\d{1,2}분(?:\s*(?:이후|이전|부터|까지|경|쯤))?/gu,'그 시점');
+}
+const solarTerms=Object.freeze({소한:'1월 초',대한:'1월 하순',입춘:'2월 초',우수:'2월 하순',경칩:'3월 초',춘분:'3월 하순',청명:'4월 초',곡우:'4월 하순',입하:'5월 초',소만:'5월 하순',망종:'6월 초',하지:'6월 하순',소서:'7월 초',대서:'7월 하순',입추:'8월 초',처서:'8월 하순',백로:'9월 초',추분:'9월 하순',한로:'10월 초',상강:'10월 하순',입동:'11월 초',소설:'11월 하순',대설:'12월 초',동지:'12월 하순'});
+function plainSolarTerms(text){
+ const names=Object.keys(solarTerms).join('|');const unmistakable=Object.keys(solarTerms).filter(x=>!['대한','하지','소설','동지'].includes(x)).join('|');
+ return text.replace(new RegExp('('+names+')\\s*(?:지나기\\s*전까지|전까지)','gu'),(_,term)=>solarTerms[term]+'까지')
+ .replace(new RegExp('('+names+')\\s*(?:지나고\\s*나면|지나면|이후)','gu'),(_,term)=>solarTerms[term]+'를 지나면')
+ .replace(new RegExp('('+unmistakable+')(?=\\s|[부터가은는이을를의에,.·)]|$)','gu'),(_,term)=>solarTerms[term]+'의 흐름 변화')
+ .replace(/절입/gu,'달의 흐름이 바뀌는 시점');
+}
+function plainChatDraft(text,allow){
+ let out=coarsenChatTiming(text);
+ if(!allow){
+   out=customerEditorialEvidenceView(plainSolarTerms(out))
+     .replace(/사주 명식/gu,'사주')
+     .replace(/명식을 살펴보니/gu,'살펴보면')
+     .replace(/([가-힣])\s*\([\p{Script=Han}]+\)/gu,'$1');
+ }
+ return out;
+}
 function dayunForChat(value){if(!value||value.status!=='resolved')return {status:value?.status??'unavailable',reasonCode:value?.reasonCode};return {status:'resolved',targetYear:value.targetYear,direction:value.direction,segments:value.segments.map(s=>({index:s.index,pillar:s.pillar,periodStartMonth:s.startLocalDateTime.slice(0,7),periodEndMonth:s.endExclusiveLocalDateTime.slice(0,7),appliesFromMonth:s.annualOverlapStartLocalDateTime.slice(0,7),appliesUntilMonth:s.annualOverlapEndExclusiveLocalDateTime.slice(0,7)})),limitation:'These calendar months identify a calculated long-cycle boundary only. They do not predict the time a real-world event occurs.'}}
 function conversationalSystem(character,mode){
 const canon=CHARACTER_RUNTIME_AUTHORING_V1.find(x=>x.characterId===(character==='doyoon'?'doyun':character));
@@ -78,10 +106,22 @@ return (await llm('answer',conversationalSystem(character,mode),null,false,conve
 }
 async function generateChat(character,history,text,source){
 const {calculationHash:_privateHash,...modelSource}=source;
-let chartView={...modelSource,chartFacts:customerEditorialEvidenceView(source.chartFacts),records:customerEditorialEvidenceView(source.records),dayun:customerEditorialEvidenceView(dayunForChat(source.dayun))};
-const allow=technicalQuestion(text);const request={history,question:text,SOURCE:allow?{...modelSource,dayun:dayunForChat(source.dayun)}:chartView,responseDirection:voiceDirection[character]+' 이 인물만의 반응을 보여주되 예시는 복사하지 않는다. 자기 이야기처럼 사용자 성향을 말하지 말고 상대에게 말하는 대화임을 유지한다. 엔진 근거를 보고서처럼 나열하지 말고 인물 말로 전달한다.'};
+let chartView=monthLevelEvidence({...modelSource,chartFacts:customerEditorialEvidenceView(source.chartFacts),records:customerEditorialEvidenceView(source.records),dayun:customerEditorialEvidenceView(dayunForChat(source.dayun))});
+const allow=technicalQuestion(text);const request={history,question:text,SOURCE:allow?monthLevelEvidence({...modelSource,dayun:dayunForChat(source.dayun)}):chartView,responseDirection:voiceDirection[character]+' 이 인물만의 반응을 보여주되 예시는 복사하지 않는다. 자기 이야기처럼 사용자 성향을 말하지 말고 상대에게 말하는 대화임을 유지한다. 엔진 근거를 보고서처럼 나열하지 말고 인물 말로 전달한다.'};
 let answer=await llm('answer',sys(character)+'\n가장 최근 사용자 메시지에 실질적으로 답한다. SOURCE는 그 질문을 위한 계산 자료이며 이전 답변을 반복하라는 뜻이 아니다. 새 질문이 구체적일수록 필요한 근거와 실질적인 설명을 충분히 제공한다.\nSOURCE: '+JSON.stringify(request.SOURCE),null,false,conversationMessages(history,text));
-if((!allow&&unwanted(answer))||overlyPreciseTiming(answer)){answer=await llm('polish',sys(character)+'\n아래 초안의 사실·방향·조건·시기·불확실성을 그대로 유지하고 전문용어, 형식, 딱딱한 말끝만 생활 언어와 공식 캐릭터의 자연스러운 대사로 고쳐라. 초안에 없는 내용은 추가하지 않는다. 월 단위 근거만 있는 경우 중순, 초순, 날짜, 시각 등의 세부 시기 표현을 제거하고 해당 월 안의 경향으로만 말한다.',{...request,draft:answer});if((!allow&&unwanted(answer))||overlyPreciseTiming(answer))throw Error('자연스러운 답변을 검증하지 못했습니다. 크레딧 차감 없이 다시 시도해 주세요.')}
+if((!allow&&unwanted(answer))||overlyPreciseTiming(answer)){
+ const draft=plainChatDraft(answer,allow);
+ // The first pass removes unsupported detail before the LLM sees the draft.
+ // A stylistic quality mismatch is not a reason to lose a grounded answer.
+ answer=await llm('polish',sys(character)+'\n아래 초안을 자연스러운 대화로 다듬어라. 사실과 방향 및 불확실성, 월 단위의 시기는 유지한다. 월중 시각·특정 일자·초순·중순·하순을 새로 추가하지 않는다. 내부 전문용어를 생활 말로 풀되, 새로운 사주 판단이나 사실을 지어내지 않는다. 전문용어 뜻을 명시적으로 묻지 않았다면 사주 계산 용어 대신 실제 의미로 말한다.',{...request,draft});
+ const precise=overlyPreciseTiming(answer);
+ const residual=!allow&&unwanted(answer);
+ if(precise||residual){
+   answer=plainChatDraft(answer,allow);
+   console.info(JSON.stringify({event:'FREE_CHAT_STYLE_NORMALIZED',timing:precise,language:residual}));
+ }
+ answer=coarsenChatTiming(answer);if(overlyPreciseTiming(answer))throw Error('UNSUPPORTED_TIMING_PRECISION');
+}
 return answer.replace(/\*\*(.*?)\*\*/gu,'$1').trim();
 }
 
