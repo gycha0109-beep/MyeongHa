@@ -10,6 +10,8 @@ const outputRoot = resolve(
 const requiredFiles = [
   'index.html',
   'hall.html',
+  'auth.html',
+  'recover.html',
   'chat.html',
   'birth.html',
   'reading.html',
@@ -149,7 +151,7 @@ await assertMissing(resolve('vercel.json'), 'Retired Vercel deployment configura
 
 // These counts and exact dispatch destinations are application ingress
 // contracts, not a provider-imposed limit on the number of API functions.
-if (CLOUDFLARE_DIRECT_API_ROUTES.length !== 15 ||
+if (CLOUDFLARE_DIRECT_API_ROUTES.length !== 17 ||
     CLOUDFLARE_REWRITE_ROUTES.length !== 24) {
   throw new Error('Cloudflare API route inventory changed without an explicit routing migration.');
 }
@@ -160,6 +162,16 @@ if (new Set(directPaths).size !== directPaths.length ||
     directPaths.some(path => !path.startsWith('/api/')) ||
     rewrittenPaths.some(path => !path.startsWith('/api/'))) {
   throw new Error('Cloudflare API route paths must be unique, scoped and explicit.');
+}
+// The recovery migration adds precisely these two owner-verified auth endpoints.
+for (const [path, id] of [
+  ['/api/auth/recover-password', 'api.auth.recover-password'],
+  ['/api/auth/reset-password', 'api.auth.reset-password'],
+]) {
+  const route = matchCloudflareApiRoute(path);
+  if (route?.kind !== 'direct' || route.id !== id) {
+    throw new Error('Account recovery endpoint must be explicitly dispatched: ' + path);
+  }
 }
 for (const route of CLOUDFLARE_REWRITE_ROUTES) {
   if (!route.destination.startsWith('/api/') || route.destination.includes('://')) {
