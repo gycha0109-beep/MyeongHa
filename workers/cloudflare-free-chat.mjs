@@ -1,3 +1,4 @@
+import {ApiCommandError} from '../apps/api/src/api-error.ts';
 import {createCloudflareSubjectPoolV1} from './cloudflare-hyperdrive-subject-pool.mjs';
 import {approvedCloudflareAuthOriginV1,approvedCloudflareStage5HandoffV1,approvedCloudflarePostgresTargetV1,approvedCloudflareSameOriginPostV1,CLOUDFLARE_APPROVED_RESPONSE_HEADERS_V1 as HEADERS} from './cloudflare-auth-db-api.mjs';
 import {parseProductionUserDataRuntimeConfigV1} from '../apps/api/src/production-user-data-runtime-config.ts';
@@ -99,6 +100,8 @@ export async function tryHandleFreeChatV1(request,env){
    // A release is idempotent; if a commit was successful but response delivery failed,
    // subsequent replay recovers the committed reply instead of double-charging it.
    if(started&&sql){try{await sql('internal_free_chat_finish_v1',[requestBody.threadId,requestBody.id,leaseId,null,null],['uuid','uuid','uuid','text','text'])}catch{}}
+   if(state&&e instanceof ApiCommandError&&e.code==='AUTH_REQUIRED')return error(409,'MEMBER_SETUP_REQUIRED');
+   if(turn)console.warn(JSON.stringify({event:'FREE_CHAT_TURN_FAILURE',phase:started?'generation_or_commit':'admission',category:['PROVIDER_NETWORK_FAILED','PROVIDER_HTTP_FAILED','PROVIDER_COMPLETION_FAILED','PROVIDER_JSON_FAILED','ROUTE_FAILED','BIRTH_REQUIRED','CALCULATION_MISMATCH','BIRTH_CHANGED','SAJU_UNAVAILABLE','ANSWER_FAILED'].includes(e?.message)?e.message:'UNCLASSIFIED',name:e instanceof Error?e.name:'Unknown'}));
    return error(503,failureCode(e));
  }finally{try{await pool?.close()}catch{}}
 }
