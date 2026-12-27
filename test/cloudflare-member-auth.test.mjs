@@ -106,6 +106,62 @@ describe('Cloudflare owned Member login', () => {
     expect(redirect.searchParams.get('next')).toBe('chat.html');
   });
 
+  it.each(['recover-password', 'reset-password'])('dispatches %s at native Cloudflare admission and fails closed', async (action) => {
+    const url = cloudflare + '/api/auth/' + action;
+    const bindings = env();
+    expect(cloudflareAuthRoute(post(url))).toBe(action);
+    const headers = { Origin: cloudflare, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': '192.0.2.1' };
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const rejected = await mainWorker.fetch(post(url, {}, { ...headers, Origin: 'https://evil.example' }), bindings);
+    expect(rejected.status).toBe(403);
+    const badQuery = await mainWorker.fetch(post(url + '?x=1', {}, headers), bindings);
+    expect(badQuery.status).toBe(400);
+    expect(bindings.AUTH_RATE_LIMITER.limit).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+    const noLimiter = await mainWorker.fetch(post(url, {}, headers), { ...bindings, AUTH_RATE_LIMITER: undefined });
+    expect(noLimiter.status).toBe(503);
+    expect((await noLimiter.json()).error.code).toBe('AUTH_RATE_LIMIT_UNAVAILABLE');
+    bindings.AUTH_RATE_LIMITER.limit.mockResolvedValue({ success: false });
+    const limited = await mainWorker.fetch(post(url, {}, headers), bindings);
+    expect(limited.status).toBe(429);
+    expect(bindings.AUTH_RATE_LIMITER.limit).toHaveBeenCalledWith({ key: expect.stringMatching(new RegExp('^' + action + ':[a-f0-9]{24}$')) });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('recovery sends and resets through the native limiter without PostgreSQL or Vercel headers', async () => {
+    const bindings = env();
+    const calls = [];
+    vi.stubGlobal('fetch', async (input, init) => {
+      const url = new URL(String(input));
+      calls.push(url.pathname);
+      if (url.hostname === 'api.pwnedpasswords.com') return new Response('00000000000000000000000000000000000:1\n');
+      if (url.pathname === '/auth/v1/recover') {
+        expect(url.searchParams.get('redirect_to')).toBe(cloudflare + '/recover.html');
+        return Response.json({});
+      }
+      if (url.pathname === '/auth/v1/verify') {
+        expect(JSON.parse(init.body).type).toBe('recovery');
+        return Response.json({ access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 });
+      }
+      if (url.pathname === '/auth/v1/user' || url.pathname === '/auth/v1/logout') return Response.json({});
+      throw new Error('Unexpected upstream path');
+    });
+    const headers = { Origin: cloudflare, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': '192.0.2.1' };
+    const recovery = await mainWorker.fetch(post(cloudflare + '/api/auth/recover-password', { email:'fixture@example.test' }, headers), bindings);
+    expect(recovery.status).toBe(200);
+    expect(await recovery.json()).toEqual({ ok: true, data: { status: 'requested' } });
+    const reset = await mainWorker.fetch(post(cloudflare + '/api/auth/reset-password', { tokenHash: 'a'.repeat(64), password: 'synthetic-nonreal-password' }, headers), bindings);
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ ok: true, data: { status: 'reset' } });
+    expect(reset.headers.has('set-cookie')).toBe(false);
+    expect(bindings.AUTH_RATE_LIMITER.limit).toHaveBeenCalledTimes(2);
+    expect(calls).toContain('/auth/v1/recover');
+    expect(calls).toContain('/auth/v1/verify');
+    expect(calls).toContain('/auth/v1/user');
+    expect(calls).toContain('/auth/v1/logout');
+  });
+
   it('keeps chat room creation behind the existing authenticated server authority', async () => {
     const res = await mainWorker.fetch(post(cloudflare + '/api/chat'), {});
     expect(res.status).not.toBe(200);
