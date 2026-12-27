@@ -12,6 +12,7 @@ const htmlEntries = [
   'error.html',
   'hall.html',
   'auth.html',
+  'recover.html',
   'birth.html',
   'free-chat.html',
   'chat-hub.html',

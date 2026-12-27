@@ -51,6 +51,8 @@ const ALLOWED_AUTH_NEXT_PAGES = new Set([
 export type SupabaseAuthActionV1 =
   | 'sign-in'
   | 'sign-up'
+  | 'recover-password'
+  | 'reset-password'
   | 'refresh'
   | 'social-complete'
   | 'sign-out';
@@ -456,6 +458,56 @@ export async function handleSupabaseAuthRequestV1(input: {
 
     const body = await readObjectBody(input.request);
     if (body === null) return errorResponse('INVALID_REQUEST', 400);
+
+    if (input.action === 'recover-password') {
+      const raw = readRequiredString(body, 'email', 320);
+      const email = raw === null ? null : normalizeEmail(raw);
+      if (email === null) return errorResponse('INVALID_REQUEST', 400);
+      // The recovery link has a fixed destination, never a client-supplied URL.
+      const redirect = MYEONGHA_PRODUCTION_WEB_ORIGIN + '/recover.html';
+      const upstream = await callSupabase(config, '/auth/v1/recover?redirect_to=' + encodeURIComponent(redirect), {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }, 'status-only');
+      // Do not disclose existence, SSO-only status or per-address throttle.
+      if (upstream.response.status >= 500) return errorResponse('AUTH_UPSTREAM_UNAVAILABLE', 503);
+      return response({ ok: true, data: { status: 'requested' } });
+    }
+
+    if (input.action === 'reset-password') {
+      // A provider recovery OTP is the only accepted reset authority.
+      // No user ID, email, general access token or client-selected OTP type.
+      const tokenHash = readRequiredString(body, 'tokenHash', 512);
+      const password = readRequiredString(body, 'password', 1024);
+      if (tokenHash === null || !/^[A-Za-z0-9_-]{32,512}$/u.test(tokenHash) ||
+          password === null || password.length < 8) return errorResponse('INVALID_REQUEST', 400);
+      const guard = input.passwordCompromiseGuard ?? createPwnedPasswordCompromiseGuardV1();
+      const compromiseCheck = await guard.check(password);
+      if (compromiseCheck.status === 'compromised') return errorResponse('COMPROMISED_PASSWORD', 422);
+      if (compromiseCheck.status === 'unavailable') return errorResponse('PASSWORD_SECURITY_UNAVAILABLE', 503);
+      const verified = await callSupabase(config, '/auth/v1/verify', {
+        method: 'POST',
+        body: JSON.stringify({ token_hash: tokenHash, type: 'recovery' }),
+      });
+      if (!verified.response.ok) return errorResponse('RECOVERY_LINK_INVALID', 400);
+      const session = normalizeSession(verified.payload);
+      if (session === null) return errorResponse('AUTH_UPSTREAM_MALFORMED', 502);
+      const authorization = 'Bearer ' + session.accessToken;
+      try {
+        const changed = await callSupabase(config, '/auth/v1/user', {
+          method: 'PUT', headers: { Authorization: authorization },
+          body: JSON.stringify({ password }),
+        }, 'status-only');
+        if (!changed.response.ok) return errorResponse('PASSWORD_RESET_FAILED', 400);
+        return response({ ok: true, data: { status: 'reset' } });
+      } finally {
+        // Neither recovery session token is returned to the browser.
+        // Ask the provider to revoke all refresh sessions after the attempt.
+        try { await callSupabase(config, '/auth/v1/logout?scope=global', {
+          method: 'POST', headers: { Authorization: authorization }, body: '{}',
+        }, 'status-only'); } catch { /* password result is authoritative */ }
+      }
+    }
 
     const rawEmail = readRequiredString(body, 'email', 320);
     const password = readRequiredString(body, 'password', 1024);

@@ -8,6 +8,8 @@ import { SAJU_EDITORIAL_COPY_V1 } from './ui-i18n-saju-editorial-copy-v1.js';
 
 // Fixed, authored web UI copy only. Chat messages, birth data, and official readings are intentionally excluded.
 // Korean is the source locale; this dictionary is not a translation service.
+
+
 export const SUPPORTED_UI_LOCALES = Object.freeze(['ko-KR', 'ja-JP', 'zh-TW', 'en-US', 'zh-CN']);
 export const UI_LOCALE_STORAGE_KEY = 'myeongha.ui.locale.v1';
 export const UI_LOCALE_REQUEST_HEADER_V1 = 'X-MyeongHa-UI-Locale';
@@ -15,6 +17,11 @@ const COPY = new Map([["문의","お問い合わせ","聯絡客服"],["{reader}�
 
 const LOCALE_ORDER = Object.freeze(['ja-JP', 'zh-TW', 'en-US', 'zh-CN']);
 const AUTHORITATIVE_STATIC_UI_COPY = new Map();
+for (const [source, copy] of [
+ ["아이디 찾기", {"en-US":"Find your account","ja-JP":"アカウントを探す","zh-TW":"找回帳號","zh-CN":"找回账号"}],
+ ["비밀번호 찾기", {"en-US":"Reset password","ja-JP":"パスワードの再設定","zh-TW":"重設密碼","zh-CN":"重设密码"}],
+ ["계정 복구", {"en-US":"Account recovery","ja-JP":"アカウントの復旧","zh-TW":"帳號復原","zh-CN":"账号恢复"}],
+]) AUTHORITATIVE_STATIC_UI_COPY.set(source, copy);
 function registerStaticCopy(source, localized) {
   const current = AUTHORITATIVE_STATIC_UI_COPY.get(source) ?? {};
   AUTHORITATIVE_STATIC_UI_COPY.set(source, { ...current, ...localized });

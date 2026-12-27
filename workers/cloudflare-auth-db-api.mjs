@@ -27,6 +27,8 @@ const EXACT_DB_TLS_RLS_APPROVAL = 'approved-isolated-tls-rls-v1';
 const AUTH_ACTIONS = Object.freeze({
   'api.auth.sign-in': 'sign-in',
   'api.auth.sign-up': 'sign-up',
+  'api.auth.recover-password': 'recover-password',
+  'api.auth.reset-password': 'reset-password',
   'api.auth.refresh': 'refresh',
   'api.auth.sign-out': 'sign-out',
 });
@@ -484,6 +486,8 @@ export async function tryHandleCloudflareApprovedAuthV1(request, bindings, route
       });
       result = await runtime.handleRequest(isSocialComplete
         ? { request, action: 'refresh', authAction: 'social-complete' }
+        : action === 'recover-password' ? { request, action: 'sign-up', authAction: action }
+        : action === 'reset-password' ? { request, action: 'sign-in', authAction: action }
         : { request, action });
     }
   } catch (error) {
