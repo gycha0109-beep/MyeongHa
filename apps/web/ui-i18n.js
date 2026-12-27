@@ -19,6 +19,14 @@ function registerStaticCopy(source, localized) {
   const current = AUTHORITATIVE_STATIC_UI_COPY.get(source) ?? {};
   AUTHORITATIVE_STATIC_UI_COPY.set(source, { ...current, ...localized });
 }
+
+for (const [source, localized] of [
+  ['나의 사주,', { 'en-US': 'Your reading,', 'ja-JP': '私の四柱推命、', 'zh-CN': '我的命理，', 'zh-TW': '我的命理，' }],
+  ['언제든 이어보세요.', { 'en-US': 'Pick up anytime.', 'ja-JP': 'いつでも続きを。', 'zh-CN': '随时继续查看。', 'zh-TW': '隨時繼續查看。' }],
+  ['로그인 없이도 사주를 살펴볼 수 있습니다. 계정을 만들면 내 기록을 저장하고 언제든 다시 볼 수 있습니다.', { 'en-US': 'Explore your reading without logging in. Create an account to save your records and return anytime.', 'ja-JP': 'ログインせずに四柱推命をご覧いただけます。アカウントを作成すれば、記録を保存していつでも見返せます。', 'zh-CN': '无需登录即可查看命理。创建账号后，即可保存记录并随时查看。', 'zh-TW': '無需登入即可查看命理。建立帳號後，即可儲存紀錄並隨時查看。' }],
+  ['이전에 로그인한 계정이 있습니다. 다른 계정으로 이용하려면 다시 로그인해 주세요.', { 'en-US': 'You have signed in before. Sign in again to use a different account.', 'ja-JP': '以前ログインしたアカウントがあります。別のアカウントをご利用の場合は、再度ログインしてください。', 'zh-CN': '您之前登录过账号。如需使用其他账号，请重新登录。', 'zh-TW': '您之前登入過帳號。如需使用其他帳號，請重新登入。' }],
+]) registerStaticCopy(source, localized);
+
 // All four non-Korean languages use one lookup with identical precedence.
 for (const [source, row] of RECORDS_HUB_STATIC_UI_COPY_V1) registerStaticCopy(source, row);
 for (const [source, row] of JA_TW_TO_EN_CN_STATIC_UI_COPY_V1) registerStaticCopy(source, row);

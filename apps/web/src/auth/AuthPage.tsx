@@ -53,9 +53,8 @@ export function AuthPage() {
     <div className="auth-layout">
       <section className="auth-intro" aria-labelledby="auth-title">
         <span className="auth-intro-kicker">YOUR MyeongHa</span>
-        <h1 id="auth-title">이어 보던 흐름을<br />내 계정으로 가져갑니다.</h1>
-        <p>명하는 로그인 전에도 사주 입력과 탐색을 시작할 수 있습니다. 계정을 연결하면 인증된 회원 세션으로 같은 제품 흐름을 이어갈 수 있습니다.</p>
-        <div className="auth-preserve-note">새 계정을 만드는 경우 현재 브라우저의 게스트 흐름을 보존한 채 계정 연결을 준비합니다. 기존 계정으로 로그인할 때는 서로 다른 사람의 기록을 임의로 합치지 않습니다.</div>
+        <h1 id="auth-title"><span>나의 사주,</span><span>언제든 이어보세요.</span></h1>
+        <p>로그인 없이도 사주를 살펴볼 수 있습니다. 계정을 만들면 내 기록을 저장하고 언제든 다시 볼 수 있습니다.</p>
       </section>
 
       <section className="auth-card" aria-label="계정 인증">
@@ -92,7 +91,6 @@ export function AuthPage() {
           <button className="auth-submit" id="auth-submit" type="submit" disabled={busy}>{submitLabel}</button>
           <p className={`auth-status${status.kind ? ` is-${status.kind}` : ''}`} id="auth-status" role="status" aria-live="polite">{status.message}</p>
         </form>
-        <p className="auth-footnote">인증 정보는 명하 서버가 Supabase Auth 경계로 전달하며, 제품 페이지는 서버가 검증한 회원 토큰으로 사용자 데이터를 요청합니다.</p>
       </section>
     </div>
   );
