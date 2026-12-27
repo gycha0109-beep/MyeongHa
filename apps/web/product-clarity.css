@@ -326,3 +326,8 @@ body.product-page.saju-hub-page .saju-personal-chart.is-compact .saju-chart-expa
  body.product-page.saju-hub-page .saju-personal-chart.is-compact .saju-design-chart-card{gap:2px;}
  html body.product-page.saju-hub-page .saju-personal-chart.is-compact .saju-pillar-value strong .saju-pillar-hanja{font-size:23px;}
 }
+
+body.product-page .mobile-bottom-nav .mobile-nav-link[href="free-chat.html"] { --mh-nav-icon: url("assets/myeongha-icons/talk.png"); }
+@media(max-width: 767px){
+ body.product-page .mobile-bottom-nav:has(> a[href="free-chat.html"]), body.product-page.gm-page[data-page="home"] .mobile-bottom-nav:has(> a[href="free-chat.html"]) {grid-template-columns:repeat(5,minmax(0,1fr));}
+}
