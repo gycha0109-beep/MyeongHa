@@ -7,12 +7,24 @@ export const FREE_CHAT_CHARACTERS=Object.freeze(['seorin','seyeon','yeoul','baek
 const MODEL=FREE_CHAT_MODEL;
 const kstNow=()=>{let d=new Date(Date.now()+9*3600000);return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,date:d.toISOString().slice(0,10)}};
 
-export function createFreeChatResponder({key,fetchImpl=(url,init)=>fetch(url,init)}){
+export function createFreeChatResponder({key:rawKey,fetchImpl=(url,init)=>fetch(url,init)}){
+const key=typeof rawKey==='string'?rawKey.trim():'';
 async function llm(stage,system,input,json=false,dialog=null){
 const payload={model:MODEL,messages:[{role:'system',content:system},...(dialog??[{role:'user',content:JSON.stringify(input)}])],temperature:stage==='route'?0.1:0.7,max_tokens:stage==='route'?300:1800,reasoning:{enabled:false},stream:false,usage:{include:true},provider:{data_collection:'deny',zdr:true,allow_fallbacks:true,require_parameters:true},...(json?{response_format:{type:'json_object'}}:{})};
-let res;try{res=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});}catch(e){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'network',name:e instanceof Error?e.name:'Unknown'}));throw Error('PROVIDER_NETWORK_FAILED')}
-if(!res.ok){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'http',status:res.status}));await res.body?.cancel().catch(()=>{});throw Error('PROVIDER_HTTP_FAILED')}
-let r;try{r=await res.json()}catch{console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'invalid_json'}));throw Error('PROVIDER_JSON_FAILED')}const c=r.choices?.[0],out=c?.message?.content?.trim();
+const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);
+let res;try{
+ res=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{
+  method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'application/json'},
+  body:JSON.stringify(payload),signal:controller.signal
+ });
+}catch(e){
+ const m=e instanceof Error?e.message:'';
+ const cause=/illegal invocation|incompatible receiver/u.test(m)?'ILLEGAL_INVOCATION':/header|bytestring|newline|crlf|invalid character/iu.test(m)?'HEADER_VALUE':/abortsignal|not a function/iu.test(m)?'SIGNAL_API':/redirect/iu.test(m)?'REDIRECT':/dns|tls|ssl|socket|network|connection|fetch failed|fetch error/iu.test(m)?'NETWORK_TRANSPORT':/block|disallow|forbidden|denied|prohibit/iu.test(m)?'EGRESS_RESTRICTED':controller.signal.aborted?'TIMEOUT':'OTHER';
+ console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'network',cause,name:e instanceof Error?e.name:'Unknown'}));
+ throw Error('PROVIDER_NETWORK_FAILED')
+}finally{clearTimeout(timer)}
+if(!res.ok){clearTimeout(timer);console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'http',status:res.status}));await res.body?.cancel().catch(()=>{});throw Error('PROVIDER_HTTP_FAILED')}
+let r;try{r=await res.json()}catch{console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'invalid_json'}));throw Error('PROVIDER_JSON_FAILED')}finally{clearTimeout(timer)}const c=r.choices?.[0],out=c?.message?.content?.trim();
 if(r.model!==MODEL||!out||c.finish_reason!=='stop'){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'completion',modelMatches:r.model===MODEL,hasAnswer:!!out,finish:['stop','length','content_filter','error','tool_calls'].includes(c?.finish_reason)?c.finish_reason:'other'}));throw Error('PROVIDER_COMPLETION_FAILED')}
 console.log(JSON.stringify({stage,model:r.model,provider:r.provider??'unreported',inputTokens:r.usage?.prompt_tokens??null,outputTokens:r.usage?.completion_tokens??null,totalTokens:r.usage?.total_tokens??null,costUsd:r.usage?.cost??null,cachedInputTokens:r.usage?.prompt_tokens_details?.cached_tokens??null}));
 if(!json)return out;try{return JSON.parse(out)}catch{console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'route_invalid_json'}));throw Error('ROUTE_FAILED')}
@@ -75,7 +87,7 @@ return answer.replace(/\*\*(.*?)\*\*/gu,'$1').trim();
 
 return async function reply({character,text,history,getSource}){
  if(!FREE_CHAT_CHARACTERS.includes(character)||typeof text!=='string'||!text.trim()||text.length>4000)throw Error('INVALID_REQUEST');
- if(typeof key!=='string'||!key.trim())throw Error('PROVIDER_UNAVAILABLE');
+ if(!/^sk-or-[A-Za-z0-9_-]{12,}$/u.test(key)){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage:'route',category:'credential_format'}));throw Error('PROVIDER_CREDENTIAL_FORMAT')}
  const recent=history.slice(-16).filter(m=>m&&(m.role==='assistant'||m.role==='user')&&typeof m.text==='string').map(m=>({role:m.role,text:m.text.slice(0,4000),character:m.char}));
  const route=normalizeRoute(await llm('route',router,{now:kstNow(),history:recent,question:text},true),text);
  if(!['saju','conversation','clarify'].includes(route.mode))throw Error('ROUTE_FAILED');

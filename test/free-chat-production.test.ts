@@ -19,21 +19,21 @@ describe('Standalone production chat',()=>{
   for(const c of FREE_CHAT_CHARACTERS){
    const fetcher=vi.fn().mockResolvedValueOnce(model('{"mode":"conversation","followup":false}')).mockResolvedValueOnce(model('반가워요.'));
    const getSource=vi.fn();
-   const r=await createFreeChatResponder({key:'fixture',fetchImpl:fetcher})({character:c,text:'안녕',history:[],getSource});
+   const r=await createFreeChatResponder({key:' sk-or-fixture-123456789 '+String.fromCharCode(10),fetchImpl:fetcher})({character:c,text:'안녕',history:[],getSource});
    expect(r.engineHash).toBe(null);expect(r.answer).toBe('반가워요.');expect(getSource).not.toHaveBeenCalled();
    const body=JSON.parse(fetcher.mock.calls[1][1].body);
-   expect(body.model).toBe(FREE_CHAT_MODEL);expect(body.provider).toMatchObject({data_collection:'deny',zdr:true});expect(body.messages.at(-1).content).toBe('안녕');
+   expect(fetcher.mock.calls[1][1].headers.Authorization).toBe('Bearer sk-or-fixture-123456789');expect(body.model).toBe(FREE_CHAT_MODEL);expect(body.provider).toMatchObject({data_collection:'deny',zdr:true});expect(body.messages.at(-1).content).toBe('안녕');
   }
  });
  it('personal question uses deterministic context and excludes internal chart hash from model',async()=>{
   const fetcher=vi.fn().mockResolvedValueOnce(model('{"mode":"saju","followup":false,"contextTurns":0,"domains":["career"],"scope":"monthly","year":2027,"month":1}')).mockResolvedValueOnce(model('처음에는 새 사람과 호흡을 천천히 맞춰 보세요.'));
   const getSource=vi.fn(route=>getContext(chart,route));
-  const r=await createFreeChatResponder({key:'fixture',fetchImpl:fetcher})({character:'doyoon',text:'내년 1월 이직이 괜찮을까요?',history:[],getSource});
+  const r=await createFreeChatResponder({key:' sk-or-fixture-123456789 '+String.fromCharCode(10),fetchImpl:fetcher})({character:'doyoon',text:'내년 1월 이직이 괜찮을까요?',history:[],getSource});
   expect(r.engineHash).toBe(chart.calculationHash);expect(getSource).toHaveBeenCalledOnce();expect(fetcher.mock.calls[1][1].body).not.toContain(chart.calculationHash);
  });
  it('does not return a partial, filtered or non-DeepSeek provider answer',async()=>{
   const fetcher=vi.fn().mockResolvedValueOnce(Response.json({model:FREE_CHAT_MODEL,choices:[{finish_reason:'length',message:{content:'partial'}}]}));
-  await expect(createFreeChatResponder({key:'fixture',fetchImpl:fetcher})({character:'yeoul',text:'안녕',history:[],getSource:vi.fn()})).rejects.toThrow();
+  await expect(createFreeChatResponder({key:' sk-or-fixture-123456789 '+String.fromCharCode(10),fetchImpl:fetcher})({character:'yeoul',text:'안녕',history:[],getSource:vi.fn()})).rejects.toThrow();
  });
  it('isolates route and rejects malformed query before any auth',async()=>{
   expect(await tryHandleFreeChatV1(new Request('https://myeongha.gycha0109.workers.dev/api/chat'),{})).toBeNull();
