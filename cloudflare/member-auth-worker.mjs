@@ -1,6 +1,6 @@
 import { handleSupabaseAuthRequestV1 } from '../apps/api/src/supabase-auth-http.js';
 import { handleSocialAuthStartRequestV1 } from '../apps/api/src/social-auth-start-http.js';
-import { approvedCloudflareAuthOriginV1, approvedCloudflareStage5HandoffV1 } from '../workers/cloudflare-auth-db-api.mjs';
+import { approvedCloudflareAuthOriginV1, approvedCloudflareStage5HandoffV1, approvedCloudflareSameOriginPostV1 } from '../workers/cloudflare-auth-db-api.mjs';
 
 const OWNED_ORIGINS = new Set([
   'https://myeongha.gycha0109.workers.dev',
@@ -9,6 +9,8 @@ const OWNED_ORIGINS = new Set([
 const AUTH_ROUTES = Object.freeze({
   '/api/auth/sign-in': 'sign-in',
   '/api/auth/sign-up': 'sign-up',
+  '/api/auth/recover-password': 'recover-password',
+  '/api/auth/reset-password': 'reset-password',
   '/api/auth/sign-out': 'sign-out',
   '/api/auth/refresh': 'refresh',
   '/api/auth/social/start': 'social-start',
@@ -86,7 +88,9 @@ export async function handleCloudflareAuthRequest(request, env) {
   if (action === 'invalid-query') return error('INVALID_REQUEST', 400);
   // Browsers cannot establish a Member session via another website's Origin.
   const origin = request.headers.get('origin');
-  if (origin !== null && origin !== new URL(request.url).origin) {
+  const isRecovery = action === 'recover-password' || action === 'reset-password';
+  if ((isRecovery && !approvedCloudflareSameOriginPostV1(request, new URL(request.url).origin)) ||
+      (origin !== null && origin !== new URL(request.url).origin)) {
     return error('INVALID_REQUEST', 403);
   }
   try {
