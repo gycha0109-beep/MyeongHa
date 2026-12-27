@@ -82,6 +82,7 @@ export function readWebSocialAuthPending(now = Date.now()) {
     expiresAt: new Date(expiresAtMs).toISOString(),
     guestBearer,
     next,
+    rememberLoginMethod: stored.rememberLoginMethod === true,
   });
 }
 
@@ -110,6 +111,7 @@ export function writeWebSocialAuthPending(value) {
       expiresAt: value.expiresAt,
       guestBearer,
       next: value.next,
+      rememberLoginMethod: value.rememberLoginMethod === true,
     }),
   );
 }

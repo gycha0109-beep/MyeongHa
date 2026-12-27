@@ -15,6 +15,7 @@ import {
   writeWebSocialAuthPending,
 } from './product-auth.js';
 import { isCloudflareHostedAuthOriginV1, resolveWebSocialAuthCallbackUriV1 } from './social-auth-callback-origin.js';
+import { rememberSuccessfulLoginMethod } from './recent-login-method.js';
 
 const BIRTH_PROFILE_ID_KEY = 'myeongha.guestBirthProfileId.v1';
 const CONFIRMATION_GUEST_HANDOFF_KEY = 'myeongha.pendingGuestConfirmation.v1';
@@ -177,6 +178,7 @@ async function startSocialAuth(provider) {
       expiresAt: data.expiresAt,
       guestBearer,
       next: nextHref(),
+      rememberLoginMethod: mode === 'sign-in',
     });
     if (!writeWebSocialAuthPending(pending)) {
       throw new ProductAuthError(
@@ -246,7 +248,7 @@ async function consumeSocialReturn() {
   try {
     const session = await signInWithSocialRefreshToken(refreshToken);
     clearWebSocialAuthPending();
-    await finishAuthenticated(session);
+    await finishAuthenticated(session, pending.rememberLoginMethod ? pending.provider : undefined);
   } catch (error) {
     clearWebSocialAuthPending();
     setStatus(authErrorMessage(error), 'error');
@@ -719,7 +721,7 @@ function authErrorMessage(error) {
   }
 }
 
-async function finishAuthenticated(session) {
+async function finishAuthenticated(session, loginMethod) {
   const promotion = await withCanonicalMemberPromotionAuthority(
     session,
     () => promoteGuestIfPresent(session.accessToken, session.user?.email),
@@ -747,6 +749,12 @@ async function finishAuthenticated(session) {
   } else {
     setStatus('로그인되었습니다.', 'success');
   }
+  // Record only a completed sign-in that still owns the canonical session.
+  try {
+    if (loginMethod && readMemberSession()?.accessToken === session.accessToken) {
+      rememberSuccessfulLoginMethod(loginMethod);
+    }
+  } catch { /* display preference must not interrupt authentication */ }
   setTimeout(() => location.assign(nextHref()), 500);
 }
 
@@ -784,7 +792,7 @@ async function submitAuth({ email: rawEmail, password, confirmation }) {
     }
 
     const session = await signInWithPassword(email, password);
-    await finishAuthenticated(session);
+    await finishAuthenticated(session, 'email');
   } catch (error) {
     setStatus(authErrorMessage(error), 'error');
   } finally {
