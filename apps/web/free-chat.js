@@ -1,4 +1,4 @@
-import {getMemberAccessToken,readMemberSession} from './product-auth.js';
+import {getMemberAccessToken,readMemberSession,readGuestBearer,normalizeGuestBearer,invalidateGuestSession} from './product-auth.js';
 
 const PEOPLE=[{"key": "seorin", "name": "서린", "tone": "과거와 지금의 흐름을 차분하게 연결해 설명합니다.", "src": "/assets/characters/seorin-portrait-v2.webp"}, {"key": "seyeon", "name": "세연", "tone": "부드럽게 흐름을 풀어 설명합니다.", "src": "/assets/characters/seyeon-portrait-v2.webp"}, {"key": "yeoul", "name": "여울", "tone": "돌려 말하지 않고 필요한 지점부터 봅니다.", "src": "/assets/characters/yeoul-portrait-v2.webp"}, {"key": "baekheon", "name": "백헌", "tone": "구조와 선택을 단정하게 짚습니다.", "src": "/assets/characters/baekheon-portrait-v2.webp"}, {"key": "rahyeon", "name": "라현", "tone": "겉보다 실제로 흔들리는 지점을 읽습니다.", "src": "/assets/characters/rahyeon-portrait-v2.webp"}, {"key": "mira", "name": "미라", "tone": "과장 없이 지금 쓸 수 있는 정보부터 봅니다.", "src": "/assets/characters/mira-portrait-v2.webp"}, {"key": "taegyeom", "name": "태겸", "tone": "낙관보다 확인되는 구조와 행동을 봅니다.", "src": "/assets/characters/taegyeom-portrait-v2.webp"}, {"key": "yunho", "name": "윤호", "tone": "구조와 시기를 차례대로 정리합니다.", "src": "/assets/characters/yunho-portrait-v2.webp"}, {"key": "doyoon", "name": "도윤", "tone": "복잡한 설명보다 걸리는 부분부터 시작합니다.", "src": "/assets/characters/doyoon-portrait-v2.webp"}];const find=k=>PEOPLE.find(p=>p.key===k)||PEOPLE[0];const $=id=>document.getElementById(id);let selected='seorin',active=crypto.randomUUID(),lastNotice=false;let threads=[], state=null, busy=false, status='', hold=null;
 active=crypto.randomUUID();
@@ -9,12 +9,47 @@ const errors={AUTH_REQUIRED:'로그인이 필요합니다.',MEMBER_REQUIRED:'로
 const currentOwner=()=>readMemberSession()?.user?.id??null;
 let owner=null;
 function login(){state=null;threads=[];hold=null;status='';$('input').value='';render();location.href='/auth.html?next=free-chat.html'}
-async function api(path,payload){
+async function currentToken(){
  const token=await getMemberAccessToken();
  if(!token||!currentOwner()||currentOwner()!==owner){login();throw Error('로그인이 필요합니다.')}
+ return token;
+}
+async function requestApi(path,payload,token){
  const r=await fetch('/api/free-chat'+path,{method:payload===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store',credentials:'same-origin'});
  const j=await r.json().catch(()=>({}));
  if(currentOwner()!==owner){login();throw Error('로그인이 변경되었습니다.')}
+ return {r,j};
+}
+async function canonicalSetup(){
+ // Verified hosted Member but no current application Subject: use exactly the
+ // existing guest-to-member registration, never an admin or direct DB write.
+ const register=async()=>{
+   const token=await currentToken();
+   const check=await requestApi('/state',undefined,token);
+   if(check.r.ok&&check.j.ok===true)return check;
+   if(check.j.error?.code!=='MEMBER_SETUP_REQUIRED')return check;
+   let guest=readGuestBearer();
+   if(!guest){
+     const boot=await fetch('/api/session/bootstrap',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin',cache:'no-store'});
+     const b=await boot.json().catch(()=>({}));
+     guest=normalizeGuestBearer(b.data?.guestSession?.bearerToken);
+     if(!boot.ok||b.ok!==true||!guest)throw Error('회원 정보를 준비하지 못했습니다. 잠시 후 다시 로그인해 주세요.');
+   }
+   if(currentOwner()!==owner){login();throw Error('로그인이 변경되었습니다.')}
+   const promoted=await fetch('/api/auth/promote-guest',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,'X-MyeongHa-Guest-Bearer':guest},body:'{}',credentials:'same-origin',cache:'no-store'});
+   const result=await promoted.json().catch(()=>({}));
+   if(currentOwner()!==owner){login();throw Error('로그인이 변경되었습니다.')}
+   if(promoted.ok&&result.ok===true){invalidateGuestSession(guest)}
+   // If another tab completed registration, read its canonical state; never merge.
+   if(!promoted.ok&&result.error?.code!=='GUEST_MERGE_REQUIRED')throw Error('회원 정보를 준비하지 못했습니다. 잠시 후 다시 로그인해 주세요.');
+   return requestApi('/state',undefined,await currentToken());
+ };
+ if(navigator.locks?.request)return navigator.locks.request('myeongha.free-chat-member-setup:'+owner,{mode:'exclusive'},register);
+ return register();
+}
+async function api(path,payload){
+ let {r,j}=await requestApi(path,payload,await currentToken());
+ if(path==='/state'&&r.status===409&&j.error?.code==='MEMBER_SETUP_REQUIRED')({r,j}=await canonicalSetup());
  if(r.status===401||r.status===403){login();throw Error('로그인이 필요합니다.')}
  if(!r.ok||j.ok!==true)throw Error(errors[j.error?.code]||'답변을 연결하지 못했습니다. 같은 요청을 다시 시도할 수 있습니다.');
  return j.data;

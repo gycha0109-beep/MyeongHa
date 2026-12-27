@@ -7,15 +7,15 @@ export const FREE_CHAT_CHARACTERS=Object.freeze(['seorin','seyeon','yeoul','baek
 const MODEL=FREE_CHAT_MODEL;
 const kstNow=()=>{let d=new Date(Date.now()+9*3600000);return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,date:d.toISOString().slice(0,10)}};
 
-export function createFreeChatResponder({key,fetchImpl=fetch}){
+export function createFreeChatResponder({key,fetchImpl=(url,init)=>fetch(url,init)}){
 async function llm(stage,system,input,json=false,dialog=null){
 const payload={model:MODEL,messages:[{role:'system',content:system},...(dialog??[{role:'user',content:JSON.stringify(input)}])],temperature:stage==='route'?0.1:0.7,max_tokens:stage==='route'?300:1800,reasoning:{enabled:false},stream:false,usage:{include:true},provider:{data_collection:'deny',zdr:true,allow_fallbacks:true,require_parameters:true},...(json?{response_format:{type:'json_object'}}:{})};
-const res=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});
-if(!res.ok){await res.body?.cancel().catch(()=>{});throw Error('PROVIDER_FAILED')}
-const r=await res.json(), c=r.choices?.[0],out=c?.message?.content?.trim();
-if(r.model!==MODEL||!out||c.finish_reason!=='stop')throw Error('DeepSeek 답변의 모델 또는 완료 상태를 확인하지 못했습니다.');
+let res;try{res=await fetchImpl('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});}catch(e){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'network',name:e instanceof Error?e.name:'Unknown'}));throw Error('PROVIDER_NETWORK_FAILED')}
+if(!res.ok){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'http',status:res.status}));await res.body?.cancel().catch(()=>{});throw Error('PROVIDER_HTTP_FAILED')}
+let r;try{r=await res.json()}catch{console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'invalid_json'}));throw Error('PROVIDER_JSON_FAILED')}const c=r.choices?.[0],out=c?.message?.content?.trim();
+if(r.model!==MODEL||!out||c.finish_reason!=='stop'){console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'completion',modelMatches:r.model===MODEL,hasAnswer:!!out,finish:['stop','length','content_filter','error','tool_calls'].includes(c?.finish_reason)?c.finish_reason:'other'}));throw Error('PROVIDER_COMPLETION_FAILED')}
 console.log(JSON.stringify({stage,model:r.model,provider:r.provider??'unreported',inputTokens:r.usage?.prompt_tokens??null,outputTokens:r.usage?.completion_tokens??null,totalTokens:r.usage?.total_tokens??null,costUsd:r.usage?.cost??null,cachedInputTokens:r.usage?.prompt_tokens_details?.cached_tokens??null}));
-return json?JSON.parse(out):out
+if(!json)return out;try{return JSON.parse(out)}catch{console.warn(JSON.stringify({event:'FREE_CHAT_PROVIDER_FAILURE',stage,category:'route_invalid_json'}));throw Error('ROUTE_FAILED')}
 }
 
 function normalizeRoute(route,text){if(route.mode!=='saju')return route;const now=kstNow();const y=/내년\s*(초|연초|상반기)/u.test(text)?now.year+1:/올해\s*(초|연초|상반기)/u.test(text)?now.year:null;const early=/(?:내년|올해)\s*(?:초|연초)(?!반)/u.test(text);if(y!==null&&early){return {...route,year:y,scope:'monthly',month:1,rangeMonths:[1,2,3]}}const explicit=text.match(/(내년|올해|20\d{2}년)\s*(1[0-2]|[1-9])\s*월/u);if(explicit){return {...route,year:explicit[1]==='내년'?now.year+1:explicit[1]==='올해'?now.year:Number(explicit[1].slice(0,4)),scope:'monthly',month:Number(explicit[2])}}return route}
