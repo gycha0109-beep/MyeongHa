@@ -1,0 +1,36 @@
+import {calculateAuthorizedMyeonghwaProductionSnapshot} from "__SAJU_SOURCE__/production/production-calculation-runtime.ts";
+import {runInterpretation} from "__SAJU_SOURCE__/interpretation/interpretation-engine.ts";
+import {annualSexagenaryPillar} from "__SAJU_SOURCE__/reading/temporal-reading-context.ts";
+import {buildAnnualInterpretationFacts} from "__SAJU_SOURCE__/reading/annual-interpretation-facts.ts";
+import {buildMonthlyInterpretationFacts} from "__SAJU_SOURCE__/reading/monthly-interpretation-facts.ts";
+import {resolveDayunTemporalContext} from "__SAJU_SOURCE__/reading/dayun-temporal-context.ts";
+import {createGeneralNatalUsefulReadingCandidateRegistry} from "__SAJU_SOURCE__/research/general-natal-useful-reading-candidate.ts";
+import {createGeneralAnnualReadingCandidateRegistry} from "__SAJU_SOURCE__/research/general-annual-reading-candidate.ts";
+import {createGeneralMonthlyReadingCandidateRegistry} from "__SAJU_SOURCE__/research/general-monthly-reading-candidate.ts";
+import {createCareerNatalReadingCandidateRegistry} from "__SAJU_SOURCE__/research/career-natal-reading-candidate.ts";
+import {createCareerAnnualReadingCandidateRegistry} from "__SAJU_SOURCE__/research/career-annual-reading-candidate.ts";
+import {createCareerMonthlyReadingCandidateRegistry} from "__SAJU_SOURCE__/research/career-monthly-reading-candidate.ts";
+import {createWealthNatalReadingCandidateRegistry} from "__SAJU_SOURCE__/research/wealth-natal-reading-candidate.ts";
+import {createWealthAnnualReadingCandidateRegistry} from "__SAJU_SOURCE__/research/wealth-annual-reading-candidate.ts";
+import {createWealthMonthlyReadingCandidateRegistry} from "__SAJU_SOURCE__/research/wealth-monthly-reading-candidate.ts";
+import {createBusinessNatalReadingCandidateRegistry} from "__SAJU_SOURCE__/research/business-natal-reading-candidate.ts";
+import {createBusinessAnnualReadingCandidateRegistry} from "__SAJU_SOURCE__/research/business-annual-reading-candidate.ts";
+import {createBusinessMonthlyReadingCandidateRegistry} from "__SAJU_SOURCE__/research/business-monthly-reading-candidate.ts";
+import {createRelationshipNatalReadingCandidateRegistry} from "__SAJU_SOURCE__/research/relationship-natal-reading-candidate.ts";
+import {createRelationshipAnnualReadingCandidateRegistry} from "__SAJU_SOURCE__/research/relationship-annual-reading-candidate.ts";
+import {createRelationshipMonthlyReadingCandidateRegistry} from "__SAJU_SOURCE__/research/relationship-monthly-reading-candidate.ts";
+function snapshot(profile){const [year,month,day]=profile.date.split('-').map(Number),[hour,minute]=(profile.time||'').split(':').map(Number);return calculateAuthorizedMyeonghwaProductionSnapshot({calendarType:profile.calendar,date:{year,month,day},time:profile.time?{known:true,hour,minute}:{known:false},sexForTraditionalCalculation:profile.sex,...(profile.calendar==='lunar'?{isLeapMonth:profile.leap}:{} )}).snapshot}
+const domainNames=['general','career','wealth','business','relationship'];
+const kstNow=()=>{let d=new Date(Date.now()+9*3600000);return {year:d.getUTCFullYear(),month:d.getUTCMonth()+1,date:d.toISOString().slice(0,10)}};
+const registryCache=new Map();
+const registryFactories={"general:natal":createGeneralNatalUsefulReadingCandidateRegistry,"general:annual":createGeneralAnnualReadingCandidateRegistry,"general:monthly":createGeneralMonthlyReadingCandidateRegistry,"career:natal":createCareerNatalReadingCandidateRegistry,"career:annual":createCareerAnnualReadingCandidateRegistry,"career:monthly":createCareerMonthlyReadingCandidateRegistry,"wealth:natal":createWealthNatalReadingCandidateRegistry,"wealth:annual":createWealthAnnualReadingCandidateRegistry,"wealth:monthly":createWealthMonthlyReadingCandidateRegistry,"business:natal":createBusinessNatalReadingCandidateRegistry,"business:annual":createBusinessAnnualReadingCandidateRegistry,"business:monthly":createBusinessMonthlyReadingCandidateRegistry,"relationship:natal":createRelationshipNatalReadingCandidateRegistry,"relationship:annual":createRelationshipAnnualReadingCandidateRegistry,"relationship:monthly":createRelationshipMonthlyReadingCandidateRegistry};
+async function registry(domain,scope){const k=domain+":"+scope;if(!registryCache.has(k)){if(!registryFactories[k])throw Error("Unsupported registry");registryCache.set(k,registryFactories[k]())}return registryCache.get(k)}
+const compactClaim=c=>({id:c.claimType,tier:c.taxonomy.tier,category:c.taxonomy.category,value:c.value,polarity:c.polarity,emphasis:c.emphasis});
+function scopedClaims(result,domain,scope){if(!result.integrity.valid)throw Error('명하 계산 검증에 실패했습니다.');const active=result.claims.filter(c=>c.state==='active');const relevant=active.filter(c=>c.taxonomy.category===domain||c.claimType.startsWith(domain.toUpperCase()+'_'));return relevant.filter(c=>scope==='natal'?c.taxonomy.tier==='T8':c.taxonomy.tier==='T9').slice(0,6).map(compactClaim)}
+async function getContext(chart,route){const now=kstNow();const domains=route.domains.filter(d=>domainNames.includes(d)).slice(0,2);if(!domains.length)domains.push('general');
+let year=Number(route.year)||now.year,month=Number(route.month)||now.month;if(year<1800||year>2300)year=now.year;if(month<1||month>12)month=now.month;const scope=['annual','monthly','natal'].includes(route.scope)?route.scope:'monthly';const reference=new Date().toISOString();const rangeMonths=Array.isArray(route.rangeMonths)?route.rangeMonths.filter(m=>Number.isInteger(m)&&m>=1&&m<=12).slice(0,3):[];
+const chartFacts={pillars:chart.pillars,dayMaster:chart.derivedFacts.dayMaster,tenGods:chart.derivedFacts.tenGods,relations:chart.derivedFacts.structuralRelations,settlements:chart.derivedFacts.stemInteractionSettlements,completeness:chart.completeness};
+const records=[];for(const domain of domains){const r=await registry(domain,'natal');const natal=runInterpretation(chart,r);const rec={domain,natalClaims:scopedClaims(natal,domain,'natal')}; if(scope!=='natal'){for(const target of (scope==='monthly'?[{scope:'annual',year},{scope:'monthly',year,month},...rangeMonths.filter(m=>m!==month).map(m=>({scope:'monthly',year,month:m,range:true})),...(year===now.year&&month===now.month?[{scope:'monthly',year:month===12?year+1:year,month:month===12?1:month,following:true}]:[])]:[{scope:'annual',year}])){const ctx={scope:target.scope,targetYear:target.year,...(target.month?{targetMonth:target.month}:{}),timeZone:'Asia/Seoul',referenceDateTime:reference,annualPillar:annualSexagenaryPillar(target.year)};const facts=target.scope==='annual'?buildAnnualInterpretationFacts(chart,ctx):buildMonthlyInterpretationFacts(chart,ctx);const result=runInterpretation(chart,await registry(domain,target.scope),{temporalFacts:facts});rec[target.range?'month'+target.month:target.following?'followingMonth':target.scope]={facts,claims:scopedClaims(result,domain,target.scope)}}}records.push(rec)}
+return {source:'existing MyeongHa deterministic calculation engine, pinned e6d6ddc',calculationHash:chart.calculationHash,scope,year,month,rangeMonths,currentKoreanDate:now.date,chartFacts,dayun:resolveDayunTemporalContext(chart,year),records}}
+
+export {snapshot,getContext};

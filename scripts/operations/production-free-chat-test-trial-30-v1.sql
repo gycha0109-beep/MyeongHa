@@ -1,0 +1,11 @@
+DO $$ BEGIN IF current_database() <> 'myeongha_free_chat_local_test' THEN RAISE EXCEPTION 'LOCAL FIXTURE ONLY'; END IF; END $$;
+INSERT INTO public.subjects VALUES('55555555-5555-4555-8555-555555555555','member','active','55555555-5555-4555-8555-555555555555');
+DO $$BEGIN IF (SELECT credits_issued FROM public.chat_credit_lots_v1 WHERE subject_id='55555555-5555-4555-8555-555555555555')<>30 THEN RAISE EXCEPTION 'new signup not 30'; END IF; END$$;
+SET ROLE myeongha_api_executor;
+SELECT set_config('myeongha.subject_id','44444444-4444-4444-8444-444444444444',false);
+DO $$DECLARE a uuid:='44444444-4444-4444-8444-444444444444'; BEGIN IF (public.internal_free_chat_state_v1(a)->>'balance')::int<>30 OR (public.internal_free_chat_state_v1(a)->>'balance')::int<>30 THEN RAISE EXCEPTION 'old missing trial'; END IF; END$$;
+SELECT set_config('myeongha.subject_id','11111111-1111-4111-8111-111111111111',false);
+DO $$DECLARE a uuid:='11111111-1111-4111-8111-111111111111'; BEGIN IF (public.internal_free_chat_state_v1(a)->>'balance')::int<>10 THEN RAISE EXCEPTION 'old spent changed'; END IF; END$$;
+RESET ROLE;
+DO $$BEGIN IF (SELECT count(*) FROM public.chat_credit_lots_v1 WHERE subject_id='44444444-4444-4444-8444-444444444444')<>1 OR (SELECT credits_issued FROM public.chat_credit_lots_v1 WHERE subject_id='11111111-1111-4111-8111-111111111111')<>50 THEN RAISE EXCEPTION 'trial uniqueness or historical issuance changed'; END IF; END$$;
+SELECT 'PASS future signup 30; first use zero-lot member 30 only once; old 50 issued and remaining 10 unchanged';

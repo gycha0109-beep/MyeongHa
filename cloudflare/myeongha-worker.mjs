@@ -163,6 +163,18 @@ export default {
         malformedApiRoot(url.pathname)) {
       return sealedRuntime.fetch(request, env, ctx);
     }
+    // Standalone customer chat: the existing report/Se-yeon routes remain unchanged.
+    if (url.pathname.startsWith('/api/free-chat/')) {
+      if (cloudflareEmergencyHoldEnabledV1(env)) return withWorkerVersion(new Response(null,{status:503,headers:HEALTH_HEADERS}),env);
+      const {tryHandleFreeChatV1,FREE_CHAT_ROUTES}=await import('../workers/cloudflare-free-chat.mjs');
+      if(!FREE_CHAT_ROUTES.includes(url.pathname)) return withWorkerVersion(new Response(null,{status:404,headers:HEALTH_HEADERS}),env);
+      if(request.method==='POST'&&url.pathname==='/api/free-chat/turn'){
+        const limited=await rateLimitCloudflareRequestV1(request,env,'free-chat-turn');
+        if(limited)return withWorkerVersion(limited,env);
+      }
+      const result=await tryHandleFreeChatV1(request,env);
+      return withWorkerVersion(result??new Response(null,{status:404,headers:HEALTH_HEADERS}),env);
+    }
     const trial = await serveSajuTrialRoute(request, {
       asset: (req) => servePublicWebAssetV1(req, env, ctx),
       accessKey: env.MYEONGHA_DIRECT_TRIAL_KEY,

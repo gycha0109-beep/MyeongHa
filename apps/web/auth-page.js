@@ -34,6 +34,7 @@ const ALLOWED_NEXT = new Set([
   'reading-trial.html',
   'reading-trial-detail.html',
   'records-trial.html',
+  'free-chat.html',
   'chat-hub.html',
   'chat.html',
   'records.html',
