@@ -75,7 +75,8 @@ export function AuthPage() {
                 disabled={busy}
                 onClick={() => handleSocialSignIn(provider)}
               >
-                {label}
+                <img className="auth-social-icon" src={`/assets/auth/login-${provider}.png`} alt="" aria-hidden="true" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
