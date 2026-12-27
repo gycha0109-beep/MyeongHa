@@ -2,7 +2,7 @@ import type { SocialAuthProviderV1 } from '@myeongha/api-client';
 import { router } from 'expo-router';
 import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type {
   MobileMyBirthViewV1,
@@ -86,6 +86,17 @@ export function MyMemberAuthCard({
   const themedStyles = useMobileThemedStyles(styles);
   const { t, locale } = useMobileUiLocale();
   const [googleFontReady] = useFonts({ GoogleSans: require('../../../assets/brand/GoogleSans-Variable.ttf') });
+  const emailInput = useRef<TextInput>(null);
+  const passwordInput = useRef<TextInput>(null);
+  const [signupAttempted, setSignupAttempted] = useState(false);
+  const signupInputMissing = email.trim().length === 0 || password.length === 0;
+  const handleSignupPress = () => {
+    if (pending) return;
+    setSignupAttempted(true);
+    if (email.trim().length === 0) { emailInput.current?.focus(); return; }
+    if (password.length === 0) { passwordInput.current?.focus(); return; }
+    onSignUp();
+  };
   if (subjectKind === 'checking') {
     return (
       <View style={themedStyles.card}>
@@ -172,6 +183,7 @@ export function MyMemberAuthCard({
             <View style={themedStyles.authDividerLine} />
           </View>
           <TextInput
+            ref={emailInput}
             testID="member-email"
             accessibilityLabel={t('이메일')}
             autoCapitalize="none"
@@ -185,13 +197,14 @@ export function MyMemberAuthCard({
             value={email}
           />
           <TextInput
+            ref={passwordInput}
             testID="member-password"
             accessibilityLabel={t('비밀번호')}
             autoCapitalize="none"
             autoCorrect={false}
             editable={!pending}
             onChangeText={onPasswordChange}
-            onSubmitEditing={onSignIn}
+            onSubmitEditing={signupAttempted ? handleSignupPress : onSignIn}
             placeholder={t('비밀번호')}
             placeholderTextColor={mobileColors.muted}
             secureTextEntry
@@ -215,15 +228,14 @@ export function MyMemberAuthCard({
               {t(pending ? '처리 중…' : '기존 계정으로 로그인')}
             </Text>
           </Pressable>
+          {signupAttempted && signupInputMissing ? <Text style={themedStyles.error}>{localizeMobileMemberAuthCopyV1('이메일 또는 비밀번호를 확인해 주세요.', locale)}</Text> : null}
           <Pressable
             accessibilityRole="button"
-            disabled={pending || email.trim().length === 0 || password.length === 0}
-            onPress={onSignUp}
-            style={[
-              themedStyles.secondaryAction,
-              (pending || email.trim().length === 0 || password.length === 0) &&
-                themedStyles.disabledAction,
-            ]}
+            testID="member-sign-up"
+            accessibilityState={{disabled: pending}}
+            disabled={pending}
+            onPress={handleSignupPress}
+            style={[themedStyles.secondaryAction, pending && themedStyles.disabledAction]}
           >
             <MobileUiText style={themedStyles.secondaryActionText}>새 계정 만들기</MobileUiText>
           </Pressable>
