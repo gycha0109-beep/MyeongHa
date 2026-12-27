@@ -40,7 +40,7 @@ type ProductionMemberAuthHttpRequestV1 =
   | Readonly<{
       request: Request;
       action: Exclude<MemberAuthRateLimitActionV1, 'refresh'>;
-      authAction?: never;
+      authAction?: 'recover-password' | 'reset-password';
     }>
   | Readonly<{
       request: Request;

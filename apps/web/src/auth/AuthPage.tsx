@@ -91,6 +91,7 @@ export function AuthPage() {
           <button className="auth-submit" id="auth-submit" type="submit" disabled={busy}>{submitLabel}</button>
           <p className={`auth-status${status.kind ? ` is-${status.kind}` : ''}`} id="auth-status" role="status" aria-live="polite">{status.message}</p>
         </form>
+        {!signingUp && <nav className="auth-recovery-links" aria-label="계정 복구"><a href="recover.html?mode=id">아이디 찾기</a><span aria-hidden="true">·</span><a href="recover.html?mode=password">비밀번호 찾기</a></nav>}
       </section>
     </div>
   );

@@ -9,6 +9,8 @@ export const CLOUDFLARE_DIRECT_API_ROUTES = Object.freeze([
   Object.freeze({ id: "api.session.bootstrap", path: "/api/session/bootstrap" }),
   Object.freeze({ id: "api.auth.sign-in", path: "/api/auth/sign-in" }),
   Object.freeze({ id: "api.auth.sign-up", path: "/api/auth/sign-up" }),
+  Object.freeze({ id: "api.auth.recover-password", path: "/api/auth/recover-password" }),
+  Object.freeze({ id: "api.auth.reset-password", path: "/api/auth/reset-password" }),
   Object.freeze({ id: "api.auth.sign-out", path: "/api/auth/sign-out" }),
   Object.freeze({ id: "api.auth.refresh", path: "/api/auth/refresh" }),
   Object.freeze({ id: "api.auth.promote-guest", path: "/api/auth/promote-guest" }),

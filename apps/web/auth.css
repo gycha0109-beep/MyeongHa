@@ -283,3 +283,13 @@
     border-radius: 18px;
   }
 }
+
+.auth-recovery-links{display:flex;justify-content:center;gap:12px;margin-top:18px;font-size:14px;color:var(--mh-ink-muted)}
+.auth-recovery-links a,.recovery-link{color:var(--mh-ink-strong);text-decoration:underline;text-underline-offset:4px}
+.recovery-card{max-width:520px;margin:auto}
+.recovery-card h1{font-size:clamp(26px,6vw,38px);margin:20px 0;color:var(--mh-ink-strong)}
+.recovery-note{line-height:1.8;margin:0 0 24px;color:var(--mh-ink-muted)}
+.recovery-brand{font-weight:700;color:var(--mh-brass-strong)}
+.recovery-link{display:inline-block;margin-top:20px;margin-right:16px}
+.recovery-card [hidden]{display:none!important}
+#password-fields{display:grid;gap:18px}
