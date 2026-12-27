@@ -3,7 +3,7 @@ const locales = {
     "아이디 찾기",
     "비밀번호 찾기",
     "새 비밀번호 설정",
-    "명하의 이메일 계정은 가입에 사용한 이메일 주소가 아이디입니다. 이메일함에서 명하 가입 안내를 검색하거나, 가입 당시 사용한 Google·카카오·네이버로 로그인한 뒤 내 계정 정보를 확인하세요. 현재 별도의 본인인증 연락처가 없어 이메일을 대신 조회해 드릴 수는 없습니다.",
+    "가입할 때 사용한 이메일이 아이디입니다. 가입 안내 메일을 확인해 주세요.",
     "가입한 이메일을 입력하면 등록된 계정에 비밀번호 재설정 안내를 보냅니다.",
     "이메일 링크에서 접속하셨습니다. 새 비밀번호를 8자 이상 입력하세요.",
     "이메일",
@@ -23,7 +23,7 @@ const locales = {
     "Find your account",
     "Reset password",
     "Choose a new password",
-    "Your account ID is your sign-up email. Search your inbox for MyeongHa messages, or sign in with your original Google, Kakao or Naver account to check your account. We do not disclose email addresses without another verified contact.",
+    "Your account ID is the email you used to sign up. Check your welcome email.",
     "Enter your sign-up email. If registered, password reset instructions will be sent.",
     "Enter a new password with at least 8 characters.",
     "Email",
@@ -43,7 +43,7 @@ const locales = {
     "アカウントを探す",
     "パスワードの再設定",
     "新しいパスワード",
-    "登録したメールアドレスがIDです。メールボックスで命河の登録案内を検索するか、登録時のGoogle・Kakao・Naverでログインしてアカウント情報を確認してください。別の認証済み連絡先がない場合、メールアドレスは開示できません。",
+    "登録時のメールアドレスがIDです。登録案内メールをご確認ください。",
     "登録メールアドレスを入力してください。登録済みの場合、再設定メールをお送りします。",
     "8文字以上の新しいパスワードを入力してください。",
     "メールアドレス",
@@ -63,7 +63,7 @@ const locales = {
     "找回账号",
     "重设密码",
     "设置新密码",
-    "注册使用的邮箱即账号。请在邮箱中搜索命河的注册邮件，或用原来的 Google、Kakao、Naver 登录查看账号资料。没有其他已验证联系方式时，无法代为查询邮箱。",
+    "注册时使用的邮箱就是账号。请查看注册确认邮件。",
     "输入注册邮箱，若已注册将发送重设密码邮件。",
     "请输入至少8位的新密码。",
     "邮箱",
@@ -83,7 +83,7 @@ const locales = {
     "找回帳號",
     "重設密碼",
     "設定新密碼",
-    "註冊使用的電子郵件即帳號。請搜尋命河的註冊郵件，或使用原先的 Google、Kakao、Naver 登入查看帳號資訊。沒有其他已驗證聯絡方式時，無法代為查詢郵件地址。",
+    "註冊時使用的電子郵件就是帳號。請查看註冊確認郵件。",
     "輸入註冊郵件地址，若已註冊將寄送重設密碼郵件。",
     "請輸入至少8碼的新密碼。",
     "電子郵件",
@@ -127,6 +127,13 @@ const providerLabels = {
     "若透過 Google、Kakao 或 Naver 註冊，請在原服務完成驗證並用同一帳號登入。社群帳號密碼請在該服務重設。"
   ]
 }[locale];
+const idProviderLabels = {
+  "ko-KR": "소셜 계정으로 로그인",
+  "en-US": "Sign in with a social account",
+  "ja-JP": "ソーシャルアカウントでログイン",
+  "zh-CN": "使用社交账号登录",
+  "zh-TW": "使用社群帳號登入"
+};
 document.documentElement.lang = locale;
 const fragment = new URLSearchParams(location.hash.slice(1));
 let tokenHash = fragment.get('token_hash');
@@ -142,9 +149,9 @@ text('recovery-submit', t[reset ? 10 : 9]); text('recovery-back', t[11]);
 text('recovery-password-link', t[1]);
 el('recovery-password-link').href = 'recover.html?mode=password&lang=' + encodeURIComponent(locale);
 el('recovery-password-link').hidden = !id;
-el('provider-note').hidden = reset;
+el('provider-note').hidden = reset || id;
 el('provider-link').hidden = reset;
-text('provider-note', providerLabels[1]); text('provider-link', providerLabels[0]);
+text('provider-note', providerLabels[1]); text('provider-link', id ? idProviderLabels[locale] : providerLabels[0]);
 el('recovery-form').hidden = id;
 el('email-field').hidden = reset; el('recovery-email').required = !reset; el('recovery-email').disabled = reset;
 el('password-fields').hidden = !reset;
