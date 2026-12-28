@@ -28,6 +28,8 @@ describe('14 approved Saju product cards and private checkout entry', () => {
     expect(markup.match(/class="editorial-portrait"/gu)).toHaveLength(9);
     expect(markup.match(/class="editorial-glyph-watermark" aria-hidden="true"/gu)).toHaveLength(4);
     expect(markup.match(/class="editorial-card-main"/gu)).toHaveLength(13);
+    expect(markup).not.toContain('class="editorial-price"');
+    expect(markup.match(/class="editorial-detail-price"/gu)).toHaveLength(13);
     expect(markup).toContain('추가 해설 4종');
     expect(markup).not.toMatch(/<dialog[^>]*\bopen(?:=|>| )/gu);
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>판매 준비 중/);
