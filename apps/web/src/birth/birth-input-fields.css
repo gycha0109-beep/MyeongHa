@@ -51,3 +51,7 @@ html:is([data-theme=dark],[data-theme=night]) :is(.mh-birth-picker,.mh-birth-sex
 .mh-clock-mode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mh-calendar-leap{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px}
 .mh-calendar-leap input[type=checkbox]{width:17px;height:17px;min-height:0;padding:0;accent-color:#843c54}
+.mh-clock-face{position:relative}
+.mh-clock-face button,.mh-clock-center{position:relative;z-index:1}
+.mh-clock-hand{position:absolute;left:calc(50% - 1px);bottom:50%;width:2px;height:40%;background:#98576c;border-radius:2px;transform-origin:50% 100%;pointer-events:none}
+html:is([data-theme=dark],[data-theme=night]) .mh-clock-hand{background:#cfae81}
