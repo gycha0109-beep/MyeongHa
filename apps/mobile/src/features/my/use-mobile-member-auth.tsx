@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { MOBILE_LAST_LOGIN_METHOD_KEY, normalizeMobileLastLoginMethod, type MobileLastLoginMethod } from '@/core/auth/mobile-last-login-method';
 import { AppState, Linking } from 'react-native';
 
 import {
@@ -106,6 +108,17 @@ export function useMobileMemberAuthV1() {
     Object.freeze({ kind: 'idle', message: null }),
   );
   const [authRevision, setAuthRevision] = useState(0);
+  const [lastLoginMethod,setLastLoginMethod] = useState<MobileLastLoginMethod|null>(null);
+  const lastLoginChanged = useRef(false);
+  useEffect(() => {
+    let alive=true;
+    void SecureStore.getItemAsync(MOBILE_LAST_LOGIN_METHOD_KEY).then(value => { if(alive && !lastLoginChanged.current) setLastLoginMethod(normalizeMobileLastLoginMethod(value)); }).catch(() => undefined);
+    return () => { alive=false; };
+  }, []);
+  const rememberSuccessfulLogin = useCallback(async (method: MobileLastLoginMethod) => {
+    lastLoginChanged.current=true; setLastLoginMethod(method);
+    await SecureStore.setItemAsync(MOBILE_LAST_LOGIN_METHOD_KEY, method).catch(() => undefined);
+  }, []);
   const socialReturnGate = useRef(new MobileSocialAuthReturnGateV1());
   const socialCallbackInFlight = useRef(false);
   const resumeCancelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -218,6 +231,7 @@ export function useMobileMemberAuthV1() {
       }
 
       void nativeMobilePushServiceV1.syncEnabledNoPrompt().catch(() => undefined);
+      await rememberSuccessfulLogin(result.provider);
       setAuthRevision((current) => current + 1);
       setState(Object.freeze({
         kind: 'social_authenticated' as const,
@@ -237,7 +251,7 @@ export function useMobileMemberAuthV1() {
       clearResumeCancelTimer();
       socialCallbackInFlight.current = false;
     }
-  }, [clearResumeCancelTimer]);
+  }, [clearResumeCancelTimer, rememberSuccessfulLogin]);
 
   useEffect(() => {
     let active = true;
@@ -303,6 +317,7 @@ export function useMobileMemberAuthV1() {
       await nativeMobilePushServiceV1.prepareForSubjectChange();
       pushPrepared = true;
       await nativeMobileRuntimeV1.memberSession.signIn(email, password);
+      await rememberSuccessfulLogin('email');
       void nativeMobilePushServiceV1.syncEnabledNoPrompt().catch(() => undefined);
       setState(Object.freeze({ kind: 'idle', message: null }));
       return true;
@@ -313,7 +328,7 @@ export function useMobileMemberAuthV1() {
       setState(Object.freeze({ kind: 'error', message: messageFor(error) }));
       return false;
     }
-  }, []);
+  }, [rememberSuccessfulLogin]);
 
   const signUp = useCallback(async (email: string, password: string) => {
     setState(Object.freeze({ kind: 'submitting', message: null }));
@@ -420,6 +435,7 @@ export function useMobileMemberAuthV1() {
   return Object.freeze({
     state,
     authRevision,
+    lastLoginMethod,
     signIn,
     signInWithSocial,
     cancelSocialSignIn,

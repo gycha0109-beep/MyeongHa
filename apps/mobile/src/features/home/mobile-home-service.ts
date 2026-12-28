@@ -16,7 +16,7 @@ export interface MobileHomeServiceV1 {
   readProfile(): Promise<CurrentSubjectProfileV1>;
   readBirth(): Promise<CurrentBirthProfileV1 | null>;
   readLatestReading(): Promise<ReadingHistoryItemV1 | null>;
-  calculateCurrentSaju(): Promise<CurrentSajuCalculationV1>;
+  calculateCurrentSaju(profile?: CurrentBirthProfileV1): Promise<CurrentSajuCalculationV1>;
 }
 
 export function createMobileHomeServiceV1(input: {

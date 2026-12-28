@@ -152,7 +152,7 @@ const BIRTH_ERROR_TRANSLATIONS_V1: ReadonlyMap<string, readonly [string, string,
 export function mobileBirthAuthoredErrorCopyV1(source: string, locale: MobileUiLocale): string {
   if (locale === 'ko-KR') return source;
   const row = BIRTH_ERROR_TRANSLATIONS_V1.get(source);
-  if (row === undefined) return source;
+  if (row === undefined) return translateMobileUiCopy(source, locale);
   // Keep previously reviewed English / Simplified Chinese wording when present.
   if (locale === 'en-US' || locale === 'zh-CN') {
     const reviewed = translateMobileUiCopy(source, locale);

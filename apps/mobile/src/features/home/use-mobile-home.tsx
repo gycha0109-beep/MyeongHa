@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
+import { mobileSajuReuseV1 } from '@/features/saju/native-mobile-saju-reuse';
 import { MOBILE_HOME_BLANK_SNAPSHOT_V1 } from '@/features/home/mobile-home-controller';
 import { mobileHomeControllerV1 } from '@/features/home/native-mobile-home-controller';
 
@@ -42,6 +43,7 @@ export function useMobileHomeV1() {
   const refresh = useCallback(async () => {
     if (!focused.current) return;
     const epoch = focusEpoch.current;
+    mobileSajuReuseV1.invalidate();
     const pending = mobileHomeControllerV1.load({ force: true });
     setSnapshot(mobileHomeControllerV1.getSnapshot());
     const next = await pending;

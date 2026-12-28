@@ -1,8 +1,12 @@
 import type { SocialAuthProviderV1 } from '@myeongha/api-client';
-import { router } from 'expo-router';
-import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { mobileLastLoginLabel, type MobileLastLoginMethod } from '@/core/auth/mobile-last-login-method';
+import { router, type Href } from 'expo-router';
+import { Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MOBILE_PRODUCTION_API_ORIGIN_V1 } from '@/core/config/mobile-runtime-config';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type {
   MobileMyBirthViewV1,
@@ -16,7 +20,6 @@ import { useMobileTheme } from '@/ui/mobile-theme';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
 import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
-import { MOBILE_PRODUCTION_API_ORIGIN_V1 } from '@/core/config/mobile-runtime-config';
 
 export function MyProfileCard({
   profile,
@@ -47,12 +50,14 @@ const loginBrands={
 
 export function MyMemberAuthCard({
   subjectKind,
+  accountEmail,
   email,
   password,
   pending,
   errorMessage,
   verificationRequired,
   socialPendingProvider,
+  lastLoginMethod,
   onEmailChange,
   onPasswordChange,
   onSignIn,
@@ -64,6 +69,7 @@ export function MyMemberAuthCard({
   onCancelSocialSignIn,
 }: {
   subjectKind: 'checking' | 'guest' | 'member';
+  accountEmail?: string | null;
   email: string;
   password: string;
   pending: boolean;
@@ -73,11 +79,12 @@ export function MyMemberAuthCard({
     message: string;
   }> | null;
   socialPendingProvider: SocialAuthProviderV1 | null;
+  lastLoginMethod: MobileLastLoginMethod | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSignIn: () => void;
-  onSignUp: () => void;
-  onCompleteSignUp: () => void;
+  onSignUp: (email:string,password:string) => void;
+  onCompleteSignUp: (password:string) => void;
   onCancelSignUp: () => void;
   onSignOut: () => void;
   onSocialSignIn: (provider: SocialAuthProviderV1) => void;
@@ -86,39 +93,59 @@ export function MyMemberAuthCard({
   const themedStyles = useMobileThemedStyles(styles);
   const { t, locale } = useMobileUiLocale();
   const [googleFontReady] = useFonts({ GoogleSans: require('../../../assets/brand/GoogleSans-Variable.ttf') });
+  const signupStyles = useMobileThemedStyles(signupScreenStyles);
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirm, setSignupConfirm] = useState('');
+  const [verificationPassword, setVerificationPassword] = useState('');
+  const [signupError,setSignupError] = useState<string|null>(null);
+  const [signupSubmitted,setSignupSubmitted] = useState(false);
+  const signupCopy=(key:string)=>syncedMobileCopy(key,locale);
+  const openRecovery=()=>{
+    const href=MOBILE_PRODUCTION_API_ORIGIN_V1+'/recover.html?mode=password&lang='+encodeURIComponent(locale);
+    void Linking.openURL(href).catch(()=>Alert.alert(signupCopy('계정 복구 화면을 열지 못했습니다.')));
+  };
+  useEffect(()=>{
+    if(subjectKind==='member'){setSignupOpen(false);setSignupPassword('');setSignupConfirm('');setVerificationPassword('');}
+  },[subjectKind]);
+  useEffect(()=>{
+    if(verificationRequired!==null){setSignupPassword('');setSignupConfirm('');setSignupError(null);}
+  },[verificationRequired?.email]);
+  const openSignup=()=>{setSignupEmail('');setSignupPassword('');setSignupConfirm('');setVerificationPassword('');setSignupError(null);setSignupSubmitted(false);setSignupOpen(true);};
+  const closeSignup=()=>{if(pending)return;if(verificationRequired!==null)onCancelSignUp();setSignupOpen(false);setSignupPassword('');setSignupConfirm('');setVerificationPassword('');setSignupError(null);setSignupSubmitted(false);};
+  const submitSignup=()=>{
+    if(pending)return;
+    setSignupSubmitted(false);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail.trim())){setSignupError('이메일 주소를 확인해 주세요.');return;}
+    if(!signupPassword){setSignupError('비밀번호를 입력해 주세요.');return;}
+    if(signupPassword!==signupConfirm){setSignupError('비밀번호가 일치하지 않습니다.');return;}
+    setSignupError(null);setSignupSubmitted(true);onSignUp(signupEmail.trim(),signupPassword);
+  };
   if (subjectKind === 'checking') {
     return (
       <View style={themedStyles.card}>
-        <Text style={themedStyles.kicker}>ACCOUNT</Text>
         <Text style={themedStyles.body}>{t('회원 상태를 확인하는 중입니다…')}</Text>
       </View>
     );
   }
   if (subjectKind === 'member') {
     return (
-      <View style={themedStyles.card}>
-        <Text style={themedStyles.kicker}>ACCOUNT</Text>
-        <MobileUiText style={themedStyles.sectionTitle}>회원으로 이용 중</MobileUiText>
-        <MobileUiText style={themedStyles.body}>
-          이 기기에서는 회원 세션을 우선 사용합니다.
-        </MobileUiText>
-        {errorMessage !== null ? <Text style={themedStyles.error}>{localizeMobileMemberAuthCopyV1(errorMessage, locale)}</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          disabled={pending}
-          testID="member-sign-out"
-            onPress={onSignOut}
-          style={[themedStyles.secondaryAction, pending && themedStyles.disabledAction]}
-        >
-          <Text style={themedStyles.secondaryActionText}>
-            {t(pending ? '처리 중…' : '로그아웃')}
-          </Text>
+      <View style={themedStyles.accountSummary}>
+        <View style={themedStyles.accountIdentity}>
+          <MobileUiText style={themedStyles.settingTitle}>계정 정보</MobileUiText>
+          {accountEmail ? <Text selectable numberOfLines={2} style={themedStyles.accountEmail}>{accountEmail}</Text> : null}
+        </View>
+        <Pressable accessibilityRole="button" disabled={pending} testID="member-sign-out" onPress={onSignOut} style={themedStyles.accountLogout}>
+          <Text style={themedStyles.pendingText}>{t(pending ? '처리 중…' : '로그아웃')}</Text>
         </Pressable>
+        {errorMessage !== null ? <Text style={themedStyles.error}>{localizeMobileMemberAuthCopyV1(errorMessage, locale)}</Text> : null}
       </View>
     );
   }
 
   return (
+    <>
     <View style={themedStyles.card}>
       <Text style={themedStyles.kicker}>ACCOUNT</Text>
       <MobileUiText style={themedStyles.sectionTitle}>계정으로 이어가기</MobileUiText>
@@ -126,8 +153,7 @@ export function MyMemberAuthCard({
         기존 계정으로 로그인하거나, 현재 게스트 기록을 그대로 이어받는 새 계정을 만들 수 있습니다.
       </MobileUiText>
 
-      {verificationRequired === null ? (
-        <>
+      <>
 
           <View style={themedStyles.socialActions}>
             {([
@@ -136,19 +162,21 @@ export function MyMemberAuthCard({
               ['naver', '네이버로 계속'],
             ] as const).map(([provider, label]) => {
               const brand=loginBrands[provider];
+              const recent=lastLoginMethod===provider;
               return <Pressable
                 key={provider}
                 testID={`member-social-${provider}`}
                 accessibilityRole="button"
-                accessibilityLabel={t(label)}
+                accessibilityLabel={recent ? t(label)+' · '+mobileLastLoginLabel(locale) : t(label)}
                 disabled={pending}
                 onPress={() => onSocialSignIn(provider)}
-                style={[themedStyles.socialAction, {backgroundColor:brand.background,borderColor:brand.border}, pending && themedStyles.disabledAction]}
+                style={[themedStyles.socialAction, {backgroundColor:brand.background,borderColor:brand.border}, recent && themedStyles.recentLoginOutline, pending && themedStyles.disabledAction]}
               >
                 <Image source={brand.icon} accessible={false} resizeMode="contain" style={[themedStyles.socialIcon,provider==='naver'&&themedStyles.naverIcon]}/>
                 <Text numberOfLines={1} style={[themedStyles.socialActionText,{color:brand.ink},provider==='google'&&googleFontReady?{fontFamily:'GoogleSans',fontWeight:'500'}:null]}>
                   {t(socialPendingProvider === provider ? '확인 중…' : label)}
                 </Text>
+                {recent ? <View pointerEvents="none" style={themedStyles.recentLoginBadge}><Text numberOfLines={1} style={themedStyles.recentLoginBadgeText}>{mobileLastLoginLabel(locale)}</Text></View> : null}
               </Pressable>;
             })}
           </View>
@@ -207,6 +235,7 @@ export function MyMemberAuthCard({
             onPress={onSignIn}
             style={[
               themedStyles.primaryAction,
+              lastLoginMethod==='email' && themedStyles.recentLoginOutline,
               (pending || email.trim().length === 0 || password.length === 0) &&
                 themedStyles.disabledAction,
             ]}
@@ -214,68 +243,70 @@ export function MyMemberAuthCard({
             <Text style={themedStyles.primaryActionText}>
               {t(pending ? '처리 중…' : '기존 계정으로 로그인')}
             </Text>
+            {lastLoginMethod==='email' ? <View pointerEvents="none" style={themedStyles.recentLoginBadge}><Text numberOfLines={1} style={themedStyles.recentLoginBadgeText}>{mobileLastLoginLabel(locale)}</Text></View> : null}
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            disabled={pending || email.trim().length === 0 || password.length === 0}
-            onPress={onSignUp}
-            style={[
-              themedStyles.secondaryAction,
-              (pending || email.trim().length === 0 || password.length === 0) &&
-                themedStyles.disabledAction,
-            ]}
+            testID="member-sign-up"
+            accessibilityState={{disabled: pending}}
+            disabled={pending}
+            onPress={openSignup}
+            style={[themedStyles.secondaryAction, pending && themedStyles.disabledAction]}
           >
             <MobileUiText style={themedStyles.secondaryActionText}>새 계정 만들기</MobileUiText>
           </Pressable>
-          <MobileUiText style={themedStyles.caption}>
-            새 계정은 현재 게스트 주체를 그대로 회원으로 승격합니다. 기존 회원 계정과의 게스트 기록 병합은 아직 지원하지 않습니다.
-          </MobileUiText>
-        </>
-      ) : (
-        <>
-          <Text style={themedStyles.body}>{localizeMobileMemberAuthCopyV1(verificationRequired.message, locale)}</Text>
-          <Text style={themedStyles.verificationEmail}>{verificationRequired.email}</Text>
-          <MobileUiText style={themedStyles.caption}>
-            확인 링크는 현재 Web 확인 화면으로 열립니다. 이메일 확인을 마친 뒤 앱으로 돌아와 비밀번호를 다시 입력해 주세요.
-          </MobileUiText>
-          <TextInput
-            accessibilityLabel={t('비밀번호')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!pending}
-            onChangeText={onPasswordChange}
-            onSubmitEditing={onCompleteSignUp}
-            placeholder={t('비밀번호 다시 입력')}
-            placeholderTextColor={mobileColors.muted}
-            secureTextEntry
-            style={themedStyles.authInput}
-            value={password}
-          />
-          {errorMessage !== null ? <Text style={themedStyles.error}>{localizeMobileMemberAuthCopyV1(errorMessage, locale)}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            disabled={pending || password.length === 0}
-            onPress={onCompleteSignUp}
-            style={[
-              themedStyles.primaryAction,
-              (pending || password.length === 0) && themedStyles.disabledAction,
-            ]}
-          >
-            <Text style={themedStyles.primaryActionText}>
-              {t(pending ? '처리 중…' : '가입 완료 후 이어가기')}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={pending}
-            onPress={onCancelSignUp}
-            style={[themedStyles.secondaryAction, pending && themedStyles.disabledAction]}
-          >
-            <MobileUiText style={themedStyles.secondaryActionText}>가입 흐름 취소</MobileUiText>
-          </Pressable>
-        </>
-      )}
+          <View style={signupStyles.recoveryRow}>
+            <Pressable testID="member-find-password" accessibilityRole="button" disabled={pending} onPress={openRecovery} style={signupStyles.recoveryAction}>
+              <Text style={signupStyles.recoveryText}>{signupCopy('비밀번호 찾기')}</Text>
+            </Pressable>
+          </View>
+      </>
     </View>
+        <Modal visible={signupOpen || verificationRequired !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeSignup}>
+          <SafeAreaView style={signupStyles.screen}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={signupStyles.content}>
+              <Pressable accessibilityRole="button" testID="signup-back" disabled={pending} onPress={closeSignup} style={signupStyles.back}>
+                <Text style={signupStyles.backText}>‹  {signupCopy('로그인 화면으로')}</Text>
+              </Pressable>
+              <MobileBrandTitle accessibilityRole="header" style={signupStyles.title}>{signupCopy(verificationRequired ? '이메일 인증' : '회원가입')}</MobileBrandTitle>
+              {verificationRequired === null ? (
+                <>
+                  <Text style={themedStyles.body}>{signupCopy('가입할 이메일과 비밀번호를 입력해 주세요.')}</Text>
+                  <View style={signupStyles.field}>
+                    <Text style={signupStyles.label}>{t('이메일')}</Text>
+                    <TextInput testID="signup-email" accessibilityLabel={t('이메일')} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!pending} value={signupEmail} onChangeText={setSignupEmail} placeholder={t('이메일')} placeholderTextColor={mobileColors.muted} style={themedStyles.authInput}/>
+                  </View>
+                  <View style={signupStyles.field}>
+                    <Text style={signupStyles.label}>{t('비밀번호')}</Text>
+                    <TextInput testID="signup-password" accessibilityLabel={t('비밀번호')} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" secureTextEntry editable={!pending} value={signupPassword} onChangeText={setSignupPassword} placeholder={t('비밀번호')} placeholderTextColor={mobileColors.muted} style={themedStyles.authInput}/>
+                  </View>
+                  <View style={signupStyles.field}>
+                    <Text style={signupStyles.label}>{signupCopy('비밀번호 확인')}</Text>
+                    <TextInput testID="signup-confirm-password" accessibilityLabel={signupCopy('비밀번호 확인')} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" secureTextEntry editable={!pending} value={signupConfirm} onChangeText={setSignupConfirm} onSubmitEditing={submitSignup} placeholder={signupCopy('비밀번호 확인')} placeholderTextColor={mobileColors.muted} style={themedStyles.authInput}/>
+                  </View>
+                  <Text style={themedStyles.caption}>{signupCopy('입력한 이메일로 인증 메일을 보냅니다.')}</Text>
+                  {signupError ? <Text accessibilityRole="alert" style={themedStyles.error}>{signupCopy(signupError)}</Text> : null}
+                  {signupSubmitted && errorMessage !== null ? <Text accessibilityRole="alert" style={themedStyles.error}>{localizeMobileMemberAuthCopyV1(errorMessage, locale)}</Text> : null}
+                  <Pressable accessibilityRole="button" testID="signup-submit" disabled={pending} accessibilityState={{disabled: pending}} onPress={submitSignup} style={[themedStyles.primaryAction,pending&&themedStyles.disabledAction]}>
+                    <Text style={themedStyles.primaryActionText}>{pending ? t('처리 중…') : signupCopy('가입하기')}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={themedStyles.body}>{localizeMobileMemberAuthCopyV1(verificationRequired.message, locale)}</Text>
+                  <Text style={themedStyles.verificationEmail}>{verificationRequired.email}</Text>
+                  <MobileUiText style={themedStyles.caption}>확인 링크는 현재 Web 확인 화면으로 열립니다. 이메일 확인을 마친 뒤 앱으로 돌아와 비밀번호를 다시 입력해 주세요.</MobileUiText>
+                  <TextInput testID="signup-verification-password" accessibilityLabel={t('비밀번호')} autoCapitalize="none" autoCorrect={false} editable={!pending} onChangeText={setVerificationPassword} onSubmitEditing={()=>onCompleteSignUp(verificationPassword)} placeholder={t('비밀번호 다시 입력')} placeholderTextColor={mobileColors.muted} secureTextEntry style={themedStyles.authInput} value={verificationPassword}/>
+                  {errorMessage !== null ? <Text style={themedStyles.error}>{localizeMobileMemberAuthCopyV1(errorMessage, locale)}</Text> : null}
+                  <Pressable accessibilityRole="button" testID="signup-complete" disabled={pending || verificationPassword.length===0} onPress={()=>onCompleteSignUp(verificationPassword)} style={[themedStyles.primaryAction,(pending||verificationPassword.length===0)&&themedStyles.disabledAction]}>
+                    <Text style={themedStyles.primaryActionText}>{t(pending ? '처리 중…' : '가입 완료 후 이어가기')}</Text>
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+    </>
   );
 }
 
@@ -310,8 +341,6 @@ export function MyBirthCard({
   const themedStyles = useMobileThemedStyles(styles);
   return (
     <View style={themedStyles.card}>
-      <Text style={themedStyles.kicker}>TODAY</Text>
-      <MobileUiText style={themedStyles.sectionTitle}>오늘의 나</MobileUiText>
       <View style={themedStyles.birthGrid}>
         <View style={themedStyles.birthFact}>
           <MobileUiText style={themedStyles.factLabel}>생년월일</MobileUiText>
@@ -334,7 +363,6 @@ export function MyBirthCard({
         <MobileUiText style={themedStyles.primaryActionText}>내 사주 보기 →</MobileUiText>
       </Pressable>
       {canEdit&&<Pressable accessibilityRole="button" style={themedStyles.pendingAction} onPress={()=>router.push({pathname:"/birth",params:{edit:"1"}})}><MobileUiText style={themedStyles.pendingText}>출생 정보 수정</MobileUiText></Pressable>}
-      <Text style={themedStyles.caption}>{birth.revisionLabel}</Text>
     </View>
   );
 }
@@ -343,8 +371,6 @@ export function MyBirthEmptyCard() {
   const themedStyles = useMobileThemedStyles(styles);
   return (
     <View style={themedStyles.card}>
-      <Text style={themedStyles.kicker}>TODAY</Text>
-      <MobileUiText style={themedStyles.sectionTitle}>오늘의 나</MobileUiText>
       <MobileUiText style={themedStyles.body}>저장된 본인 출생정보가 없습니다.</MobileUiText>
       <Pressable
         accessibilityRole="button"
@@ -400,83 +426,32 @@ const localeChoices = [
 ] as const;
 
 function MyLocaleSelector() {
-  const themedStyles = useMobileThemedStyles(styles);
+  const st = useMobileThemedStyles(styles);
   const { locale, setLocale, t } = useMobileUiLocale();
   const { colors } = useMobileTheme();
-  return (
-    <View style={themedStyles.localeSection}>
-      <Text style={[themedStyles.settingTitle, { color: colors.ink }]}>{t('언어 선택')}</Text>
-      <View style={themedStyles.localeChoices}>
-        {localeChoices.map((choice) => {
-          const selected = locale === choice.value;
-          return (
-            <Pressable
-              key={choice.value}
-              testID={`ui-locale-${choice.value}`}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={choice.label}
-              onPress={() => setLocale(choice.value)}
-              style={[
-                themedStyles.localeChoice,
-                {
-                  backgroundColor: selected ? colors.navy : colors.surface,
-                  borderColor: selected ? colors.navy : colors.border,
-                },
-              ]}
-            >
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} style={{ color: selected ? colors.canvas : colors.ink, fontSize: 14, fontWeight: '700', flexShrink:1 }}>
-                {choice.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Text style={themedStyles.caption}>
-        {locale === 'ja-JP'
-          ? '画面の固定ラベルのみを翻訳します。会話・個人情報・公式鑑定は変更しません。'
-          : locale === 'zh-TW'
-            ? '只翻譯介面的固定文字，不改動對話、個人資料或正式解讀。'
-            : locale === 'en-US'
-              ? 'Fixed UI text only. Chats, private records and official readings remain unchanged.'
-              : locale === 'zh-CN'
-                ? '仅翻译固定界面文案。聊天、私人记录与正式解读保持原文。'
-                : '화면에 고정된 안내 문구만 번역합니다. 대화·개인정보·공식 해석은 변경하지 않습니다.'}
-      </Text>
-    </View>
-  );
+  const [open,setOpen]=useState(false);
+  const label=localeChoices.find(choice=>choice.value===locale)?.label??'한국어';
+  return <View>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={st.compactRow}>
+      <Text style={st.settingTitle}>{t('언어 선택')}</Text>
+      <View style={st.inlineChoice}><Text style={st.compactValue}>{label}</Text><Text style={{color:colors.gold,fontSize:16}}>{open?'⌃':'⌄'}</Text></View>
+    </Pressable>
+    {open&&<View style={st.choiceList}>{localeChoices.map(choice=><Pressable key={choice.value} testID={`ui-locale-${choice.value}`} accessibilityRole="radio" accessibilityState={{selected:locale===choice.value}} accessibilityLabel={choice.label} onPress={()=>{setLocale(choice.value);setOpen(false)}} style={st.optionRow}>
+      <Text style={st.compactValue}>{choice.label}</Text><Text style={{color:colors.gold,fontSize:16}}>{locale===choice.value?'✓':''}</Text>
+    </Pressable>)}</View>}
+  </View>;
 }
 
 function MyThemeSelector() {
-  const themedStyles = useMobileThemedStyles(styles);
+  const st = useMobileThemedStyles(styles);
   const { t } = useMobileUiLocale();
   const { theme, setTheme, colors } = useMobileTheme();
-  return (
-    <View style={themedStyles.themeSection}>
-      <MobileUiText style={[themedStyles.settingTitle, { color: colors.ink }]}>화면 테마</MobileUiText>
-      <View style={themedStyles.themeChoices}>
-        {(['light', 'dark'] as const).map((option) => (
-          <Pressable
-            key={option}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: theme === option }}
-            accessibilityLabel={t(option === 'light' ? '라이트 모드' : '다크 모드')}
-            onPress={() => setTheme(option)}
-            style={{
-              flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center',
-              borderWidth: 1, borderRadius: 12,
-              backgroundColor: theme === option ? colors.navy : colors.surface,
-              borderColor: theme === option ? colors.navy : colors.border,
-            }}
-          >
-            <Text style={{ color: theme === option ? colors.canvas : colors.ink, fontWeight: '700' }}>
-              {t(option === 'light' ? '☀ 라이트' : '☾ 다크')}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
+  return <View style={st.compactRow}>
+    <MobileUiText style={st.settingTitle}>화면 테마</MobileUiText>
+    <View style={st.segment}>{(['light','dark'] as const).map(option=><Pressable key={option} accessibilityRole="radio" accessibilityState={{selected:theme===option}} accessibilityLabel={t(option==='light'?'라이트 모드':'다크 모드')} onPress={()=>setTheme(option)} style={[st.segmentOption,theme===option&&{backgroundColor:colors.border}]}>
+      <Text style={{color:colors.ink,fontSize:12,fontWeight:theme===option?'700':'400'}}>{t(option==='light'?'라이트 모드':'다크 모드')}</Text>
+    </Pressable>)}</View>
+  </View>;
 }
 
 export function MySettings() {
@@ -484,33 +459,46 @@ export function MySettings() {
   const { colors } = useMobileTheme();
   const { locale } = useMobileUiLocale();
   const tr=(copy:string)=>syncedMobileCopy(copy,locale);
-  const [displayOpen,setDisplayOpen]=useState(true);
-  const [contactError,setContactError]=useState(false);
-  const contact=()=>{setContactError(false);void Linking.openURL(MOBILE_PRODUCTION_API_ORIGIN_V1+'/contact.html').catch(()=>setContactError(true));};
+  const [displayOpen,setDisplayOpen]=useState(false);
+  const contact=()=>router.push('/contact' as Href);
   return (
     <View style={themedStyles.section}>
       <View style={themedStyles.sectionIntro}>
-        <Text style={themedStyles.kicker}>SETTINGS</Text>
         <Text style={themedStyles.sectionTitle}>{tr('설정')}</Text>
       </View>
       <View style={[themedStyles.settingsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:displayOpen}} onPress={()=>setDisplayOpen(!displayOpen)} style={themedStyles.settingRow}>
-          <View style={{flex:1,gap:4}}><Text style={[themedStyles.settingTitle,{color:colors.ink}]}>{tr('화면 및 언어')}</Text><Text style={themedStyles.caption}>{tr('테마 · 언어 설정')}</Text></View>
+          <Text style={themedStyles.settingTitle}>{tr('화면 및 언어')}</Text>
           <Text style={{color:colors.gold,fontSize:20}}>{displayOpen?'−':'+'}</Text>
         </Pressable>
         {displayOpen&&<><MyThemeSelector /><MyLocaleSelector /></>}
         <Pressable accessibilityRole="button" onPress={contact} style={themedStyles.settingRow}>
-          <View style={{flex:1,gap:4}}><Text style={[themedStyles.settingTitle,{color:colors.ink}]}>{tr('문의')}</Text><Text style={themedStyles.caption}>{tr('관리자에게 문의하기')}</Text></View>
-          <Text style={{color:colors.gold,fontSize:20}}>↗</Text>
+          <Text style={themedStyles.settingTitle}>{tr('문의')}</Text>
+          <Text style={{color:colors.gold,fontSize:20}}>›</Text>
         </Pressable>
-        {contactError&&<Text style={[themedStyles.error,{padding:14}]}>{tr('문의 페이지를 열 수 없습니다.')}</Text>}
       </View>
     </View>
   );
 }
 
+const signupScreenStyles = StyleSheet.create({
+ screen:{flex:1,backgroundColor:mobileColors.canvas},
+ content:{paddingHorizontal:24,paddingTop:18,paddingBottom:40,gap:18},
+ back:{alignSelf:'flex-start',paddingVertical:9,paddingRight:16},
+ backText:{fontSize:15,fontWeight:'700',color:mobileColors.navy},
+ title:{fontSize:31,lineHeight:42,color:mobileColors.ink,fontWeight:'700',marginTop:9},
+ field:{gap:7},
+ recoveryRow:{flexDirection:'row',justifyContent:'center',gap:18,flexWrap:'wrap'},
+ recoveryAction:{minHeight:40,justifyContent:'center',paddingHorizontal:6},
+ recoveryText:{fontSize:13,fontWeight:'700',color:mobileColors.muted},
+ label:{fontSize:14,fontWeight:'700',color:mobileColors.ink},
+});
+
 const styles = StyleSheet.create({
-  section: { gap: 12 },
+  section: { gap: 10 },
+  accountSummary:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:mobileColors.border,paddingVertical:15},
+  accountIdentity:{flex:1,gap:5},accountEmail:{color:mobileColors.ink,fontSize:16,fontWeight:'600'},accountLogout:{minHeight:44,paddingHorizontal:6,justifyContent:'center'},
+  compactRow:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:15,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:mobileColors.border},inlineChoice:{flexDirection:'row',alignItems:'center',gap:8},compactValue:{color:mobileColors.muted,fontSize:14},choiceList:{paddingHorizontal:15},optionRow:{minHeight:44,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:mobileColors.border},segment:{flexDirection:'row',borderWidth:StyleSheet.hairlineWidth,borderColor:mobileColors.border,borderRadius:6,padding:2,gap:2},segmentOption:{minHeight:32,paddingHorizontal:8,justifyContent:'center',borderRadius:4},
   sectionIntro: { gap: 6 },
   card: {
     borderWidth: 1,
@@ -569,6 +557,9 @@ const styles = StyleSheet.create({
   },
   secondaryActionText: { color: mobileColors.navy, fontSize: 14, fontWeight: '800' },
   socialActions: { gap: 8 },
+  recentLoginOutline: {borderColor:'#C69B63',borderWidth:2},
+  recentLoginBadge: {position:'absolute',right:8,top:-8,borderRadius:6,backgroundColor:'#F6E5C4',borderWidth:1,borderColor:'#C69B63',paddingHorizontal:7,paddingVertical:1,maxWidth:'45%',zIndex:1},
+  recentLoginBadgeText: {fontSize:10,fontWeight:'700',lineHeight:14,color:'#563A22'},
   socialAction: {
     minHeight: 48,
     alignItems: 'center',
@@ -634,12 +625,12 @@ const styles = StyleSheet.create({
   settingsCard: {
     borderWidth: 1,
     borderColor: mobileColors.border,
-    borderRadius: 20,
+    borderRadius: 9,
     backgroundColor: mobileColors.surface,
     overflow: 'hidden',
   },
   settingRow: {
-    minHeight: 57,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

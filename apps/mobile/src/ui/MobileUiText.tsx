@@ -1,6 +1,7 @@
 import { Text, type TextProps } from 'react-native';
 
 import { localizeMobileLiteralText } from './mobile-ui-copy.js';
+import {syncedMobileCopy} from './mobile-synced-copy';
 import { useMobileUiLocale } from './mobile-ui-locale.js';
 
 /**
@@ -11,7 +12,7 @@ export function MobileUiText({ children, ...props }: TextProps) {
   const { locale } = useMobileUiLocale();
   return (
     <Text {...props}>
-      {typeof children === 'string' ? localizeMobileLiteralText(children, locale) : children}
+      {typeof children === 'string' ? (syncedMobileCopy(children.trim(), locale) === children.trim() ? localizeMobileLiteralText(children, locale) : children.replace(children.trim(), syncedMobileCopy(children.trim(), locale))) : children}
     </Text>
   );
 }

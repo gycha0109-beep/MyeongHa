@@ -15,6 +15,8 @@ export interface MobileSajuPillarViewV1 {
   readonly branchHanja: string;
   readonly stemHangul: string;
   readonly branchHangul: string;
+  readonly stemElement: SajuElementV1 | null;
+  readonly branchElement: SajuElementV1 | null;
 }
 
 export interface MobileSajuElementBalanceV1 {
@@ -79,6 +81,8 @@ function pillarView(
     branchHanja: value?.branch.hanja ?? '—',
     stemHangul: value?.stem.value ?? '',
     branchHangul: value?.branch.value ?? '',
+    stemElement: value?.stem.element ?? null,
+    branchElement: value?.branch.element ?? null,
   });
 }
 

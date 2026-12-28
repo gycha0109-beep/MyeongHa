@@ -10,6 +10,8 @@ import {
   readMobilePaidReaderChatMessageV1,
   type MobilePaidReaderDeliveryReceiptV1,
 } from '@/features/chat/mobile-paid-reader-delivery-service';
+import {useMobileUiLocale} from '@/ui/mobile-ui-locale';
+import {syncedMobileCopy} from '@/ui/mobile-synced-copy';
 import { mobileColors } from '@/ui/mobile-colors';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -35,6 +37,7 @@ export function MobilePaidReaderChatRevealV1({
   threadId: string;
   safeMessageId: string;
 }) {
+  const {locale}=useMobileUiLocale();const tr=(s:string)=>syncedMobileCopy(s,locale);
   const [body, setBody] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
@@ -197,34 +200,34 @@ export function MobilePaidReaderChatRevealV1({
     <View style={styles.container}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={body === null ? '구매권 확인 후 유료 해설 열기' : '유료 해설 닫기'}
+        accessibilityLabel={tr(body === null ? '구매권 확인 후 유료 해설 열기' : '유료 해설 닫기')}
         accessibilityState={{ disabled: loading, expanded: body !== null }}
         disabled={loading}
         onPress={() => { void toggle(); }}
         style={[styles.button, loading && styles.disabled]}
       >
         <Text style={styles.buttonText}>
-          {body !== null ? '해설 닫기' : loading ? '구매권 확인 중…' : '구매권 확인 후 해설 열기'}
+          {tr(body !== null ? '해설 닫기' : loading ? '구매권 확인 중…' : '구매권 확인 후 해설 열기')}
         </Text>
       </Pressable>
       {status.length > 0 && (
-        <Text accessibilityRole="text" style={styles.status}>{status}</Text>
+        <Text accessibilityRole="text" style={styles.status}>{tr(status)}</Text>
       )}
       {body !== null && (
         <View style={styles.revealArea}>
           <Text
-            accessibilityLabel="현재 구매권으로 확인된 사주 해설"
+            accessibilityLabel={tr('현재 구매권으로 확인된 사주 해설')}
             onLayout={acknowledgeAfterLayout}
             style={styles.body}
           >{body}</Text>
           {ackFailed && pendingReceipt.current !== null && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="기기 수신 확인 다시 시도하기"
+              accessibilityLabel={tr('기기 수신 확인 다시 시도하기')}
               onPress={retryAcknowledgement}
               style={styles.retryAction}
             >
-              <Text style={styles.retryText}>수신 확인 재시도</Text>
+              <Text style={styles.retryText}>{tr('수신 확인 재시도')}</Text>
             </Pressable>
           )}
         </View>

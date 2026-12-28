@@ -115,7 +115,7 @@ function ValidChatThread({ threadId }: { threadId: string }) {
   );
 }
 
-export default function ChatThreadScreen() { return <Redirect href="/narrative" />; }
+export default function ChatThreadScreen() { return <Redirect href="/chat" />; }
 
 export function HeldChatThreadScreen() {
   const styles = useMobileThemedStyles(staticStyles);

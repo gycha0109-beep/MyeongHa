@@ -18,9 +18,13 @@ import {
 } from 'react-native';
 
 import { saveAndOpenReadingPdf } from '@/features/narrative/narrative-pdf-storage';
+import {localPreviewPdfBytes} from '@/features/records/local-preview-pdf';
+import { MobileReportChapterSidebar, useMobileReportChapterNavigation } from '@/features/records/MobileReportChapterNavigation';
+import { MobilePremiumReportContent, MobileReportSidebarIdentity } from '@/features/records/MobilePremiumReportContent';
 import { MobileOfficialReadingReaderEntry } from '@/features/reading/MobileOfficialReadingReaderEntry';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { mobileRecordsServiceV1 } from '@/features/records/native-mobile-records-service';
+import { LOCAL_REPORT_PREVIEW_ENABLED, LOCAL_REPORT_PREVIEW_ID, LOCAL_REPORT_PREVIEW_RECORD,LOCAL_REPORT_PREVIEW_DEEP_ID,LOCAL_REPORT_PREVIEW_DEEP_RECORD,LOCAL_REPORT_PREVIEW_DOYUN_ID,LOCAL_REPORT_PREVIEW_DOYUN_RECORD,isLocalReportPreview } from '@/features/records/local-report-preview';
 import {
   formatRecordDateV1,
   readingReaderLabelV1,
@@ -91,6 +95,9 @@ export default function OfficialReadingDetailScreen() {
   const params = useLocalSearchParams<{ readingId?: string | string[] }>();
   const readingId = typeof params.readingId === 'string' ? params.readingId : '';
   const [state, setState] = useState<DetailStateV1>({ kind: 'loading' });
+  const reportScroll = useRef<ScrollView>(null);
+  const chapterNavigation = useMobileReportChapterNavigation(reportScroll);
+  const [readerInfoOpen,setReaderInfoOpen]=useState(false);
   const focused = useRef(false);
   const requestEpoch = useRef(0);
   const credentialEpoch=useRef(0),pdfOperation=useRef(false);
@@ -100,6 +107,7 @@ export default function OfficialReadingDetailScreen() {
     const epoch = ++requestEpoch.current;
     setState(Object.freeze({ kind: 'loading' as const }));
     try {
+      if(isLocalReportPreview(readingId)){if(focused.current&&epoch===requestEpoch.current)setState({kind:'ready',record:readingId===LOCAL_REPORT_PREVIEW_DEEP_ID?LOCAL_REPORT_PREVIEW_DEEP_RECORD:readingId===LOCAL_REPORT_PREVIEW_DOYUN_ID?LOCAL_REPORT_PREVIEW_DOYUN_RECORD:LOCAL_REPORT_PREVIEW_RECORD});return;}
       const record = await mobileRecordsServiceV1.readOfficialReading(readingId);
       let retention:TemporalReadingRetentionV1|undefined;
       if(record.approvedComponent==='year'||record.approvedComponent==='month'){
@@ -163,9 +171,10 @@ export default function OfficialReadingDetailScreen() {
     }catch{if(credential===credentialEpoch.current)setPdfNotice('PDF를 저장하지 못했습니다.')}
     finally{pdfOperation.current=false;setPdfBusy(false)}
   };
+  const downloadPreview=async()=>{if(!isLocalReportPreview(readingId)||pdfOperation.current)return;pdfOperation.current=true;setPdfBusy(true);setPdfNotice('');try{await saveAndOpenReadingPdf(localPreviewPdfBytes(readingId),'myeongha-preview-'+readingId.slice(0,4),()=>setPdfNotice('PDF를 저장했습니다.'))}catch{setPdfNotice('PDF를 저장하지 못했습니다.')}finally{pdfOperation.current=false;setPdfBusy(false)}};
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}
+      <ScrollView ref={reportScroll} onScroll={chapterNavigation.onScroll} scrollEventThrottle={32} contentContainerStyle={styles.content}
         refreshControl={(
           <RefreshControl
             refreshing={refreshing}
@@ -209,86 +218,34 @@ export default function OfficialReadingDetailScreen() {
         {state.kind === 'expired' ? <View testID='official-temporal-expired' style={styles.stateCard}><MobileUiText>온라인 보관기간이 만료되었습니다. 이미 내려받은 PDF는 계속 소장할 수 있습니다.</MobileUiText></View>:null}
         {state.kind === 'ready' ? (
           <>
-            <View testID="official-reading-ready" style={styles.headerCard}>
-              <Text style={styles.eyebrow}>OFFICIAL READING ARCHIVE</Text>
-              <Text style={styles.title}>{approvedReadingTitleV1(state.record.sajuDomain,state.record.approvedComponent,locale) ?? t(readingTitleV1(state.record.sajuDomain))}</Text>
-              <Text style={styles.meta}>
-                {formatRecordDateV1(state.record.completedAt, locale)} · {readingReaderLabelV1(state.record.readerCharacterIds, locale)}
-              </Text>
-              <MobileUiText style={styles.authority}>
-                기록 · 당시 저장된 공식 사주 풀이를 그대로 다시 읽고 있습니다.
-              </MobileUiText>
-            </View>
+            <MobilePremiumReportContent
+              title={readingId===LOCAL_REPORT_PREVIEW_DEEP_ID?t('이직 · 커리어 변화'):readingId===LOCAL_REPORT_PREVIEW_DOYUN_ID?t('인간관계운'):approvedReadingTitleV1(state.record.sajuDomain,state.record.approvedComponent,locale) ?? t(readingTitleV1(state.record.sajuDomain))}
+              domain={String(state.record.approvedComponent??state.record.sajuDomain)}
+              characterKey={state.record.readerCharacterIds.length===1?state.record.readerCharacterIds[0]:undefined}
+              date={formatRecordDateV1(state.record.completedAt,locale)}
+              preview={isLocalReportPreview(readingId)}
+              testID="official-reading-ready" navigation={chapterNavigation}
+              chapters={state.record.display.steps.map((step,index)=>({id:String(index),title:isLocalReportPreview(readingId)?t(step.title):step.title,paragraphs:[step.primary,...step.supporting].map(v=>isLocalReportPreview(readingId)?t(v):v),...(step.structure.length?{basis:step.structure.map(v=>isLocalReportPreview(readingId)?t(v):v).join('\n\n')}:{})}))}
+              notices={state.record.display.notices.map(v=>isLocalReportPreview(readingId)?t(v):v)}
 
-            {state.retention?<View style={styles.stateCard}><Text>{state.retention.expiresAt?'온라인 열람 기한: '+formatRecordDateV1(state.retention.expiresAt,locale):'기존 구매 조건 유지'}</Text>{state.retention.notices.length>0?<MobileUiText>만료 안내: PDF를 미리 저장해 주세요.</MobileUiText>:null}<Pressable testID="official-temporal-download" accessibilityRole="button" disabled={pdfBusy} onPress={()=>void download(state.retention!)} style={styles.retryButton}><MobileUiText style={styles.retryText}>무료 PDF 다운로드</MobileUiText></Pressable></View>:null}
-            <View style={styles.readerCard}>
-              <MobileUiText style={styles.readerCardTitle}>이 공식 Reading과 Reader</MobileUiText>
-              <Text style={styles.readerCardText}>
-                {state.record.readerCharacterIds.length > 0
-                  ? formatMobileUiCopy('공식 기록에 연결된 Reader 정보: {count}명', { count: String(state.record.readerCharacterIds.length) }, locale)
-                  : t('이 공식 기록에 연결된 Reader 정보가 없습니다.')}
-              </Text>
-              <MobileUiText style={styles.readerCardText}>
-                Reader 연결 정보는 해설 구매·열람 권한 또는 해설 완료의 증명이 아닙니다.
-                Reader별 해설 다시 보기와 후속 대화는 별도의 서버 권한·기록 계약이 승인된 뒤 제공됩니다.
-              </MobileUiText>
-            </View>
-
-            {state.record.display.notices.length > 0 ? (
-              <View style={styles.noticeCard}>
-                <MobileUiText style={styles.noticeTitle}>읽기 범위 안내</MobileUiText>
-                {state.record.display.notices.map((notice, index) => (
-                  <Text key={`${String(index)}:${notice}`} style={styles.noticeText}>
-                    {notice}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-
-            {state.record.display.steps.map((step, index) => (
-              <View key={`${String(index)}:${step.title}`} style={styles.readingCard}>
-                <Text style={styles.stepIndex}>{formatMobileUiCopy('읽기 {index}', { index: String(index + 1) }, locale)}</Text>
-                <Text accessibilityRole="header" style={styles.stepTitle}>{step.title}</Text>
-                <Text style={styles.primaryText}>{step.primary}</Text>
-
-                {step.structure.length > 0 ? (
-                  <View style={styles.supportBlock}>
-                    <MobileUiText style={styles.supportTitle}>이 해석의 사주 근거</MobileUiText>
-                    {step.structure.map((text, itemIndex) => (
-                      <Text key={`structure:${String(itemIndex)}:${text}`} style={styles.supportText}>
-                        {text}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-
-                {step.supporting.length > 0 ? (
-                  <View style={styles.supportBlock}>
-                    <MobileUiText style={styles.supportTitle}>함께 볼 포인트</MobileUiText>
-                    {step.supporting.map((text, itemIndex) => (
-                      <Text key={`support:${String(itemIndex)}:${text}`} style={styles.supportText}>
-                        {text}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            ))}
-
-            <MobileOfficialReadingReaderEntry record={state.record} />
+            >
+              {!isLocalReportPreview(readingId)&&<View style={{paddingHorizontal:14,paddingTop:12}}><Pressable accessibilityRole="button" accessibilityState={{expanded:readerInfoOpen}} onPress={()=>setReaderInfoOpen(v=>!v)} style={styles.retryButton}><MobileUiText style={styles.retryText}>인물 소개</MobileUiText></Pressable>{readerInfoOpen&&<MobileOfficialReadingReaderEntry record={state.record} />}</View>}
+            </MobilePremiumReportContent>
           </>
         ) : null}
       </ScrollView>
+      {state.kind==='ready' && <MobileReportChapterSidebar navigation={chapterNavigation} identity={<MobileReportSidebarIdentity title={readingId===LOCAL_REPORT_PREVIEW_DEEP_ID?t('이직 · 커리어 변화'):readingId===LOCAL_REPORT_PREVIEW_DOYUN_ID?t('인간관계운'):approvedReadingTitleV1(state.record.sajuDomain,state.record.approvedComponent,locale) ?? t(readingTitleV1(state.record.sajuDomain))} characterKey={state.record.readerCharacterIds.length===1?state.record.readerCharacterIds[0]:undefined} date={formatRecordDateV1(state.record.completedAt,locale)} preview={isLocalReportPreview(readingId)} actions={state.retention?<View style={{gap:7}}><Text style={styles.meta}>{state.retention.expiresAt?t('온라인 열람 기한:')+' '+formatRecordDateV1(state.retention.expiresAt,locale):t('기존 구매 조건 유지')}</Text>{state.retention.notices.length>0?<MobileUiText style={styles.muted}>만료 안내: PDF를 미리 저장해 주세요.</MobileUiText>:null}<Pressable testID="official-temporal-download" accessibilityRole="button" disabled={pdfBusy} onPress={()=>void download(state.retention!)} style={styles.retryButton}><MobileUiText style={styles.retryText}>무료 PDF 다운로드</MobileUiText></Pressable></View>:isLocalReportPreview(readingId)?<Pressable testID="preview-pdf-download" accessibilityRole="button" accessibilityState={{disabled:pdfBusy}} disabled={pdfBusy} onPress={()=>{chapterNavigation.setOpen(false);void downloadPreview()}} style={styles.retryButton}><MobileUiText style={styles.retryText}>PDF 다운로드</MobileUiText></Pressable>:null}/>} />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: mobileColors.canvas },
-  content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 36, gap: 12 },
-  backButton: { alignSelf: 'flex-start', paddingVertical: 8 },
+  content: { paddingTop: 14, paddingBottom: 24, gap: 5 },
+  backButton: { alignSelf: 'flex-start', marginHorizontal: 14, paddingVertical: 8 },
   backText: { color: mobileColors.navy, fontSize: 14, fontWeight: '800' },
   stateCard: {
+    marginHorizontal: 14,
     borderWidth: 1,
     borderColor: mobileColors.border,
     borderRadius: 18,

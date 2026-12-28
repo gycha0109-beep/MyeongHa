@@ -1,6 +1,21 @@
 import {SAJU_EDITORIAL_COPY_V1} from '../../../web/ui-i18n-saju-editorial-copy-v1.js';
 import {translateMobileUiCopy,type MobileUiLocale} from './mobile-ui-copy.js';
 const copy:Record<string,readonly [string,string,string,string]>={
+ "아이디 찾기":["Find account", "アカウントを探す", "找回账号", "找回帳號"],
+ "비밀번호 찾기":["Reset password", "パスワードを再設定", "重置密码", "重設密碼"],
+ "계정 복구 화면을 열지 못했습니다.":["Could not open account recovery.", "アカウント復旧画面を開けませんでした。", "无法打开账号恢复页面。", "無法開啟帳號復原頁面。"],
+
+ "회원가입":["Create an account", "新規登録", "注册账号", "註冊帳號"],
+ "가입할 이메일과 비밀번호를 입력해 주세요.":["Enter the email and password you want to use.", "登録するメールアドレスとパスワードを入力してください。", "请输入注册邮箱和密码。", "請輸入註冊電郵和密碼。"],
+ "비밀번호 확인":["Confirm password", "パスワード確認", "确认密码", "確認密碼"],
+ "이메일 주소를 확인해 주세요.":["Enter a valid email address.", "メールアドレスを確認してください。", "请输入有效的邮箱地址。", "請輸入有效的電郵地址。"],
+ "비밀번호를 입력해 주세요.":["Enter your password.", "パスワードを入力してください。", "请输入密码。", "請輸入密碼。"],
+ "비밀번호가 일치하지 않습니다.":["Passwords do not match.", "パスワードが一致しません。", "两次输入的密码不一致。", "兩次輸入的密碼不一致。"],
+ "이메일 인증":["Verify your email", "メール認証", "邮箱验证", "電郵驗證"],
+ "로그인 화면으로":["Back to sign in", "ログイン画面へ", "返回登录", "返回登入"],
+ "입력한 이메일로 인증 메일을 보냅니다.":["We'll send a verification email to this address.", "入力したアドレスに確認メールを送ります。", "我们会向该邮箱发送验证邮件。", "我們會向該電郵地址發送驗證郵件。"],
+ "가입하기":["Create account", "登録する", "注册", "註冊"],
+
  "이미 발급받은 해설서는 보관함에서 확인하세요.":["Find your issued reports in the reading library.","発行済みの鑑定書はライブラリでご確認ください。","已签发的解读报告可在收藏夹中查看。","已簽發的解讀報告可在收藏夾中查看。"],
  "마이페이지":["My page", "マイページ", "我的页面", "我的頁面"],
  "내 계정과 이용 정보를 관리합니다.":["Manage your account and service information.", "アカウントと利用情報を管理します。", "管理您的账户及服务信息。", "管理您的帳戶及服務資訊。"],
