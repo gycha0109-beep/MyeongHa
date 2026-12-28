@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { findReaderPresentation } from '../../reader-presentation-catalog.js';
 import { resolveCharacterDisplayNameV1 } from '../../character-display-locale.js';
 import { getUiLocale } from '../../ui-i18n.js';
-import { SAJU_EDITORIAL_PRODUCTS_V2, SAJU_EDITORIAL_BASE_PRICE_KRW_V2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
+import { SAJU_EDITORIAL_PRODUCTS_V2 } from '../../../../packages/domain/src/saju-editorial-products-v2.js';
 import { editorialProductPresentation } from '../reading/editorial-product-presentation.js';
 import { readingProductHref } from '../reading/reading-product-routes.js';
 import { DailyZodiac, dailyZodiacUiV1 } from './DailyZodiac.js';
@@ -48,7 +48,6 @@ export function HomePage() {
           </div>
           <div className="mhx-section-actions">
             <span className="mhx-sale-status">판매 준비 중</span>
-            <span className="mhx-gallery-price"><small>분야별 해설</small> {SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString('ko-KR')}원</span>
             <a className="mhx-all-link" href="reading.html#saju-design-products-title">전체 해설 보기 <span aria-hidden="true">→</span></a>
           </div>
         </div>

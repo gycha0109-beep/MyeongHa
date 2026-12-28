@@ -38,7 +38,9 @@ describe('Web Golden Master', () => {
 
     expect(page).toContain("SAJU_EDITORIAL_PRODUCTS_V2.filter(product => product.kind === 'base')");
     expect(page).toContain('const id = product.id');
-    expect(page).toContain('SAJU_EDITORIAL_BASE_PRICE_KRW_V2.toLocaleString');
+    expect(page).not.toContain('mhx-gallery-price');
+    expect(page).not.toContain('SAJU_EDITORIAL_BASE_PRICE_KRW_V2');
+    expect(page).toContain('mhx-sale-status');
     expect(page).toContain('bindHomeCarousel(topics.current)');
     expect(page).toContain('<span className="mhx-hero-heading-line">요즘, 무엇이 가장</span>');
     expect(page).toContain('<em className="mhx-hero-heading-line">궁금하세요?</em>');
@@ -136,7 +138,7 @@ describe('Web Golden Master', () => {
       readWebFile('product.css'),
     ]);
 
-    expect(product).toMatch(/\.mobile-bottom-nav\s*\{[\s\S]*?grid-template-columns:\s*repeat\(5, 1fr\);/u);
+    expect(product).toMatch(/\.mobile-bottom-nav\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/u);
     expect(golden).toMatch(/@media \(max-width: 767px\) \{\s*body\.gm-page \.mobile-bottom-nav \{ display: grid; \}/u);
     expect(golden).not.toContain('body.gm-page .mobile-bottom-nav { display: flex; }');
   });
