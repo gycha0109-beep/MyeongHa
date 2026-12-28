@@ -70,7 +70,6 @@ export function HomePage() {
                   <h3>{product.title}</h3>
                   <p>{presentation.copy}</p>
                 </div>
-                <span className="mhx-topic-arrow" aria-hidden="true">↗</span>
               </a>
             );
           })}
