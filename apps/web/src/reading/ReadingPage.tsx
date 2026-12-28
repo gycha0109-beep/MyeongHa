@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { BirthTimeFields, BirthPrivacyConsent } from '../birth/BirthInputFields.js';
+import { BirthTimeFields, BirthPrivacyConsent, BirthDatePicker, BirthSexFields } from '../birth/BirthInputFields.js';
 import { initializeSajuHub } from '../../saju-hub.js';
 import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
@@ -22,6 +22,7 @@ const symbolByOfferId: Readonly<Record<string, string>> = Object.freeze({
 
 export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedSajuCheckoutPanelPorts } = {}) {
   const [chartExpanded, setChartExpanded] = useState(false);
+  const [birthSelection,setBirthSelection]=useState<{date:string;kind:'solar'|'lunar';leap:boolean}>({date:'',kind:'solar',leap:false});
   const [chartTab, setChartTab] = useState<'pillars' | 'elements'>('pillars');
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
   const [checkoutSelection, setCheckoutSelection] = useState<{ offerId: ApprovedSajuOfferV1['id']; sequence: number } | null>(null);
@@ -60,16 +61,17 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
 
           <form className="saju-birth-form" id="saju-birth-form" noValidate>
             <div className="saju-form-grid">
-              <label className="saju-field">
+              <div className="saju-field">
                 <span>생년월일</span>
-                <div className="saju-date-fields" role="group" aria-label="생년월일">
+                <div className="saju-date-fields mh-hidden-control" aria-hidden="true" role="group" aria-label="생년월일">
                   <input id="saju-birth-year" className="saju-date-part saju-date-year" type="text" inputMode="numeric" autoComplete="bday-year" maxLength={4} pattern="[0-9]{4}" placeholder="YYYY" aria-label="출생 연도" required />
                   <span className="saju-date-separator" aria-hidden="true">.</span>
                   <input id="saju-birth-month" className="saju-date-part" type="text" inputMode="numeric" autoComplete="bday-month" maxLength={2} pattern="[0-9]{1,2}" placeholder="MM" aria-label="출생 월" required />
                   <span className="saju-date-separator" aria-hidden="true">.</span>
                   <input id="saju-birth-day" className="saju-date-part" type="text" inputMode="numeric" autoComplete="bday-day" maxLength={2} pattern="[0-9]{1,2}" placeholder="DD" aria-label="출생 일" required />
                 </div>
-              </label>
+              <BirthDatePicker calendar={()=>document.querySelector<HTMLInputElement>('input[name="saju-calendar"]:checked')?.value==='lunar'?'lunar':'solar'} displayValue={birthSelection.date} displayCalendar={birthSelection.kind} displayLeap={birthSelection.leap} readLeap={()=>Boolean(document.querySelector<HTMLInputElement>('#saju-leap-month')?.checked)} readValue={()=>['year','month','day'].map(part=>(document.getElementById('saju-birth-'+part) as HTMLInputElement).value).join('-')} onSelect={(date,kind,leap)=>{document.querySelector<HTMLInputElement>('input[name="saju-calendar"][value="'+kind+'"]')?.click();const leapInput=document.querySelector<HTMLInputElement>('#saju-leap-month');if(leapInput)leapInput.checked=leap;setBirthSelection({date,kind,leap});const parts=date.split('-');['year','month','day'].forEach((part,i)=>{(document.getElementById('saju-birth-'+part) as HTMLInputElement).value=parts[i]!;});document.getElementById('saju-birth-day')?.dispatchEvent(new Event('input',{bubbles:true}));}} />
+              </div>
               <label className="saju-field">
                 <span>출생시간</span>
                 <BirthTimeFields prefix="saju-birth-time" />
@@ -78,21 +80,17 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
 
             <div className="saju-form-options">
               <label><input id="saju-time-unknown" type="checkbox" /> 출생시간을 모릅니다</label>
-              <div className="saju-calendar-options" role="group" aria-label="달력 기준">
+              <div className="saju-calendar-options mh-hidden-control" aria-hidden="true" role="group" aria-label="달력 기준">
                 <label><input type="radio" name="saju-calendar" value="solar" defaultChecked /> 양력</label>
                 <label><input type="radio" name="saju-calendar" value="lunar" /> 음력</label>
                 <label id="saju-leap-wrap" hidden><input id="saju-leap-month" type="checkbox" /> 윤달</label>
               </div>
             </div>
 
-            <label className="saju-field saju-field-select">
+            <div className="saju-field saju-field-select">
               <span>성별 입력</span>
-              <select id="saju-birth-sex" required defaultValue="">
-                <option value="" disabled hidden>성별 입력</option>
-                <option value="male">남성</option>
-                <option value="female">여성</option>
-              </select>
-            </label>
+              <BirthSexFields id="saju-birth-sex" name="saju-birth-sex" />
+            </div>
 
             <BirthPrivacyConsent id="saju-birth-privacy-consent" />
             <div className="saju-form-error" id="saju-form-error" hidden role="alert" />
