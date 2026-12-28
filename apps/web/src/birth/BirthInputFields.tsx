@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { getUiLocale } from '../../ui-i18n.js';
 import { birthInputCopy, birthTimeParts, birthDateIssue, birthTimeCanonical } from '../../birth-input.js';
@@ -30,8 +30,15 @@ function usePickerText(){
 function PickerDialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
  const dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const el=dialog.current;const previous=document.activeElement as HTMLElement|null;el?.showModal();return()=>{el?.close();previous?.focus();};},[]);
- return createPortal(<dialog ref={dialog} className="mh-birth-picker" aria-label={title} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget)close();}} data-ui-react-owned><div className="mh-birth-picker-inner"><h2>{title}</h2>{children}</div></dialog>,document.body);
+ return createPortal(<dialog ref={dialog} className="mh-birth-picker" aria-label={title} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget)close();}} data-ui-react-owned><div className="mh-birth-picker-inner"><div className="mh-picker-heading"><h2>{title}</h2></div>{children}</div></dialog>,document.body);
 }
+const motionCopy={
+ 'ko-KR':['이전 달','다음 달','1분 줄이기','1분 늘리기'],
+ 'en-US':['Previous month','Next month','One minute earlier','One minute later'],
+ 'ja-JP':['前の月','次の月','1分戻す','1分進める'],
+ 'zh-TW':['上個月','下個月','減少一分鐘','增加一分鐘'],
+ 'zh-CN':['上个月','下个月','减少一分钟','增加一分钟'],
+} as const;
 const dateValue=(year:number,month:number,day:number)=>[String(year),String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
 export function BirthDatePicker({calendar,readValue,readLeap=()=>false,onSelect,displayValue='',displayCalendar='solar',displayLeap=false,disabled=false}:{calendar:()=> 'solar'|'lunar';readValue:()=>string;readLeap?:()=>boolean;onSelect:(date:string,kind:'solar'|'lunar',leap:boolean)=>void;displayValue?:string;displayCalendar?:'solar'|'lunar';displayLeap?:boolean;disabled?:boolean}){
  const t=usePickerText();
@@ -43,13 +50,19 @@ export function BirthDatePicker({calendar,readValue,readLeap=()=>false,onSelect,
   const nextYear=validYear?y:now.getFullYear()-30,nextMonth=validMonth?m:1;
   setKind(kind);setLeap(kind==='lunar'&&readLeap());setYear(nextYear);setMonth(nextMonth);setDay(birthDateIssue(String(nextYear),String(nextMonth),String(d),kind)?0:d);setOpen(true);
  }
+ const motion=motionCopy[getUiLocale()]??motionCopy['ko-KR'];
+ function moveMonth(delta:number){
+  const next=new Date(year,month-1+delta,1);
+  const y=next.getFullYear();if(y<1800||y>now.getFullYear())return;
+  setYear(y);setMonth(next.getMonth()+1);setDay(0);
+ }
  const max=kind==='lunar'?30:new Date(year,month,0).getDate();
  const valid=day>0&&!birthDateIssue(String(year),String(month),String(day),kind);
  return <><button className="mh-picker-trigger" type="button" disabled={disabled} onClick={launch}><span aria-hidden="true">▦</span>{displayValue?displayValue+' · '+t[displayCalendar==='lunar'?11:10]+(displayLeap?' · '+t[12]:''):t[0]}</button>{open&&<PickerDialog title={t[2]} close={()=>setOpen(false)}>
   <div className="mh-clock-period">{(['solar','lunar'] as const).map((v,i)=><button type="button" key={v} aria-pressed={kind===v} onClick={()=>{setKind(v);setDay(0);setLeap(false);}}>{t[10+i]}</button>)}</div>
-  <div className="mh-calendar-selects"><label>{t[4]}<select value={year} onChange={e=>{setYear(Number(e.target.value));setDay(0);}}>{Array.from({length:now.getFullYear()-1799},(_,i)=>now.getFullYear()-i).map(y=><option value={y} key={y}>{y}</option>)}</select></label><label>{t[5]}<select value={month} onChange={e=>{setMonth(Number(e.target.value));setDay(0);}}>{Array.from({length:12},(_,i)=>i+1).map(m=><option value={m} key={m}>{m}</option>)}</select></label></div>
+  <div className="mh-calendar-nav"><button type="button" className="mh-picker-nav" aria-label={motion[0]} disabled={year===1800&&month===1} onClick={()=>moveMonth(-1)}>‹</button><div className="mh-calendar-selects"><label>{t[4]}<select value={year} onChange={e=>{setYear(Number(e.target.value));setDay(0);}}>{Array.from({length:now.getFullYear()-1799},(_,i)=>now.getFullYear()-i).map(y=><option value={y} key={y}>{y}</option>)}</select></label><label>{t[5]}<select value={month} onChange={e=>{setMonth(Number(e.target.value));setDay(0);}}>{Array.from({length:12},(_,i)=>i+1).map(m=><option value={m} key={m}>{m}</option>)}</select></label></div><button type="button" className="mh-picker-nav" aria-label={motion[1]} disabled={year===now.getFullYear()&&month===12} onClick={()=>moveMonth(1)}>›</button></div>
   {kind==='solar'&&<div className="mh-calendar-weekdays" aria-hidden="true">{Array.from({length:7},(_,i)=><span key={i}>{new Intl.DateTimeFormat(getUiLocale(),{weekday:'short'}).format(new Date(2024,0,7+i))}</span>)}</div>}
-  <div className="mh-calendar-days">{kind==='solar'&&Array.from({length:new Date(year,month-1,1).getDay()},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:max},(_,i)=>i+1).map(d=><button type="button" key={d} aria-pressed={day===d} disabled={Boolean(birthDateIssue(String(year),String(month),String(d),kind))} onClick={()=>setDay(d)}>{d}</button>)}</div>
+  <div className="mh-calendar-days" data-calendar={kind}>{kind==='solar'&&Array.from({length:new Date(year,month-1,1).getDay()},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:max},(_,i)=>i+1).map(d=><button type="button" key={d} aria-pressed={day===d} disabled={Boolean(birthDateIssue(String(year),String(month),String(d),kind))} onClick={()=>setDay(d)}>{d}</button>)}</div>
   {kind==='lunar'&&<label className="mh-calendar-leap"><input type="checkbox" checked={leap} onChange={e=>setLeap(e.target.checked)}/>{t[12]}</label>}
   <div className="mh-picker-actions"><button type="button" onClick={()=>setOpen(false)}>{t[6]}</button><button type="button" className="mh-picker-confirm" disabled={!valid} onClick={()=>{onSelect(dateValue(year,month,day),kind,kind==='lunar'&&leap);setOpen(false);}}>{t[7]}</button></div>
  </PickerDialog>}</>;
@@ -69,8 +82,18 @@ export function BirthTimeFields({prefix, disabled = false, initialTime = null}: 
  const [isDisabled,setIsDisabled]=useState(disabled),[open,setOpen]=useState(false),[period,setPeriod]=useState(''),[hour,setHour]=useState(''),[minute,setMinute]=useState(''),[minuteMode,setMinuteMode]=useState(false),[display,setDisplay]=useState(initial.period&&initial.hour?{...initial}:null);
  useEffect(()=>{const el=periodRef.current;if(!el)return;const update=()=>{setIsDisabled(el.disabled);if(el.disabled)setOpen(false);};const watcher=new MutationObserver(update);watcher.observe(el,{attributes:true,attributeFilter:['disabled']});update();return()=>watcher.disconnect();},[disabled]);
  const valid=Boolean(birthTimeCanonical(period,hour,minute));
+ const motion=motionCopy[getUiLocale()]??motionCopy['ko-KR'];
  const handAngle=minuteMode?(minute!==''&&/^\d{1,2}$/.test(minute)&&Number(minute)<60?Number(minute)*6:null):(hour?Number(hour)%12*30:null);
- function launch(){if(periodRef.current?.disabled)return;setPeriod(periodRef.current?.value??'');setHour(hourRef.current?.value??'');setMinute(minuteRef.current?.value??'');setMinuteMode(false);setOpen(true);}
+ function launch(){if(periodRef.current?.disabled)return;setPeriod(periodRef.current?.value||'am');setHour(hourRef.current?.value||'12');setMinute(minuteRef.current?.value||'00');setMinuteMode(false);setOpen(true);}
+ function pickDial(e:PointerEvent<HTMLDivElement>){
+  if((e.target as HTMLElement).closest('button')||e.button!==0)return;
+  const rect=e.currentTarget.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
+  if(Math.hypot(x,y)<rect.width*.14)return;
+  const turn=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
+  if(minuteMode)setMinute(String(Math.round(turn*60)%60).padStart(2,'0'));
+  else{setHour(String(Math.round(turn*12)%12||12));setMinuteMode(true);}
+ }
+ function adjustMinute(delta:number){setMinute(String((Number(minute||0)+delta+60)%60).padStart(2,'0'));}
  function apply(){if(!valid||periodRef.current?.disabled||!periodRef.current||!hourRef.current||!minuteRef.current)return;periodRef.current.value=period;hourRef.current.value=hour;minuteRef.current.value=String(Number(minute)).padStart(2,'0');minuteRef.current.setCustomValidity('');setDisplay({period,hour,minute:String(Number(minute)).padStart(2,'0')});setOpen(false);}
  return <div className="mh-birth-time-controls" role="group" data-ui-react-owned>
   <select className="mh-hidden-control" tabIndex={-1} aria-hidden="true" ref={periodRef} id={prefix+'-period'} name="birthPeriod" aria-label={t.period} defaultValue={initial.period} disabled={disabled} required={!disabled}><option value="" disabled>{t.period}</option><option value="am">{t.am}</option><option value="pm">{t.pm}</option></select>
@@ -79,8 +102,22 @@ export function BirthTimeFields({prefix, disabled = false, initialTime = null}: 
   <button type="button" className="mh-picker-trigger mh-time-picker-trigger" disabled={isDisabled} onClick={launch}><span aria-hidden="true">◷</span>{display?(display.period==='am'?t.am:t.pm)+' '+display.hour+':'+display.minute:p[1]}</button>
   {open&&<PickerDialog title={p[3]} close={()=>setOpen(false)}>
    <div className="mh-clock-period">{['am','pm'].map(v=><button type="button" key={v} aria-pressed={period===v} onClick={()=>setPeriod(v)}>{v==='am'?t.am:t.pm}</button>)}</div>
-   <div className="mh-clock-mode"><button type="button" aria-pressed={!minuteMode} onClick={()=>setMinuteMode(false)}>{t.hour} {hour||'--'}</button><button type="button" aria-pressed={minuteMode} onClick={()=>setMinuteMode(true)}>{t.minute} {minute||'--'}</button></div><div className="mh-clock-face" role="group" aria-label={minuteMode?t.minute:t.hour}>{handAngle!==null&&<span className="mh-clock-hand" aria-hidden="true" style={{transform:`rotate(${handAngle}deg)`}}/>}{[12,...Array.from({length:11},(_,i)=>i+1)].map(h=><button key={h} type="button" className={'mh-clock-hour mh-clock-h'+h} aria-pressed={minuteMode?minute!==''&&Number(minute)===(h%12)*5:hour===String(h)} onClick={()=>{if(minuteMode)setMinute(String((h%12)*5).padStart(2,'0'));else{setHour(String(h));setMinuteMode(true);}}}>{minuteMode?String((h%12)*5).padStart(2,'0'):h}</button>)}<span className="mh-clock-center" aria-hidden="true">•</span></div>
-   <label className="mh-clock-minute">{t.minute}<input aria-label={t.minute} inputMode="numeric" maxLength={2} placeholder="00" value={minute} onChange={e=>setMinute(e.target.value)} /></label>
+   <div className="mh-clock-mode">
+    <button type="button" aria-pressed={!minuteMode} onClick={()=>setMinuteMode(false)}><small>{t.hour}</small><strong>{hour||'12'}</strong></button>
+    <span aria-hidden="true">:</span>
+    <button type="button" aria-pressed={minuteMode} onClick={()=>setMinuteMode(true)}><small>{t.minute}</small><strong>{minute.padStart(2,'0')}</strong></button>
+   </div>
+   <div className="mh-clock-face" role="group" aria-label={minuteMode?t.minute:t.hour} onPointerUp={pickDial}>
+    {Array.from({length:60},(_,i)=><span key={'tick'+i} aria-hidden="true" className={'mh-clock-tick'+(i%5===0?' mh-clock-tick-major':'')} style={{transform:`rotate(${i*6}deg)`}}/>)}
+    {handAngle!==null&&<span className="mh-clock-hand" aria-hidden="true" style={{transform:`rotate(${handAngle}deg)`}}/>}
+    {[12,...Array.from({length:11},(_,i)=>i+1)].map(h=>{const a=h*Math.PI/6;return <button key={h} type="button" className={'mh-clock-hour mh-clock-h'+h} style={{left:`${50+Math.sin(a)*38}%`,top:`${50-Math.cos(a)*38}%`}} aria-pressed={minuteMode?minute!==''&&Number(minute)===(h%12)*5:hour===String(h)} onClick={()=>{if(minuteMode)setMinute(String((h%12)*5).padStart(2,'0'));else{setHour(String(h));setMinuteMode(true);}}}>{minuteMode?String((h%12)*5).padStart(2,'0'):h}</button>})}
+    <span className="mh-clock-center" aria-hidden="true"/>
+   </div>
+   {minuteMode&&<div className="mh-clock-minute-step">
+    <button type="button" aria-label={motion[2]} onClick={()=>adjustMinute(-1)}>−</button>
+    <label><input aria-label={t.minute} inputMode="numeric" maxLength={2} placeholder="00" value={minute} onChange={e=>{const v=e.target.value;if(/^(?:[0-5]?[0-9])?$/.test(v))setMinute(v);}} onBlur={()=>{if(minute!=='')setMinute(minute.padStart(2,'0'));}}/><span>{t.minute}</span></label>
+    <button type="button" aria-label={motion[3]} onClick={()=>adjustMinute(1)}>+</button>
+   </div>}
    <div className="mh-picker-actions"><button type="button" onClick={()=>setOpen(false)}>{p[6]}</button><button type="button" className="mh-picker-confirm" disabled={!valid} onClick={apply}>{p[7]}</button></div>
   </PickerDialog>}
  </div>;
