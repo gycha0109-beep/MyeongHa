@@ -230,3 +230,25 @@ body.product-page .editorial-catalog .editorial-detail-copy h2,.editorial-catalo
  .editorial-catalog .editorial-detail-purchase--inline{grid-template-columns:minmax(0,1fr)}
  .editorial-detail-purchase--inline>.saju-existing-checkout>.saju-design-product-test-button{width:100%}
 }
+
+/* Price-free catalog: align the remaining action with the card copy. */
+.editorial-catalog .editorial-card-main{min-height:230px;padding-bottom:65px}
+.editorial-catalog .editorial-independent-grid .editorial-card-main{min-height:170px;padding-bottom:59px}
+.editorial-catalog .saju-editorial-card > .editorial-card-action{left:19px;right:auto;bottom:16px}
+.editorial-catalog .editorial-independent-grid .saju-editorial-card > .editorial-card-action{left:19px;right:auto;bottom:15px}
+@container (max-width:1000px){
+ .editorial-catalog .editorial-card-main{min-height:218px}
+ .editorial-catalog .saju-editorial-card > .editorial-card-action{left:15px;right:auto;bottom:14px}
+ .editorial-catalog .editorial-independent-grid .editorial-card-main{min-height:166px}
+ .editorial-catalog .editorial-independent-grid .saju-editorial-card > .editorial-card-action{left:13px;right:auto;bottom:12px}
+}
+@container(max-width:480px){
+ .editorial-catalog .editorial-card-main{min-height:220px;padding-bottom:70px}
+ .editorial-catalog .saju-editorial-card > .editorial-card-action{left:17px;right:auto;bottom:16px}
+ .editorial-catalog .editorial-independent-grid .editorial-card-main{min-height:158px;padding-bottom:65px}
+ .editorial-catalog .editorial-independent-grid .saju-editorial-card > .editorial-card-action{left:17px;right:auto;bottom:14px}
+}
+@container(max-width:280px){
+ .editorial-catalog .editorial-card-main,.editorial-catalog .editorial-independent-grid .editorial-card-main{padding-bottom:14px;min-height:0}
+ .editorial-catalog .saju-editorial-card > .editorial-card-action,.editorial-catalog .editorial-independent-grid .saju-editorial-card > .editorial-card-action{left:auto;right:auto;bottom:auto}
+}
