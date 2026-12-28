@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getUiLocale } from '../../ui-i18n.js';
 import { birthInputCopy, birthTimeParts, birthDateIssue, birthTimeCanonical } from '../../birth-input.js';
 import { PRODUCT_AUTH_STORAGE_V1, readMemberSession } from '../../product-auth.js';
+import { lunarMonthInfo } from './lunar-calendar.js';
 import './birth-input-fields.css';
 
 function useBirthCopy() {
@@ -54,17 +55,24 @@ export function BirthDatePicker({calendar,readValue,readLeap=()=>false,onSelect,
  function moveMonth(delta:number){
   const next=new Date(year,month-1+delta,1);
   const y=next.getFullYear();if(y<1800||y>now.getFullYear())return;
-  setYear(y);setMonth(next.getMonth()+1);setDay(0);
+  setYear(y);setMonth(next.getMonth()+1);setDay(0);setLeap(false);
  }
- const max=kind==='lunar'?30:new Date(year,month,0).getDate();
- const valid=day>0&&!birthDateIssue(String(year),String(month),String(day),kind);
+ const lunarRegular=kind==='lunar'?lunarMonthInfo(year,month):null;
+ const leapAvailable=kind==='lunar'&&(!lunarRegular||lunarRegular.leapMonth===month);
+ const effectiveLeap=leap&&leapAvailable;
+ const lunarInfo=kind==='lunar'?lunarMonthInfo(year,month,effectiveLeap):null;
+ const leading=kind==='solar'?new Date(year,month-1,1).getDay():lunarInfo?.startWeekday;
+ const max=kind==='lunar'?(lunarInfo?.days??30):new Date(year,month,0).getDate();
+ const todayDay=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
+ const unavailable=(d:number)=>Boolean(birthDateIssue(String(year),String(month),String(d),kind))||Boolean(lunarInfo&&lunarInfo.solarStartDay+d-1>todayDay);
+ const valid=day>0&&day<=max&&!unavailable(day);
  return <><button className="mh-picker-trigger" type="button" disabled={disabled} onClick={launch}><span aria-hidden="true">▦</span>{displayValue?displayValue+' · '+t[displayCalendar==='lunar'?11:10]+(displayLeap?' · '+t[12]:''):t[0]}</button>{open&&<PickerDialog title={t[2]} close={()=>setOpen(false)}>
   <div className="mh-clock-period">{(['solar','lunar'] as const).map((v,i)=><button type="button" key={v} aria-pressed={kind===v} onClick={()=>{setKind(v);setDay(0);setLeap(false);}}>{t[10+i]}</button>)}</div>
-  <div className="mh-calendar-nav"><button type="button" className="mh-picker-nav" aria-label={motion[0]} disabled={year===1800&&month===1} onClick={()=>moveMonth(-1)}>‹</button><div className="mh-calendar-selects"><label>{t[4]}<select value={year} onChange={e=>{setYear(Number(e.target.value));setDay(0);}}>{Array.from({length:now.getFullYear()-1799},(_,i)=>now.getFullYear()-i).map(y=><option value={y} key={y}>{y}</option>)}</select></label><label>{t[5]}<select value={month} onChange={e=>{setMonth(Number(e.target.value));setDay(0);}}>{Array.from({length:12},(_,i)=>i+1).map(m=><option value={m} key={m}>{m}</option>)}</select></label></div><button type="button" className="mh-picker-nav" aria-label={motion[1]} disabled={year===now.getFullYear()&&month===12} onClick={()=>moveMonth(1)}>›</button></div>
-  {kind==='solar'&&<div className="mh-calendar-weekdays" aria-hidden="true">{Array.from({length:7},(_,i)=><span key={i}>{new Intl.DateTimeFormat(getUiLocale(),{weekday:'short'}).format(new Date(2024,0,7+i))}</span>)}</div>}
-  <div className="mh-calendar-days" data-calendar={kind}>{kind==='solar'&&Array.from({length:new Date(year,month-1,1).getDay()},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:max},(_,i)=>i+1).map(d=><button type="button" key={d} aria-pressed={day===d} disabled={Boolean(birthDateIssue(String(year),String(month),String(d),kind))} onClick={()=>setDay(d)}>{d}</button>)}</div>
-  {kind==='lunar'&&<label className="mh-calendar-leap"><input type="checkbox" checked={leap} onChange={e=>setLeap(e.target.checked)}/>{t[12]}</label>}
-  <div className="mh-picker-actions"><button type="button" onClick={()=>setOpen(false)}>{t[6]}</button><button type="button" className="mh-picker-confirm" disabled={!valid} onClick={()=>{onSelect(dateValue(year,month,day),kind,kind==='lunar'&&leap);setOpen(false);}}>{t[7]}</button></div>
+  <div className="mh-calendar-nav"><button type="button" className="mh-picker-nav" aria-label={motion[0]} disabled={year===1800&&month===1} onClick={()=>moveMonth(-1)}>‹</button><div className="mh-calendar-selects"><label>{t[4]}<select value={year} onChange={e=>{setYear(Number(e.target.value));setDay(0);setLeap(false);}}>{Array.from({length:now.getFullYear()-1799},(_,i)=>now.getFullYear()-i).map(y=><option value={y} key={y}>{y}</option>)}</select></label><label>{t[5]}<select value={month} onChange={e=>{setMonth(Number(e.target.value));setDay(0);setLeap(false);}}>{Array.from({length:12},(_,i)=>i+1).map(m=><option value={m} key={m}>{m}</option>)}</select></label></div><button type="button" className="mh-picker-nav" aria-label={motion[1]} disabled={year===now.getFullYear()&&month===12} onClick={()=>moveMonth(1)}>›</button></div>
+  {leading!==undefined&&<div className="mh-calendar-weekdays" aria-hidden="true">{Array.from({length:7},(_,i)=><span key={i}>{new Intl.DateTimeFormat(getUiLocale(),{weekday:'short'}).format(new Date(2024,0,7+i))}</span>)}</div>}
+  <div className="mh-calendar-days" data-calendar={kind}>{leading!==undefined&&Array.from({length:leading},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:max},(_,i)=>i+1).map(d=><button type="button" key={d} aria-pressed={day===d} disabled={unavailable(d)} onClick={()=>setDay(d)}>{d}</button>)}</div>
+  {kind==='lunar'&&<label className="mh-calendar-leap"><input type="checkbox" checked={effectiveLeap} disabled={!leapAvailable} onChange={e=>{setLeap(e.target.checked);setDay(0);}}/>{t[12]}</label>}
+  <div className="mh-picker-actions"><button type="button" onClick={()=>setOpen(false)}>{t[6]}</button><button type="button" className="mh-picker-confirm" disabled={!valid} onClick={()=>{onSelect(dateValue(year,month,day),kind,kind==='lunar'&&effectiveLeap);setOpen(false);}}>{t[7]}</button></div>
  </PickerDialog>}</>;
 }
 export function BirthDateField({id,name,calendar,leap=false,value,onChange,onCalendarChange}:{id:string;name?:string;calendar:'solar'|'lunar';leap?:boolean;value?:string;onChange?:(date:string)=>void;onCalendarChange?:(kind:'solar'|'lunar',leap:boolean)=>void}){
