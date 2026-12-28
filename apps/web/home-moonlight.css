@@ -73,12 +73,11 @@ html[data-theme="dark"] .mhx-topic::after{background:linear-gradient(0deg,#14212
 html[data-theme="dark"] .mhx-reader-name{color:color-mix(in srgb,var(--topic-color) 70%,#fff)}
 body.product-page .mhx-topic-copy h3{font:750 clamp(18px,1.75vw,24px)/1.25 var(--mh-sans,sans-serif);letter-spacing:-.045em;color:var(--topic-ink);margin:0;word-break:keep-all;overflow-wrap:anywhere}
 .mhx-topic-copy p{font-size:14px;line-height:1.45;color:var(--topic-muted);font-weight:550;margin:1px 0 4px;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:37px}
-.mhx-topic-accent{display:block;width:30px;height:2px;flex:none;background:var(--topic-color);border-radius:8px;transition:width .3s ease}
 .mhx-topic-arrow{position:absolute;right:11px;top:11px;width:31px;height:31px;border-radius:50%;display:grid;place-items:center;background:#12212b9c;border:1px solid #ffffff70;color:#fff5ea;font-size:17px;z-index:1;transition:transform .2s ease}
 .mhx-topic:hover,.mhx-content-card:hover{border-color:var(--home-accent);box-shadow:0 10px 25px #0002}
-@media(hover:hover) and (pointer:fine){.mhx-topic:hover .mhx-character-art img{transform:scale(1.035)}.mhx-topic:hover .mhx-topic-arrow{transform:translate(1px,-1px)}.mhx-topic:hover .mhx-topic-accent{width:48px}}
+@media(hover:hover) and (pointer:fine){.mhx-topic:hover .mhx-character-art img{transform:scale(1.035)}.mhx-topic:hover .mhx-topic-arrow{transform:translate(1px,-1px)}}
 .mhx-topic:focus-visible{outline-offset:-3px!important}
-@media(prefers-reduced-motion:reduce){.mhx-character-art img,.mhx-topic-accent,.mhx-topic-arrow{transition:none}}
+@media(prefers-reduced-motion:reduce){.mhx-character-art img,.mhx-topic-arrow{transition:none}}
 .mhx-content-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
 .mhx-home .mhx-content-card {padding:20px 19px;border:1px solid var(--home-edge);border-radius:12px;display:flex;align-items:center;gap:14px;background:var(--home-surface);color:var(--home-ink);text-align:left;min-width:0;font:inherit;cursor:pointer}
 .mhx-content-icon {width:44px;height:44px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--home-price);font-size:24px;background:color-mix(in srgb,var(--home-price) 13%,var(--home-surface))}
@@ -124,7 +123,6 @@ body.product-page .mhx-home :is(a,button):focus-visible {outline:2px solid var(-
  .mhx-topic-copy p{font-size:13px;line-height:1.4;min-height:37px}
  .mhx-reader-name{font-size:12px}
  .mhx-topic-arrow{width:25px;height:25px;right:7px;top:7px;font-size:14px}
- .mhx-topic-accent{width:22px}
  .mhx-content-grid {grid-template-columns:1fr;gap:8px}
  .mhx-home .mhx-content-card {padding:14px}
  .mhx-content-copy strong {font-size:16px}

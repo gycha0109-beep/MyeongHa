@@ -69,7 +69,6 @@ export function HomePage() {
                   <span className="mhx-reader-name"><span data-ui-react-owned>{name}</span></span>
                   <h3>{product.title}</h3>
                   <p>{presentation.copy}</p>
-                  <span className="mhx-topic-accent" aria-hidden="true" />
                 </div>
                 <span className="mhx-topic-arrow" aria-hidden="true">↗</span>
               </a>
