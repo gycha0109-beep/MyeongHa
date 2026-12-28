@@ -18,8 +18,11 @@ html[data-theme="dark"] .mh-birth-consent input[type="checkbox"],html[data-theme
 .mh-picker-trigger span{font-size:18px}
 .mh-time-picker-trigger{grid-column:1/-1}
 .mh-picker-trigger:not(:disabled):hover{background:#eee3d8;border-color:#926e56}
+.mh-birth-sex-row{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;max-width:none!important;grid-column:1/-1}
+.mh-birth-sex-row>span,.mh-birth-sex-row>.form-label{flex:0 0 auto;font-weight:600;white-space:nowrap}
+.mh-birth-sex-row .mh-birth-sex-controls{flex:0 0 auto}
 .mh-birth-sex-controls{display:flex;gap:24px;align-items:center;min-height:42px}
-.mh-birth-sex-controls label{display:flex!important;align-items:center;justify-content:flex-start;flex:0 0 auto;gap:8px;min-height:40px;padding:0!important;border:0!important;border-radius:0;background:transparent!important;cursor:pointer;font:inherit!important;font-weight:500!important}
+.mh-birth-sex-controls label{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;flex:0 0 auto;gap:8px;min-height:40px;padding:0!important;border:0!important;border-radius:0;background:transparent!important;cursor:pointer;font:inherit!important;font-weight:500!important}
 .mh-birth-sex-controls input[type=radio]{flex:none!important;width:18px!important;height:18px!important;min-height:0!important;padding:0!important;margin:0!important;accent-color:#946a35;appearance:auto}
 .mh-birth-picker{
  --picker-canvas:#fcf7ef;--picker-face:#f1e9de;--picker-ink:#202b35;--picker-muted:#6a5d54;--picker-line:#d9c7b4;--picker-accent:#172838;--picker-accent-text:#fffaf3;--picker-gold:#946a35;--picker-hover:#eaddce;
@@ -57,13 +60,14 @@ html:is([data-theme=dark],[data-theme=night]) .mh-birth-picker{
 .mh-clock-mode button strong{font-size:28px;line-height:1.08;font-weight:750;color:var(--picker-ink)}
 .mh-clock-mode button[aria-pressed=true]{background:var(--picker-face);border-color:var(--picker-gold);color:var(--picker-ink)}
 .mh-clock-mode>span{font-size:27px;font-weight:600;color:var(--picker-muted);padding-top:14px}
-.mh-clock-face{position:relative;aspect-ratio:1;width:min(100%,288px);margin:0 auto;box-sizing:border-box;border:1px solid var(--picker-line);border-radius:50%;background:var(--picker-face);touch-action:manipulation;user-select:none}
-.mh-clock-face button.mh-clock-hour{position:absolute;transform:translate(-50%,-50%);z-index:2;width:14.5%;max-width:none;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:transparent;color:var(--picker-ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.mh-clock-face{position:relative;aspect-ratio:1;width:min(100%,288px);margin:0 auto;box-sizing:border-box;border:1px solid var(--picker-line);border-radius:50%;background:var(--picker-face);touch-action:none;user-select:none;cursor:grab}
+.mh-clock-face:active{cursor:grabbing}
+.mh-clock-face button.mh-clock-hour{position:absolute;transform:translate(-50%,-50%);z-index:2;width:14.5%;max-width:none;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:transparent;color:var(--picker-ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;display:grid;place-items:center;cursor:grab;touch-action:none}
 .mh-clock-face button.mh-clock-hour:not(:disabled):hover{background:var(--picker-hover)}
 .mh-clock-face button.mh-clock-hour[aria-pressed=true]{background:var(--picker-accent);color:var(--picker-accent-text)}
 .mh-clock-tick{position:absolute;left:calc(50% - .75px);top:3.2%;width:1.5px;height:2.2%;border-radius:2px;background:var(--picker-line);transform-origin:50% 2127%;pointer-events:none}
 .mh-clock-tick-major{width:2px;height:3%;background:var(--picker-gold);opacity:.75;transform-origin:50% 1560%}
-.mh-clock-hand{position:absolute;z-index:1;left:calc(50% - 1px);bottom:50%;width:2px;height:38%;background:var(--picker-gold);border-radius:2px;transform-origin:50% 100%;pointer-events:none}
+.mh-clock-hand{position:absolute;z-index:1;left:calc(50% - 1px);bottom:50%;width:2px;height:38%;background:var(--picker-gold);border-radius:2px;transform-origin:50% 100%;pointer-events:auto;cursor:grab;touch-action:none}
 .mh-clock-hand::before{content:'';position:absolute;top:-3px;left:-2px;width:6px;height:6px;border-radius:50%;background:var(--picker-gold)}
 .mh-clock-center{position:absolute;z-index:1;left:50%;top:50%;width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;background:var(--picker-gold);pointer-events:none}
 .mh-clock-minute-step{display:flex;align-items:center;justify-content:center;gap:10px}
@@ -76,4 +80,4 @@ html:is([data-theme=dark],[data-theme=night]) :is(.mh-picker-trigger,.mh-birth-d
 html:is([data-theme=dark],[data-theme=night]) .mh-picker-trigger:not(:disabled):hover{background:#364b54;border-color:#bfa47c}
 html:is([data-theme=dark],[data-theme=night]) .mh-birth-sex-controls input{accent-color:#d4b27f;color-scheme:dark}
 html:is([data-theme=dark],[data-theme=night]) :is(.mh-birth-picker,.mh-birth-sex-controls,.mh-birth-date-field,.mh-birth-time-controls) :is(button,select,input):focus-visible{outline-color:#ddbb88}
-@media(max-width:480px){.mh-birth-picker-inner{padding:19px;gap:13px}.mh-calendar-days button{min-height:36px}.mh-birth-picker h2{font-size:23px}.mh-clock-face{width:min(100%,264px)}}
+@media(max-width:480px){.mh-birth-sex-controls{gap:14px}.mh-birth-sex-row{gap:8px!important}.mh-birth-picker-inner{padding:19px;gap:13px}.mh-calendar-days button{min-height:36px}.mh-birth-picker h2{font-size:23px}.mh-clock-face{width:min(100%,264px)}}

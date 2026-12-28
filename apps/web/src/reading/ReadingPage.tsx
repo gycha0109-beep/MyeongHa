@@ -87,7 +87,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
               </div>
             </div>
 
-            <div className="saju-field saju-field-select">
+            <div className="saju-field saju-field-select mh-birth-sex-row">
               <span>성별 입력</span>
               <BirthSexFields id="saju-birth-sex" name="saju-birth-sex" />
             </div>

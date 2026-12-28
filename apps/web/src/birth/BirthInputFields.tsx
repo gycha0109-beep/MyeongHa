@@ -79,19 +79,48 @@ export function BirthSexFields({id,name,value,onChange}:{id:string;name:string;v
 export function BirthTimeFields({prefix, disabled = false, initialTime = null}: {prefix:string; disabled?:boolean; initialTime?:string|null}) {
  const t=useBirthCopy(),p=usePickerText(),initial=birthTimeParts(initialTime);
  const periodRef=useRef<HTMLSelectElement>(null),hourRef=useRef<HTMLSelectElement>(null),minuteRef=useRef<HTMLInputElement>(null);
+ const dialDrag=useRef<{id:number;x:number;y:number;dragging:boolean;fromButton:boolean;minute:boolean}|null>(null);
+ const suppressDialClick=useRef(false);
  const [isDisabled,setIsDisabled]=useState(disabled),[open,setOpen]=useState(false),[period,setPeriod]=useState(''),[hour,setHour]=useState(''),[minute,setMinute]=useState(''),[minuteMode,setMinuteMode]=useState(false),[display,setDisplay]=useState(initial.period&&initial.hour?{...initial}:null);
  useEffect(()=>{const el=periodRef.current;if(!el)return;const update=()=>{setIsDisabled(el.disabled);if(el.disabled)setOpen(false);};const watcher=new MutationObserver(update);watcher.observe(el,{attributes:true,attributeFilter:['disabled']});update();return()=>watcher.disconnect();},[disabled]);
  const valid=Boolean(birthTimeCanonical(period,hour,minute));
  const motion=motionCopy[getUiLocale()]??motionCopy['ko-KR'];
  const handAngle=minuteMode?(minute!==''&&/^\d{1,2}$/.test(minute)&&Number(minute)<60?Number(minute)*6:null):(hour?Number(hour)%12*30:null);
- function launch(){if(periodRef.current?.disabled)return;setPeriod(periodRef.current?.value||'am');setHour(hourRef.current?.value||'12');setMinute(minuteRef.current?.value||'00');setMinuteMode(false);setOpen(true);}
- function pickDial(e:PointerEvent<HTMLDivElement>){
-  if((e.target as HTMLElement).closest('button')||e.button!==0)return;
+ function launch(){if(periodRef.current?.disabled)return;dialDrag.current=null;suppressDialClick.current=false;setPeriod(periodRef.current?.value||'am');setHour(hourRef.current?.value||'12');setMinute(minuteRef.current?.value||'00');setMinuteMode(false);setOpen(true);}
+ function pickDial(e:PointerEvent<HTMLDivElement>,minuteSelection:boolean){
   const rect=e.currentTarget.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
-  if(Math.hypot(x,y)<rect.width*.14)return;
+  if(Math.hypot(x,y)<rect.width*.10)return false;
   const turn=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
-  if(minuteMode)setMinute(String(Math.round(turn*60)%60).padStart(2,'0'));
-  else{setHour(String(Math.round(turn*12)%12||12));setMinuteMode(true);}
+  if(minuteSelection)setMinute(String(Math.round(turn*60)%60).padStart(2,'0'));
+  else setHour(String(Math.round(turn*12)%12||12));
+  return true;
+ }
+ function startDial(e:PointerEvent<HTMLDivElement>){
+  if(!e.isPrimary||e.button!==0)return;
+  suppressDialClick.current=false;
+  const fromButton=Boolean((e.target as HTMLElement).closest('button'));
+  dialDrag.current={id:e.pointerId,x:e.clientX,y:e.clientY,dragging:false,fromButton,minute:minuteMode};
+  if(!fromButton)e.currentTarget.setPointerCapture(e.pointerId);
+ }
+ function moveDial(e:PointerEvent<HTMLDivElement>){
+  const drag=dialDrag.current;if(!drag||drag.id!==e.pointerId)return;
+  if(!drag.dragging&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+  drag.dragging=true;
+  if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);
+  pickDial(e,drag.minute);
+ }
+ function finishDial(e:PointerEvent<HTMLDivElement>){
+  const drag=dialDrag.current;if(!drag||drag.id!==e.pointerId)return;
+  dialDrag.current=null;
+  if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+  if(drag.dragging||!drag.fromButton){
+   const picked=pickDial(e,drag.minute);
+   suppressDialClick.current=true;
+   if(!drag.minute&&(picked||drag.dragging))setMinuteMode(true);
+  }
+ }
+ function cancelDial(e:PointerEvent<HTMLDivElement>){
+  if(dialDrag.current?.id===e.pointerId)dialDrag.current=null;
  }
  function adjustMinute(delta:number){setMinute(String((Number(minute||0)+delta+60)%60).padStart(2,'0'));}
  function apply(){if(!valid||periodRef.current?.disabled||!periodRef.current||!hourRef.current||!minuteRef.current)return;periodRef.current.value=period;hourRef.current.value=hour;minuteRef.current.value=String(Number(minute)).padStart(2,'0');minuteRef.current.setCustomValidity('');setDisplay({period,hour,minute:String(Number(minute)).padStart(2,'0')});setOpen(false);}
@@ -107,7 +136,7 @@ export function BirthTimeFields({prefix, disabled = false, initialTime = null}: 
     <span aria-hidden="true">:</span>
     <button type="button" aria-pressed={minuteMode} onClick={()=>setMinuteMode(true)}><small>{t.minute}</small><strong>{minute.padStart(2,'0')}</strong></button>
    </div>
-   <div className="mh-clock-face" role="group" aria-label={minuteMode?t.minute:t.hour} onPointerUp={pickDial}>
+   <div className="mh-clock-face" role="group" aria-label={minuteMode?t.minute:t.hour} onPointerDown={startDial} onPointerMove={moveDial} onPointerUp={finishDial} onPointerCancel={cancelDial} onLostPointerCapture={cancelDial} onClickCapture={e=>{if(suppressDialClick.current&&e.detail>0){suppressDialClick.current=false;e.stopPropagation();e.preventDefault();}}}>
     {Array.from({length:60},(_,i)=><span key={'tick'+i} aria-hidden="true" className={'mh-clock-tick'+(i%5===0?' mh-clock-tick-major':'')} style={{transform:`rotate(${i*6}deg)`}}/>)}
     {handAngle!==null&&<span className="mh-clock-hand" aria-hidden="true" style={{transform:`rotate(${handAngle}deg)`}}/>}
     {[12,...Array.from({length:11},(_,i)=>i+1)].map(h=>{const a=h*Math.PI/6;return <button key={h} type="button" className={'mh-clock-hour mh-clock-h'+h} style={{left:`${50+Math.sin(a)*38}%`,top:`${50-Math.cos(a)*38}%`}} aria-pressed={minuteMode?minute!==''&&Number(minute)===(h%12)*5:hour===String(h)} onClick={()=>{if(minuteMode)setMinute(String((h%12)*5).padStart(2,'0'));else{setHour(String(h));setMinuteMode(true);}}}>{minuteMode?String((h%12)*5).padStart(2,'0'):h}</button>})}
