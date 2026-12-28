@@ -65,7 +65,17 @@ describe('web auth recovery boundary', () => {
   it('keeps existing-member plus separate-Guest promotion fail closed', () => {
     expect(authPage).toContain("response.status === 409 && code === 'GUEST_MERGE_REQUIRED'");
     expect(authPage).toContain("return { status: 'merge-required' }");
-    expect(authPage).toContain('임의로 합치지 않고 그대로 보존했습니다.');
+    expect(authPage).not.toContain('임의로 합치지 않고 그대로 보존했습니다.');
+    expect(authPage).toContain("return { status: 'merge-required' }");
+  });
+
+  it('navigates successful sign-ins without a guest-record status flash', () => {
+    const finish=authPage.slice(authPage.indexOf('async function finishAuthenticated'),authPage.indexOf('async function submitAuth'));
+    expect(finish).toContain("setStatus('');");
+    expect(finish).toContain('location.assign(nextHref());');
+    expect(finish).not.toContain('setTimeout(');
+    expect(finish).not.toContain("'success'");
+    expect(finish).toContain("promotion.status === 'member-rejected'");
   });
 
   it('exposes logout/session-clear recovery when My receives AUTH_REQUIRED with a stored member session', () => {
