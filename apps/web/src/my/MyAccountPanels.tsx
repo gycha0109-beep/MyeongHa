@@ -1,3 +1,6 @@
+import { BirthTimeFields, BirthPrivacyConsent } from '../birth/BirthInputFields.js';
+import { getUiLocale } from '../../ui-i18n.js';
+import { birthDateIssue, birthDateError, birthInputCopy, birthTimeCanonical } from '../../birth-input.js';
 import { useEffect,useState } from 'react';
 import { createMyRuntimeClient, MyRuntimeError } from '../../my-runtime-client.js';
 import type { BirthInput,BirthPayload } from './MyPage.js';
@@ -10,13 +13,19 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  function update(p:Partial<BirthInput>){setDraft(d=>({...d,...p}));}
- async function save(){
+ async function save(form:HTMLFormElement){
   if(busy)return;
   if(draft.sex!=='male'&&draft.sex!=='female'){setMessage('성별 입력을 확인해 주세요.');return;}
+  const data=new FormData(form);
+  const birthTime=draft.timeKnown?birthTimeCanonical(String(data.get('birthPeriod')??''),String(data.get('birthHour')??''),String(data.get('birthMinute')??'')):null;
+  if(draft.timeKnown&&!birthTime){setMessage(birthInputCopy(getUiLocale()).timeError);return;}
+  const issue=birthDateIssue(...draft.birthDate.split('-'),draft.calendarType);
+  if(issue){setMessage(birthDateError(issue,getUiLocale()));return;}
+  if(!data.has('birthPrivacyConsent')){setMessage(birthInputCopy(getUiLocale()).consentError);return;}
   setBusy(true);setMessage('');
   const client=createMyRuntimeClient();
   try{
-   await client.editBirthProfile({expectedRevisionId:profile.currentRevision.revisionId,input:{...draft,birthTime:draft.timeKnown?draft.birthTime:null,isLeapMonth:draft.calendarType==='lunar'&&draft.isLeapMonth}});
+   await client.editBirthProfile({expectedRevisionId:profile.currentRevision.revisionId,input:{...draft,birthTime,isLeapMonth:draft.calendarType==='lunar'&&draft.isLeapMonth}});
    const data=await client.readBirthProfile() as BirthPayload;
    onSaved(data);setEditing(false);setMessage('출생 정보를 저장했습니다. 이후 사주 계산에 반영됩니다.');
   }catch(e){setMessage(e instanceof MyRuntimeError&&e.status===409?'다른 화면에서 출생 정보가 변경되었습니다. 새로고침 후 다시 수정해 주세요.':e instanceof MyRuntimeError&&e.status===400?'생년월일과 출생 시간을 확인해 주세요.':'저장 상태를 확인하지 못했습니다. 새로고침 후 확인해 주세요.');}
@@ -24,14 +33,15 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
  }
  return <div className="my-birth-editor">
   {!editing?<button className="my-detail-link" type="button" onClick={()=>{setDraft({...profile.currentRevision.input,birthTime:profile.currentRevision.input.birthTime?.slice(0,5)??null});setMessage('');setEditing(true);}}>{t('출생 정보 수정')}</button>:
-  <form onSubmit={e=>{e.preventDefault();void save();}}>
+  <form onSubmit={e=>{e.preventDefault();void save(e.currentTarget);}}>
    <fieldset disabled={busy} className="my-birth-fields">
     <label>{t('생년월일')}<input type="date" required value={draft.birthDate} onChange={e=>update({birthDate:e.target.value})}/></label>
     <label>{t('달력 기준')}<select value={draft.calendarType} onChange={e=>update({calendarType:e.target.value as BirthInput['calendarType'],isLeapMonth:false})}><option value="solar">{t('양력')}</option><option value="lunar">{t('음력')}</option></select></label>
     {draft.calendarType==='lunar'&&<label className="my-birth-check"><input type="checkbox" checked={draft.isLeapMonth} onChange={e=>update({isLeapMonth:e.target.checked})}/>{t('윤달')}</label>}
-    <label>{t('출생 시간')}<input type="time" required={draft.timeKnown} disabled={!draft.timeKnown} value={draft.birthTime??''} onChange={e=>update({birthTime:e.target.value})}/></label>
+    <label>{t('출생 시간')}<BirthTimeFields prefix="my-birth-time" initialTime={draft.birthTime} disabled={!draft.timeKnown}/></label>
     <label>{t('성별')}<select required value={draft.sex==='male'||draft.sex==='female'?draft.sex:''} onChange={e=>{const sex=e.target.value;if(sex==='male'||sex==='female')update({sex});}}><option value="" disabled hidden>{t('성별 입력')}</option><option value="male">{t('남성')}</option><option value="female">{t('여성')}</option></select></label>
-    <label className="my-birth-check"><input type="checkbox" checked={!draft.timeKnown} onChange={e=>update({timeKnown:!e.target.checked,birthTime:e.target.checked?null:''})}/>{t('시간 모름')}</label>
+    <label className="my-birth-check"><input type="checkbox" checked={!draft.timeKnown} onChange={e=>update({timeKnown:!e.target.checked,birthTime:draft.birthTime})}/>{t('시간 모름')}</label>
+    <BirthPrivacyConsent id="my-birth-privacy-consent" />
    </fieldset>
    <p>{t('수정된 정보는 이후 사주 계산에 적용되며 기존 해설서는 유지됩니다.')}</p>
    <div className="my-form-actions"><button className="my-detail-link" type="submit" disabled={busy}>{t(busy?'저장 중…':'저장')}</button><button className="my-detail-link" type="button" disabled={busy} onClick={()=>{setEditing(false);setMessage('');}}>{t('취소')}</button></div>

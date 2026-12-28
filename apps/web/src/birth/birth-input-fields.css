@@ -1,0 +1,11 @@
+.mh-birth-time-controls {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:6px;width:100%;min-width:0;align-items:center}
+.mh-birth-time-controls > :is(input,select) {width:100%;min-width:0;box-sizing:border-box;font:inherit;text-align:center;padding-inline:7px!important;min-height:44px;border:1px solid var(--mh-line-strong,var(--my-line,#a99a88));border-radius:8px;background:var(--my-paper-strong,var(--surface,#fffaf4));color:var(--mh-night-900,var(--text,#302630));color-scheme:light}
+html[data-theme="dark"] .mh-birth-time-controls > :is(input,select),html[data-theme="night"] .mh-birth-time-controls > :is(input,select) {background:#202b30;color:#f1ece5;color-scheme:dark;border-color:#69747a}
+.mh-birth-time-controls > :disabled {opacity:.48;cursor:not-allowed}
+.mh-birth-consent {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:inherit;font-size:13px;line-height:1.6;margin:4px 0;grid-column:1/-1}
+.mh-birth-consent label {display:flex!important;flex-direction:row!important;align-items:flex-start;gap:8px;font:inherit!important;min-width:0}
+.mh-birth-consent input[type="checkbox"] {appearance:auto;flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:#843c54;color-scheme:light}
+html[data-theme="dark"] .mh-birth-consent input[type="checkbox"],html[data-theme="night"] .mh-birth-consent input[type="checkbox"] {color-scheme:dark}
+.mh-birth-consent a {text-decoration:underline;text-underline-offset:2px;color:inherit;margin-inline-start:25px;font-weight:600}
+.saju-date-fields[aria-invalid="true"] {border-color:#b44343}
+.mh-birth-consent-items {flex-basis:100%;margin-inline-start:25px;color:inherit;font-size:12px;opacity:.85}

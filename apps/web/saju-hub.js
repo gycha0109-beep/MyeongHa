@@ -1,3 +1,4 @@
+import { birthDateIssue, birthDateError, birthInputCopy, birthTimeCanonical } from './birth-input.js';
 import { currentSajuSessionIdentity, clearSajuTabChart, readSajuTabChart, writeSajuTabChart, invalidateSajuBirthRevisionV1 } from './saju-tab-chart-cache.js';
 import { ensureActiveBearer, getActiveBearer, invalidateGuestSession, invalidateMemberSession, readMemberSession, PRODUCT_AUTH_STORAGE_V1 } from './product-auth.js';
 import { getUiLocale } from './ui-i18n.js';
@@ -157,7 +158,8 @@ function setupBirthDateSegment(input, length, nextInput = null, previousInput = 
   input.addEventListener('input', () => {
     const normalized = digitsOnly(input.value, length);
     if (input.value !== normalized) input.value = normalized;
-    if (nextInput && normalized.length === length) nextInput.focus();
+    showBirthDateValidity();
+    if (nextInput && normalized.length === length && !input.parentElement.hasAttribute('aria-invalid')) nextInput.focus();
   });
 
   input.addEventListener('keydown', (event) => {
@@ -178,39 +180,44 @@ function setupBirthDateInputs() {
   setupBirthDateSegment(day, 2, null, month);
 }
 
+function currentBirthDateParts() {
+  return ['year','month','day'].map(part => byId('saju-birth-' + part).value);
+}
+
+function showBirthDateValidity() {
+  const parts = currentBirthDateParts();
+  const [year,month,day] = parts;
+  const issue = year.length === 4 && (Number(year) < 1800 || Number(year) > new Date().getFullYear()) ? 'year' :
+    month.length === 2 && (Number(month) < 1 || Number(month) > 12) ? 'month' :
+    day.length === 2 && (Number(day) < 1 || Number(day) > (selectedCalendarType() === 'lunar' ? 30 : 31)) ? 'day' :
+    year.length === 4 && month.length && day.length ? birthDateIssue(...parts, selectedCalendarType()) : null;
+  const group = byId('saju-birth-year').parentElement;
+  if (issue) { group.setAttribute('aria-invalid','true'); setFormError(birthDateError(issue,getUiLocale())); }
+  else if (group.hasAttribute('aria-invalid')) { group.removeAttribute('aria-invalid'); setFormError(''); }
+}
+
+function birthValidationError(message) {
+  const error = new Error(message);
+  error.birthValidation = true;
+  return error;
+}
+
 function buildBirthDate(calendarType) {
-  const yearText = digitsOnly(byId('saju-birth-year').value, 4);
-  const monthText = digitsOnly(byId('saju-birth-month').value, 2);
-  const dayText = digitsOnly(byId('saju-birth-day').value, 2);
-
-  if (yearText.length !== 4) throw new Error('출생 연도는 네 자리로 입력해 주세요.');
-  if (monthText.length === 0 || dayText.length === 0) throw new Error('생년월일을 모두 입력해 주세요.');
-
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!Number.isInteger(year) || year < 1) throw new Error('출생 연도를 확인해 주세요.');
-  if (!Number.isInteger(month) || month < 1 || month > 12) throw new Error('출생 월은 1월부터 12월 사이로 입력해 주세요.');
-  if (!Number.isInteger(day) || day < 1 || day > (calendarType === 'lunar' ? 30 : 31)) {
-    throw new Error('출생 일을 확인해 주세요.');
-  }
-
-  if (calendarType === 'solar') {
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-      throw new Error('존재하는 양력 생년월일을 입력해 주세요.');
-    }
-  }
-
-  return `${yearText}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const [year,month,day] = currentBirthDateParts();
+  const issue = birthDateIssue(year,month,day,calendarType);
+  if (issue) throw birthValidationError(birthDateError(issue,getUiLocale()));
+  return `${year}-${month.padStart(2,'0')}-${day.padStart(2,'0')}`;
 }
 
 function syncBirthControls() {
   const unknown = byId('saju-time-unknown');
-  const time = byId('saju-birth-time');
-  time.disabled = unknown.checked;
-  time.required = !unknown.checked;
-  if (unknown.checked) time.value = '';
+  for (const part of ['period','hour','minute']) {
+    const input = byId('saju-birth-time-' + part);
+    input.disabled = unknown.checked;
+    input.required = !unknown.checked;
+    if (unknown.checked) input.setCustomValidity('');
+  }
+  showBirthDateValidity();
 
   const lunar = selectedCalendarType() === 'lunar';
   const leap = byId('saju-leap-month');
@@ -223,11 +230,12 @@ function buildBirthRequest() {
   const calendarType = selectedCalendarType();
   const birthDate = buildBirthDate(calendarType);
   const timeKnown = !byId('saju-time-unknown').checked;
-  const birthTime = timeKnown ? byId('saju-birth-time').value : null;
+  const birthTime = timeKnown ? birthTimeCanonical(...['period','hour','minute'].map(part=>byId('saju-birth-time-'+part).value)) : null;
   const sexValue = byId('saju-birth-sex').value;
   if (sexValue !== 'male' && sexValue !== 'female') throw new Error('성별 입력을 확인해 주세요.');
 
-  if (timeKnown && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(birthTime ?? '')) throw new Error('출생시간을 HH:mm 형식(00:00~23:59)으로 입력해 주세요.');
+  if (timeKnown && !birthTime) throw birthValidationError(birthInputCopy(getUiLocale()).timeError);
+  if (!byId('saju-birth-privacy-consent').checked) throw birthValidationError(birthInputCopy(getUiLocale()).consentError);
 
   return Object.freeze({
     label: null,
@@ -729,6 +737,7 @@ async function submitBirthProfile(event) {
       setFormError('현재 세션에서는 자기 명식록을 만들 수 없습니다.');
       return;
     }
+    if (error?.birthValidation) { setFormError(error.message); return; }
     if (error instanceof Error && /입력|연도|월|일|시간|생년월일/u.test(error.message)) {
       setFormError(error.message);
       return;

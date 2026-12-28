@@ -1,3 +1,6 @@
+import { BirthTimeFields, BirthPrivacyConsent } from './BirthInputFields.js';
+import { getUiLocale } from '../../ui-i18n.js';
+import { birthDateIssue, birthDateError, birthInputCopy, birthTimeCanonical } from '../../birth-input.js';
 import { useEffect, useRef, useState } from 'react';
 import { BirthRuntimeError, createBirthRuntimeClient } from '../../birth-runtime-client.js';
 import { PRODUCT_AUTH_STORAGE_V1 } from '../../product-auth.js';
@@ -18,16 +21,18 @@ function requestFromForm(form: HTMLFormElement) {
   const data = new FormData(form);
   const birthDate = String(data.get('birthDate') ?? '');
   const timeKnown = !data.has('timeUnknown');
-  const birthTime = timeKnown ? String(data.get('birthTime') ?? '') : null;
+  const birthTime = timeKnown ? birthTimeCanonical(...(['birthPeriod','birthHour','birthMinute'] as const).map(key=>String(data.get(key)??''))) : null;
   const calendarType = data.get('calendar') === 'lunar' ? 'lunar' : 'solar';
   const sexValue = String(data.get('sex') ?? '');
 
   if (!birthDate) {
     throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', '생년월일을 입력해 주세요.');
   }
-  if (timeKnown && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(birthTime ?? '')) {
-    throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', '태어난 시각을 HH:mm 형식(00:00~23:59)으로 입력해 주세요.');
-  }
+  if (timeKnown && !birthTime) throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', birthInputCopy(getUiLocale()).timeError);
+  const [year, month, day] = birthDate.split('-');
+  const issue = birthDateIssue(year,month,day,calendarType);
+  if (issue) throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', birthDateError(issue,getUiLocale()));
+  if (!data.has('birthPrivacyConsent')) throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', birthInputCopy(getUiLocale()).consentError);
 
   if (sexValue !== 'male' && sexValue !== 'female') {
     throw new BirthRuntimeError('WEB_BIRTH_INVALID_REQUEST', '성별 입력을 확인해 주세요.');
@@ -102,10 +107,10 @@ function CreateForm({ view, busy, onSubmit }: { view: BirthView; busy: boolean; 
   return (
     <form className="panel birth-panel" id="birth-form" noValidate hidden={!visible} onSubmit={onSubmit}>
       <div className="form-row"><label className="form-label" htmlFor="birth-date">생년월일</label><div><input className="input" id="birth-date" name="birthDate" type="date" required /><div className="fine">선택한 달력 기준의 날짜를 입력합니다.</div></div></div>
-      <div className="form-row"><label className="form-label" htmlFor="birth-time">태어난 시각</label><div><div className="field-grid two"><input className="input" id="birth-time" name="birthTime" type="text" inputMode="numeric" autoComplete="off" placeholder="HH:mm" maxLength={5} pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" aria-label="태어난 시각 (24시간제 HH:mm)" required={!timeUnknown} disabled={timeUnknown} /><label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-soft)' }}><input id="birth-time-unknown" name="timeUnknown" type="checkbox" onChange={(event) => setTimeUnknown(event.currentTarget.checked)} /> 시각 모름</label></div><div className="fine">시각을 모르면 별도 추정값을 만들지 않고 null로 저장합니다.</div></div></div>
+      <div className="form-row"><label className="form-label" htmlFor="birth-time-period">태어난 시각</label><div><div className="field-grid two"><BirthTimeFields prefix="birth-time" disabled={timeUnknown}/><label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-soft)' }}><input id="birth-time-unknown" name="timeUnknown" type="checkbox" onChange={(event) => setTimeUnknown(event.currentTarget.checked)} /> 시각 모름</label></div><div className="fine">시각을 모르면 별도 추정값을 만들지 않고 null로 저장합니다.</div></div></div>
       <div className="form-row"><span className="form-label">달력 기준</span><div><div className="choice-line"><label><input type="radio" name="calendar" value="solar" defaultChecked onChange={() => setCalendar('solar')} /> 양력 (Solar)</label><label><input type="radio" name="calendar" value="lunar" onChange={() => setCalendar('lunar')} /> 음력 (Lunar)</label></div><label id="birth-leap-wrap" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-soft)' }} hidden={calendar !== 'lunar'}><input id="birth-leap-month" name="isLeapMonth" type="checkbox" disabled={calendar !== 'lunar'} /> 윤달</label></div></div>
       <div className="form-row"><label className="form-label" htmlFor="birth-sex">성별 입력</label><div><select className="select" id="birth-sex" name="sex" required defaultValue=""><option value="" disabled hidden>성별 입력</option><option value="male">남성</option><option value="female">여성</option></select></div></div>
-      <div className="birth-submit"><button className="button button-primary" id="birth-submit-button" type="submit" disabled={busy}>{busy ? '확인 중…' : '명식록 저장하기 →'}</button></div>
+      <BirthPrivacyConsent id="birth-privacy-consent" /><div className="birth-submit"><button className="button button-primary" id="birth-submit-button" type="submit" disabled={busy}>{busy ? '확인 중…' : '명식록 저장하기 →'}</button></div>
       <p className="fine" style={{ textAlign: 'center' }}>현재 create contract가 허용하지 않는 출생지·클라이언트 ID·해시 값은 전송하지 않습니다.</p>
     </form>
   );
@@ -147,12 +152,12 @@ export function BirthPage() {
     if (view.kind === 'error' && view.allowForm) setView({ kind: 'create' });
 
     try {
+      const request = requestFromForm(form);
       const current = await client.readCurrentBirthProfile() as CurrentBirth | null;
       if (current) {
         setView({ kind: 'existing', current });
         return;
       }
-      const request = requestFromForm(form);
       const receipt = await client.createBirthProfile(request) as CreateReceipt;
       setView({ kind: 'success', receipt });
     } catch (error) {
