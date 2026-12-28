@@ -1,10 +1,10 @@
 import {findReaderPresentation} from './reader-presentation-catalog.js';
 import {getMemberAccessToken,readMemberSession,readGuestBearer,normalizeGuestBearer,invalidateGuestSession} from './product-auth.js';
 
-const PEOPLE=['seorin','seyeon','yeoul','baekheon','rahyeon','mira','taegyeom','yunho','doyoon'].map(key=>{
+const PEOPLE=['seyeon','seorin','yeoul','baekheon','rahyeon','mira','taegyeom','yunho','doyoon'].map(key=>{
  const p=findReaderPresentation(key==='doyoon'?'doyun':key);
  return {key,name:p.name,tone:p.tone,src:'/'+p.portrait}
-});const find=k=>PEOPLE.find(p=>p.key===k)||PEOPLE[0];const $=id=>document.getElementById(id);let selected='seorin',active=crypto.randomUUID(),lastNotice=false;let threads=[], state=null, busy=false, status='', hold=null;
+});const find=k=>PEOPLE.find(p=>p.key===k)||PEOPLE[0];const $=id=>document.getElementById(id);let selected='seyeon',active=crypto.randomUUID(),lastNotice=false;let threads=[], state=null, busy=false, status='', hold=null;
 active=crypto.randomUUID();
 function el(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function av(key){let i=el('img','av');i.src=find(key).src;i.alt=find(key).name;return i}
