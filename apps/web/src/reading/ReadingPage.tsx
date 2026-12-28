@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { BirthTimeFields, BirthPrivacyConsent } from '../birth/BirthInputFields.js';
 import { initializeSajuHub } from '../../saju-hub.js';
 import { EditorialCatalog } from './EditorialCatalog.js';
 import { ApprovedSajuCheckoutPanel } from '../commerce/ApprovedSajuCheckoutPanel.js';
@@ -71,7 +72,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
               </label>
               <label className="saju-field">
                 <span>출생시간</span>
-                <input id="saju-birth-time" type="text" inputMode="numeric" autoComplete="off" placeholder="HH:mm" maxLength={5} pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" aria-label="출생시간 (24시간제 HH:mm)" required />
+                <BirthTimeFields prefix="saju-birth-time" />
               </label>
             </div>
 
@@ -93,6 +94,7 @@ export function ReadingPage({ approvedCheckout }: { approvedCheckout?: ApprovedS
               </select>
             </label>
 
+            <BirthPrivacyConsent id="saju-birth-privacy-consent" />
             <div className="saju-form-error" id="saju-form-error" hidden role="alert" />
             <button className="saju-primary-button" id="saju-create-button" type="submit">
               <span>내 사주 만들기</span><span aria-hidden="true">→</span>

@@ -266,7 +266,11 @@ describe.skipIf(!enabled)('current Birth -> real PostgreSQL -> real Saju calcula
         document.querySelector('#saju-birth-year').value = '1967';
         document.querySelector('#saju-birth-month').value = '08';
         document.querySelector('#saju-birth-day').value = '22';
-        document.querySelector('#saju-birth-time').value = '10:28';
+        document.querySelector('#saju-birth-time-period').value = 'am';
+        document.querySelector('#saju-birth-time-hour').value = '10';
+        document.querySelector('#saju-birth-time-minute').value = '28';
+        document.querySelector('#saju-birth-privacy-consent').checked = true;
+        document.querySelector('#saju-birth-sex').value = 'male';
         document.querySelector('#saju-birth-form').requestSubmit();
       })()`);
       let state: any;

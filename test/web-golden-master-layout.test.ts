@@ -103,7 +103,7 @@ describe('Web Golden Master', () => {
     const runtimeIds = [
       'saju-status', 'saju-empty', 'saju-birth-form',
       'saju-birth-year', 'saju-birth-month', 'saju-birth-day',
-      'saju-birth-time', 'saju-time-unknown', 'saju-leap-wrap',
+      'saju-time-unknown', 'saju-leap-wrap',
       'saju-leap-month', 'saju-birth-sex', 'saju-form-error',
       'saju-create-button', 'saju-pillar-grid', 'saju-element-bars',
       'saju-day-master', 'saju-day-master-meta', 'saju-completeness-title',
@@ -112,6 +112,7 @@ describe('Web Golden Master', () => {
       'saju-birth-sex-display', 'saju-birth-place-display',
       'saju-birth-calendar-display',
     ] as const;
+    expect(page).toContain('<BirthTimeFields prefix="saju-birth-time" />');
     for (const id of runtimeIds) expect(saju).toContain(`id="${id}"`);
     expect(page).not.toContain('전체 사주');
     expect(page).toContain('aria-labelledby="saju-design-products-title"');
