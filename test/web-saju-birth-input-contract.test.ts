@@ -11,12 +11,26 @@ describe('Saju birth input web contract', () => {
     expect(page).toContain('id="saju-birth-day"');
   });
 
-  it('caps date segments and advances focus when the year reaches four digits', async () => {
+  it('keeps hidden date segments bounded and uses calendar selection instead of hidden-field focus', async () => {
     const script = await readFile(new URL('../apps/web/saju-hub.js', import.meta.url), 'utf8');
     expect(script).toContain("replace(/\\D/gu, '').slice(0, length)");
     expect(script).toContain('setupBirthDateSegment(year, 4, month)');
-    expect(script).toContain('if (nextInput && normalized.length === length) nextInput.focus();');
-    expect(script).toContain("if (yearText.length !== 4) throw new Error('출생 연도는 네 자리로 입력해 주세요.')");
+    const picker = await readFile(new URL('../apps/web/src/birth/BirthInputFields.tsx', import.meta.url), 'utf8');
+    expect(picker).toContain('y>=1800&&y<=now.getFullYear()');
+    expect(picker).toContain("kind==='lunar'?30:new Date(year,month,0).getDate()");
+    expect(picker).toContain('birthDateIssue(String(year),String(month),String(day),kind)');
+    expect(script).toContain('const issue = birthDateIssue(year,month,day,calendarType)');
+  });
+
+  it('shows a real circular clock with a hand and minute-precise selection', async () => {
+    const picker = await readFile(new URL('../apps/web/src/birth/BirthInputFields.tsx', import.meta.url), 'utf8');
+    expect(picker).toContain('Math.sin(a)*38');
+    expect(picker).toContain('Math.cos(a)*38');
+    expect(picker).toContain('Math.round(turn*60)%60');
+    expect(picker).toContain('Number(minute)*6');
+    expect(picker).toContain("setHour(hourRef.current?.value||'12')");
+    expect(picker).toContain("setMinute(minuteRef.current?.value||'00')");
+    expect(picker).toContain('birthTimeCanonical(period,hour,minute)');
   });
 
   it('does not reopen the create form after a registered profile hits a calculation outage', async () => {
