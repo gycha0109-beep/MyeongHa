@@ -1,4 +1,4 @@
-import { BirthTimeFields, BirthPrivacyConsent } from '../birth/BirthInputFields.js';
+import { BirthTimeFields, BirthPrivacyConsent, BirthDateField, BirthSexFields } from '../birth/BirthInputFields.js';
 import { getUiLocale } from '../../ui-i18n.js';
 import { birthDateIssue, birthDateError, birthInputCopy, birthTimeCanonical } from '../../birth-input.js';
 import { useEffect,useState } from 'react';
@@ -33,13 +33,11 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
  }
  return <div className="my-birth-editor">
   {!editing?<button className="my-detail-link" type="button" onClick={()=>{setDraft({...profile.currentRevision.input,birthTime:profile.currentRevision.input.birthTime?.slice(0,5)??null});setMessage('');setEditing(true);}}>{t('출생 정보 수정')}</button>:
-  <form onSubmit={e=>{e.preventDefault();void save(e.currentTarget);}}>
+  <form noValidate onSubmit={e=>{e.preventDefault();void save(e.currentTarget);}}>
    <fieldset disabled={busy} className="my-birth-fields">
-    <label>{t('생년월일')}<input type="date" required value={draft.birthDate} onChange={e=>update({birthDate:e.target.value})}/></label>
-    <label>{t('달력 기준')}<select value={draft.calendarType} onChange={e=>update({calendarType:e.target.value as BirthInput['calendarType'],isLeapMonth:false})}><option value="solar">{t('양력')}</option><option value="lunar">{t('음력')}</option></select></label>
-    {draft.calendarType==='lunar'&&<label className="my-birth-check"><input type="checkbox" checked={draft.isLeapMonth} onChange={e=>update({isLeapMonth:e.target.checked})}/>{t('윤달')}</label>}
+    <label>{t('생년월일')}<BirthDateField id="my-birth-date" calendar={draft.calendarType} leap={draft.isLeapMonth} value={draft.birthDate} onChange={birthDate=>update({birthDate})} onCalendarChange={(calendarType,isLeapMonth)=>update({calendarType,isLeapMonth})}/></label>
     <label>{t('출생 시간')}<BirthTimeFields prefix="my-birth-time" initialTime={draft.birthTime} disabled={!draft.timeKnown}/></label>
-    <label>{t('성별')}<select required value={draft.sex==='male'||draft.sex==='female'?draft.sex:''} onChange={e=>{const sex=e.target.value;if(sex==='male'||sex==='female')update({sex});}}><option value="" disabled hidden>{t('성별 입력')}</option><option value="male">{t('남성')}</option><option value="female">{t('여성')}</option></select></label>
+    <div>{t('성별')}<BirthSexFields id="my-birth-sex" name="my-birth-sex" value={draft.sex??''} onChange={sex=>update({sex})}/></div>
     <label className="my-birth-check"><input type="checkbox" checked={!draft.timeKnown} onChange={e=>update({timeKnown:!e.target.checked,birthTime:draft.birthTime})}/>{t('시간 모름')}</label>
     <BirthPrivacyConsent id="my-birth-privacy-consent" />
    </fieldset>

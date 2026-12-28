@@ -9,3 +9,45 @@ html[data-theme="dark"] .mh-birth-consent input[type="checkbox"],html[data-theme
 .mh-birth-consent a {text-decoration:underline;text-underline-offset:2px;color:inherit;margin-inline-start:25px;font-weight:600}
 .saju-date-fields[aria-invalid="true"] {border-color:#b44343}
 .mh-birth-consent-items {flex-basis:100%;margin-inline-start:25px;color:inherit;font-size:12px;opacity:.85}
+
+.mh-birth-date-field{display:grid;gap:7px;min-width:0;width:100%}
+.mh-picker-trigger{display:flex;justify-content:center;align-items:center;gap:7px;width:100%;min-height:40px;background:#f8f0e8;color:#45343b;border:1px solid #bba48c;border-radius:8px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.mh-time-picker-trigger{grid-column:1/-1}
+.mh-picker-trigger:not(:disabled):hover{background:#f0e0d4;border-color:#926e56}
+.mh-birth-sex-controls{display:flex;gap:10px;align-items:center}
+.mh-birth-sex-controls label{display:flex!important;align-items:center;justify-content:center;gap:7px;flex:1;min-height:44px;padding:4px 9px;border:1px solid #bba48c;border-radius:8px;cursor:pointer;font:inherit!important}
+.mh-birth-sex-controls input[type=radio]{flex:none!important;width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0!important;accent-color:#843c54;appearance:auto}
+.mh-birth-sex-controls label:has(input:checked){border-color:#843c54;background:#f2e4e2}
+.mh-birth-picker{width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 32px);padding:0;overflow:auto;border:1px solid #bba48c;border-radius:15px;background:#fffaf4;color:#33282f;box-shadow:0 16px 55px #0004}
+.mh-birth-picker::backdrop{background:#10151d88}
+.mh-birth-picker-inner{padding:20px;display:grid;gap:16px}
+.mh-birth-picker h2{font-size:21px;line-height:1.4;margin:0;color:inherit}
+.mh-calendar-selects{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mh-calendar-selects label,.mh-clock-minute{display:grid;gap:5px;font-size:13px;color:inherit}
+.mh-birth-picker :is(select,input){background:#fffaf4;color:#33282f;border:1px solid #bba48c;border-radius:8px;font:inherit;padding:9px;min-height:42px;box-sizing:border-box;width:100%}
+.mh-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mh-birth-picker button{font:inherit;font-size:14px;color:inherit;background:#f7eee5;border:1px solid #c9b5a4;border-radius:8px;cursor:pointer;min-height:42px}
+.mh-birth-picker button:not(:disabled):hover{background:#ead9cd}
+.mh-birth-picker button[aria-pressed=true],.mh-birth-picker button.mh-picker-confirm:not(:disabled){background:#77334c;color:#fff8f4;border-color:#77334c}
+.mh-picker-actions,.mh-clock-period{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mh-clock-face{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(7,1fr);aspect-ratio:1;align-items:center;justify-items:center;width:min(100%,260px);margin:auto;border:1px solid #c9b5a4;border-radius:50%;background:#f7eee5}
+.mh-clock-face button{width:100%;max-width:40px;aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:999px}
+.mh-clock-h12{grid-area:1/4}.mh-clock-h1{grid-area:1/6}.mh-clock-h2{grid-area:2/7}.mh-clock-h3{grid-area:4/7}.mh-clock-h4{grid-area:6/7}.mh-clock-h5{grid-area:7/6}.mh-clock-h6{grid-area:7/4}.mh-clock-h7{grid-area:7/2}.mh-clock-h8{grid-area:6/1}.mh-clock-h9{grid-area:4/1}.mh-clock-h10{grid-area:2/1}.mh-clock-h11{grid-area:1/2}.mh-clock-center{grid-area:4/4;color:#bba48c;font-size:25px}
+.mh-clock-minute input{text-align:center;font-size:18px}
+:is(.mh-birth-picker,.mh-birth-sex-controls,.mh-birth-date-field,.mh-birth-time-controls) :is(button,select,input):focus-visible,.mh-picker-trigger:focus-visible{outline:2px solid #b97a45;outline-offset:2px}
+:is(.mh-birth-picker,.mh-birth-sex-controls,.mh-birth-date-field,.mh-birth-time-controls) :disabled,.mh-picker-trigger:disabled{opacity:.48;cursor:not-allowed}
+html:is([data-theme=dark],[data-theme=night]) :is(.mh-birth-picker,.mh-clock-face){background:#202c34;color:#f2e7d6;border-color:#68767c;color-scheme:dark}
+html:is([data-theme=dark],[data-theme=night]) :is(.mh-picker-trigger,.mh-birth-picker button,.mh-birth-picker input,.mh-birth-picker select,.mh-birth-sex-controls label,.mh-birth-date-field input){background:#26363e;color:#f2e7d6;border-color:#65757d;color-scheme:dark}
+html:is([data-theme=dark],[data-theme=night]) :is(.mh-picker-trigger,.mh-birth-picker button):not(:disabled):hover{background:#364b54;border-color:#bfa47c}
+html:is([data-theme=dark],[data-theme=night]) :is(.mh-birth-picker button[aria-pressed=true],.mh-birth-picker button.mh-picker-confirm:not(:disabled)){background:#cfae81;color:#19252c;border-color:#cfae81}
+html:is([data-theme=dark],[data-theme=night]) .mh-birth-sex-controls label:has(input:checked){background:#35444a;border-color:#cfaf85}
+html:is([data-theme=dark],[data-theme=night]) :is(.mh-birth-picker,.mh-birth-sex-controls,.mh-birth-date-field,.mh-birth-time-controls) :is(button,select,input):focus-visible{outline-color:#ddbb88}
+.mh-calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:12px;opacity:.8;margin-bottom:-11px}
+
+.mh-hidden-control{display:none!important}
+.mh-birth-time-controls{display:block}
+.mh-picker-trigger{min-height:48px;justify-content:flex-start;padding:0 12px;font-size:16px}
+.mh-picker-trigger span{font-size:18px}
+.mh-clock-mode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mh-calendar-leap{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px}
+.mh-calendar-leap input[type=checkbox]{width:17px;height:17px;min-height:0;padding:0;accent-color:#843c54}

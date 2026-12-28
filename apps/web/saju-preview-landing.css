@@ -211,9 +211,10 @@ html[data-theme="dark"] body.saju-hub-page .saju-primary-button {
   background: #dfb880;
   color: #16232a;
 }
-html[data-theme="dark"] body.saju-hub-page .saju-primary-button:hover {
-  border-color: #ebc995;
-  background: #ebc995;
+html[data-theme="dark"] body.saju-hub-page .saju-primary-button:not(:disabled):hover {
+  border-color: #c4a373;
+  background: #30434d;
+  color: #f2e7d6;
 }
 html[data-theme="dark"] body.saju-hub-page .saju-form-error {
   background: rgba(174,74,74,.13);

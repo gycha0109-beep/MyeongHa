@@ -1,4 +1,4 @@
-import { BirthTimeFields, BirthPrivacyConsent } from './BirthInputFields.js';
+import { BirthTimeFields, BirthPrivacyConsent, BirthDateField, BirthSexFields } from './BirthInputFields.js';
 import { getUiLocale } from '../../ui-i18n.js';
 import { birthDateIssue, birthDateError, birthInputCopy, birthTimeCanonical } from '../../birth-input.js';
 import { useEffect, useRef, useState } from 'react';
@@ -102,14 +102,15 @@ function ExistingPanel({ view }: { view: BirthView }) {
 function CreateForm({ view, busy, onSubmit }: { view: BirthView; busy: boolean; onSubmit(event: React.FormEvent<HTMLFormElement>): void }) {
   const [timeUnknown, setTimeUnknown] = useState(false);
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>('solar');
+  const [leap,setLeap]=useState(false);
   const visible = view.kind === 'create' || (view.kind === 'error' && view.allowForm);
 
   return (
     <form className="panel birth-panel" id="birth-form" noValidate hidden={!visible} onSubmit={onSubmit}>
-      <div className="form-row"><label className="form-label" htmlFor="birth-date">생년월일</label><div><input className="input" id="birth-date" name="birthDate" type="date" required /><div className="fine">선택한 달력 기준의 날짜를 입력합니다.</div></div></div>
+      <div className="form-row"><label className="form-label" htmlFor="birth-date">생년월일</label><div><BirthDateField id="birth-date" name="birthDate" calendar={calendar} leap={leap} onCalendarChange={(kind,leap)=>{setCalendar(kind);setLeap(leap)}} /><div className="fine">선택한 달력 기준의 날짜를 입력합니다.</div></div></div>
       <div className="form-row"><label className="form-label" htmlFor="birth-time-period">태어난 시각</label><div><div className="field-grid two"><BirthTimeFields prefix="birth-time" disabled={timeUnknown}/><label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-soft)' }}><input id="birth-time-unknown" name="timeUnknown" type="checkbox" onChange={(event) => setTimeUnknown(event.currentTarget.checked)} /> 시각 모름</label></div><div className="fine">시각을 모르면 별도 추정값을 만들지 않고 null로 저장합니다.</div></div></div>
-      <div className="form-row"><span className="form-label">달력 기준</span><div><div className="choice-line"><label><input type="radio" name="calendar" value="solar" defaultChecked onChange={() => setCalendar('solar')} /> 양력 (Solar)</label><label><input type="radio" name="calendar" value="lunar" onChange={() => setCalendar('lunar')} /> 음력 (Lunar)</label></div><label id="birth-leap-wrap" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-soft)' }} hidden={calendar !== 'lunar'}><input id="birth-leap-month" name="isLeapMonth" type="checkbox" disabled={calendar !== 'lunar'} /> 윤달</label></div></div>
-      <div className="form-row"><label className="form-label" htmlFor="birth-sex">성별 입력</label><div><select className="select" id="birth-sex" name="sex" required defaultValue=""><option value="" disabled hidden>성별 입력</option><option value="male">남성</option><option value="female">여성</option></select></div></div>
+      <input type="hidden" name="calendar" value={calendar}/>{calendar==='lunar'&&leap&&<input id="birth-leap-month" type="hidden" name="isLeapMonth" value="on"/>}
+      <div className="form-row"><label className="form-label" htmlFor="birth-sex">성별 입력</label><div><BirthSexFields id="birth-sex" name="sex" /></div></div>
       <BirthPrivacyConsent id="birth-privacy-consent" /><div className="birth-submit"><button className="button button-primary" id="birth-submit-button" type="submit" disabled={busy}>{busy ? '확인 중…' : '명식록 저장하기 →'}</button></div>
       <p className="fine" style={{ textAlign: 'center' }}>현재 create contract가 허용하지 않는 출생지·클라이언트 ID·해시 값은 전송하지 않습니다.</p>
     </form>

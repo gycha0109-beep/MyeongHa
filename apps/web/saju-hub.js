@@ -231,7 +231,7 @@ function buildBirthRequest() {
   const birthDate = buildBirthDate(calendarType);
   const timeKnown = !byId('saju-time-unknown').checked;
   const birthTime = timeKnown ? birthTimeCanonical(...['period','hour','minute'].map(part=>byId('saju-birth-time-'+part).value)) : null;
-  const sexValue = byId('saju-birth-sex').value;
+  const sexValue = document.querySelector('input[name="saju-birth-sex"]:checked')?.value;
   if (sexValue !== 'male' && sexValue !== 'female') throw new Error('성별 입력을 확인해 주세요.');
 
   if (timeKnown && !birthTime) throw birthValidationError(birthInputCopy(getUiLocale()).timeError);
