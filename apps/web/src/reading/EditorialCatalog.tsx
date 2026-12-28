@@ -103,7 +103,7 @@ function Card({product:p,locale,additional=[],direct=false,trialProducts=[]}:{pr
      <span className="editorial-card-arrow" aria-hidden="true">›</span>
     </div>
     <p className="editorial-description">{t(theme.copy)}</p>
-    <div className="editorial-price-row"><span>{t(p.kind==='base'?'분야별 해설':'특별 해설')}</span></div>
+
    </button>
    <button type="button" className="editorial-card-action" onClick={()=>open(additional.length>0)}>{additional.length>0?sajuCount('추가 해설 {count}종',additional.length,locale):t('상품 보기')} <span aria-hidden="true">{additional.length>0?'⌄':'›'}</span></button>
    {publicLink ? createPortal(<div className="editorial-catalog editorial-public-detail" data-ui-react-owned style={{'--editorial-accent':theme.color} as CSSProperties}><div data-detail-product={p.id}>{detailDialog}</div></div>,document.body) : detailDialog}
