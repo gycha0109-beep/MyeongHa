@@ -738,24 +738,15 @@ async function finishAuthenticated(session, loginMethod) {
     setStatus('로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.', 'error');
     return;
   }
-  if (promotion.status === 'merge-required') {
-    setStatus('로그인되었습니다. 이 브라우저의 별도 게스트 기록은 기존 계정에 임의로 합치지 않고 그대로 보존했습니다.', 'success');
-  } else if (promotion.status === 'guest-rejected') {
-    setStatus('로그인되었습니다. 더 이상 유효하지 않은 게스트 연결 정보는 해제했습니다.', 'success');
-  } else if (promotion.status === 'preserved') {
-    setStatus('로그인되었습니다. 게스트 기록 연결은 완료되지 않아 현재 브라우저에 그대로 보존했습니다.', 'success');
-  } else if (promotion.status === 'promoted') {
-    setStatus('계정 연결이 완료되었습니다. 이어 보던 흐름을 그대로 계속합니다.', 'success');
-  } else {
-    setStatus('로그인되었습니다.', 'success');
-  }
+  // Successful login navigates directly without flashing guest-record bookkeeping.
+  setStatus('');
   // Record only a completed sign-in that still owns the canonical session.
   try {
     if (loginMethod && readMemberSession()?.accessToken === session.accessToken) {
       rememberSuccessfulLoginMethod(loginMethod);
     }
   } catch { /* display preference must not interrupt authentication */ }
-  setTimeout(() => location.assign(nextHref()), 500);
+  location.assign(nextHref());
 }
 
 async function submitAuth({ email: rawEmail, password, confirmation }) {
