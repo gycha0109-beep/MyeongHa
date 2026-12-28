@@ -17,5 +17,5 @@ for(let i=0;i<codes.length;i++){
 }
 const output='// Generated from the pinned Saju lunar calendar engine (e6d6ddc560bfb4c70669b51afcb4b55d3f091d44).\n// Regenerate: node scripts/operations/build-web-lunar-calendar.mjs\nexport const LUNAR_START_YEAR=1800;\nexport const LUNAR_YEAR_ROWS='+JSON.stringify(rows)+';\n';
 const target=new URL('../../apps/web/src/birth/lunar-calendar-data.ts',import.meta.url);
-if(process.argv.includes('--check')){if(readFileSync(target,'utf8')!==output)throw new Error('Lunar metadata differs from pinned engine');}
+if(process.argv.includes('--check')){if(readFileSync(target,'utf8').replaceAll('\r\n','\n')!==output)throw new Error('Lunar metadata differs from pinned engine');}
 else writeFileSync(target,output);
