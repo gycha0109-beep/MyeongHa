@@ -37,7 +37,7 @@ export function BirthEditor({profile,onSaved,t}:{profile:BirthProfile;onSaved:(d
    <fieldset disabled={busy} className="my-birth-fields">
     <label>{t('생년월일')}<BirthDateField id="my-birth-date" calendar={draft.calendarType} leap={draft.isLeapMonth} value={draft.birthDate} onChange={birthDate=>update({birthDate})} onCalendarChange={(calendarType,isLeapMonth)=>update({calendarType,isLeapMonth})}/></label>
     <label>{t('출생 시간')}<BirthTimeFields prefix="my-birth-time" initialTime={draft.birthTime} disabled={!draft.timeKnown}/></label>
-    <div>{t('성별')}<BirthSexFields id="my-birth-sex" name="my-birth-sex" value={draft.sex??''} onChange={sex=>update({sex})}/></div>
+    <div className="mh-birth-sex-row"><span>{t('성별')}</span><BirthSexFields id="my-birth-sex" name="my-birth-sex" value={draft.sex??''} onChange={sex=>update({sex})}/></div>
     <label className="my-birth-check"><input type="checkbox" checked={!draft.timeKnown} onChange={e=>update({timeKnown:!e.target.checked,birthTime:draft.birthTime})}/>{t('시간 모름')}</label>
     <BirthPrivacyConsent id="my-birth-privacy-consent" />
    </fieldset>

@@ -31,6 +31,12 @@ describe('Saju birth input web contract', () => {
     expect(picker).toContain("setHour(hourRef.current?.value||'12')");
     expect(picker).toContain("setMinute(minuteRef.current?.value||'00')");
     expect(picker).toContain('birthTimeCanonical(period,hour,minute)');
+    expect(picker).toContain('onPointerMove={moveDial}');
+    expect(picker).toContain('setPointerCapture(e.pointerId)');
+    expect(picker).toContain('pickDial(e,drag.minute)');
+    expect(picker).toContain('onPointerUp={finishDial}');
+    const page = await readFile(new URL('../apps/web/src/reading/ReadingPage.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('saju-field-select mh-birth-sex-row');
   });
 
   it('does not reopen the create form after a registered profile hits a calculation outage', async () => {
