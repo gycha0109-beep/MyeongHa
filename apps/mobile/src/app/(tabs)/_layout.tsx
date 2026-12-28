@@ -32,9 +32,9 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('홈'), tabBarIcon: ({ color,focused }) => <TabIcon route="index" color={color} focused={focused} /> }} />
       <Tabs.Screen name="reading" options={{ title: t('사주'), tabBarIcon: ({ color,focused }) => <TabIcon route="reading" color={color} focused={focused} /> }} />
-      <Tabs.Screen name="chat" options={{ href: null, title: t('대화'), tabBarIcon: ({ color,focused }) => <TabIcon route="chat" color={color} focused={focused} /> }} />
+      <Tabs.Screen name="chat" options={{ title: t('대화'), tabBarIcon: ({ color,focused }) => <TabIcon route="chat" color={color} focused={focused} /> }} />
       <Tabs.Screen name="records" options={{ title: t('기록'), tabBarIcon: ({ color,focused }) => <TabIcon route="records" color={color} focused={focused} /> }} />
-      <Tabs.Screen name="my" options={{ title: t('마이'), tabBarIcon: ({ color,focused }) => <TabIcon route="my" color={color} focused={focused} /> }} />
+      <Tabs.Screen name="my" options={{ href: null, title: t('마이'), tabBarIcon: ({ color,focused }) => <TabIcon route="my" color={color} focused={focused} /> }} />
     </Tabs>
   );
 }

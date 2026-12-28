@@ -16,7 +16,7 @@ export function parseMobileCommerceHistory(x:unknown):History{
  const entries=arrays.map(k=>{const rows=x[k];if(!Array.isArray(rows)||!rows.every(obj))throw Error('INVALID_COMMERCE_HISTORY');return [k,rows]});
  return {...Object.fromEntries(entries),hasMore:x.hasMore} as History;
 }
-export function MobileCommerceHistory(){
+export function MobileCommerceHistory({receiptsOnly=false}:{receiptsOnly?:boolean}){
  const {colors}=useMobileTheme();const {locale}=useMobileUiLocale();const t=(s:string)=>syncedMobileCopy(s,locale);
  const [mode,setMode]=useState<'orders'|'passes'|null>(null),[data,setData]=useState<History|null>(null),[error,setError]=useState(false),[loading,setLoading]=useState(false);
  const epoch=useRef(0),focus=useRef(false);
@@ -31,8 +31,8 @@ export function MobileCommerceHistory(){
  const date=(x:unknown)=>typeof x==='string'&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleDateString(locale):'—';
  const row=(r:Row,index:number,title:string,lines:string[])=> <View key={String(r.id??index)} style={[styles.row,{borderColor:colors.border}]}><Text style={{color:colors.ink,fontWeight:'700'}}>{t(title)}</Text>{lines.map((line,i)=><Text key={i} style={{color:colors.muted}}>{line}</Text>)}</View>;
  return <View style={[styles.panel,{borderColor:colors.border,backgroundColor:colors.surface}]}>
-  <Pressable accessibilityRole="button" onPress={()=>mode==='orders'?clear():void load('orders')}><Text style={[styles.heading,{color:colors.ink}]}>{t('구매 내역')}  ↗</Text></Pressable>
-  <Pressable accessibilityRole="button" onPress={()=>mode==='passes'?clear():void load('passes')}><Text style={[styles.heading,{color:colors.ink}]}>{t('내 이용권')}  ↗</Text></Pressable>
+  <Pressable accessibilityRole="button" onPress={()=>mode==='orders'?clear():void load('orders')}><Text style={[styles.heading,{color:colors.ink}]}>{t(receiptsOnly?'결제 내역':'구매 내역')}  {mode==='orders'?'−':'+'}</Text></Pressable>
+  {!receiptsOnly&&<Pressable accessibilityRole="button" onPress={()=>mode==='passes'?clear():void load('passes')}><Text style={[styles.heading,{color:colors.ink}]}>{t('내 이용권')}  ↗</Text></Pressable>}
   {loading&&<Text style={{color:colors.muted}}>{t('내역을 확인하는 중입니다…')}</Text>}
   {error&&mode&&<Pressable accessibilityRole="button" onPress={()=>void load(mode)}><Text style={{color:colors.seal}}>{t('조회하지 못했습니다.')} · {t('다시 시도')}</Text></Pressable>}
   {data&&mode==='orders'&&(data.purchases.length?data.purchases.map((p,i)=>row(p,i,label(p.productKey),[date(p.date),p.status==='revoked'?t('결제 취소 또는 권한 회수'):t('결제 확인'),p.amount!==null&&p.amount!==undefined?String(p.amount)+' '+String(p.currency??''):t('금액 미확인')])):<Text style={{color:colors.muted}}>{t('확인된 결제 내역이 없습니다.')}</Text>)}
@@ -40,4 +40,4 @@ export function MobileCommerceHistory(){
   {data?.hasMore&&<Text style={{color:colors.muted}}>{t('최근 100건을 표시합니다.')}</Text>}
  </View>
 }
-const styles=StyleSheet.create({panel:{borderWidth:1,borderRadius:16,padding:18,gap:17},heading:{fontWeight:'700',fontSize:17},row:{borderTopWidth:StyleSheet.hairlineWidth,paddingVertical:11,gap:5}});
+const styles=StyleSheet.create({panel:{borderTopWidth:StyleSheet.hairlineWidth,paddingVertical:13,gap:10},heading:{fontWeight:'600',fontSize:14},row:{borderTopWidth:StyleSheet.hairlineWidth,paddingVertical:11,gap:5}});

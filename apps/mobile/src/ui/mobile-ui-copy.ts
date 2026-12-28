@@ -1,3 +1,4 @@
+import { CURRENT_MOBILE_COPY } from './mobile-current-ui-copy.js';
 import { MOBILE_UI_NATIVE_COPY } from './mobile-ui-native-copy.js';
 import { MOBILE_WEB_SAJU_SURFACE_COPY_V1 } from './mobile-web-saju-surface-copy-v1.js';
 import { lookupPlannedMobileStaticUiCopyV1 } from './mobile-planned-ui-copy-v1.js';
@@ -23,6 +24,8 @@ export function normalizeMobileUiLocale(value: unknown): MobileUiLocale {
 
 export function translateMobileUiCopy(source: string, locale: MobileUiLocale): string {
   if (locale === 'ko-KR') return source;
+  const current = CURRENT_MOBILE_COPY[source];
+  if (current) return current[locale === 'en-US' ? 0 : locale === 'ja-JP' ? 1 : locale === 'zh-CN' ? 2 : 3];
   // Native-reviewed copy retains priority; Web's newer reviewed copy is a
   // strict missing-key fallback for the four fixed presentation languages.
   if (locale === 'en-US' || locale === 'zh-CN') {

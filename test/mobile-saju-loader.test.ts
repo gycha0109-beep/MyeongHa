@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { MyeongHaApiClientErrorV1 } from '../packages/api-client/src/index.js';
-import { loadMobileCurrentSajuV1 } from '../apps/mobile/src/features/saju/mobile-saju-loader.js';
+import { createMobileSajuReuseV1 } from '../apps/mobile/src/features/saju/mobile-saju-reuse.js';
+import { isSameMobileSajuReadyProfileV1, loadMobileCurrentSajuV1 } from '../apps/mobile/src/features/saju/mobile-saju-loader.js';
 
 const profile = {
   birthProfileId: 'birth-1',
@@ -133,5 +134,113 @@ describe('mobile current Saju loader', () => {
     });
 
     expect(state).toEqual({ kind: 'saju_unavailable', retryable: true });
+  });
+});
+
+describe('mobile Saju reuse', () => {
+  it('reuses only a server-verified same profile and revision, and expires', async () => {
+    let now = 0;
+    let calls = 0;
+    let reads = 0;
+    const reuse = createMobileSajuReuseV1({now: () => now, ttlMs: 60});
+    const input = {
+      reuse,
+      birthService: {async readCurrent() { reads++; return profile; }},
+      sajuService: {async calculateCurrent() { calls++; return calculation; }},
+    };
+    expect((await loadMobileCurrentSajuV1(input)).kind).toBe('ready');
+    expect((await loadMobileCurrentSajuV1(input)).kind).toBe('ready');
+    expect(calls).toBe(1);
+    expect(reads).toBe(2);
+    now = 60;
+    await loadMobileCurrentSajuV1(input);
+    await loadMobileCurrentSajuV1({...input, force: true});
+    expect(calls).toBe(3);
+  });
+  it('does not reuse across profile or revision, or after explicit invalidation', async () => {
+    const reuse = createMobileSajuReuseV1();
+    let calls = 0;
+    const load = async () => { calls++; return calculation; };
+    await reuse.calculate(profile, load);
+    await reuse.calculate({...profile, birthProfileId: 'other-owner'}, load);
+    const revision = {...profile, currentRevision:{...profile.currentRevision, revisionId:'revision-2'}};
+    const newChart = async () => { calls++; return {...calculation, birthRevisionRef:'revision-2'}; };
+    await reuse.calculate(revision, newChart);
+    expect(calls).toBe(3);
+    reuse.invalidate();
+    await reuse.calculate(revision, newChart);
+    expect(calls).toBe(4);
+  });
+  it('discards a late old-owner result and retries failed loads', async () => {
+    const reuse = createMobileSajuReuseV1();
+    let settle!: (value: typeof calculation) => void;
+    const pending = reuse.calculate(profile, () => new Promise(resolve => {settle = resolve;}));
+    reuse.invalidate();
+    settle(calculation);
+    await pending;
+    let calls = 0;
+    const fail = async () => { calls++; throw new Error('network'); };
+    await expect(reuse.calculate(profile, fail)).rejects.toThrow('network');
+    const load = async () => { calls++; return calculation; };
+    await reuse.calculate(profile, load);
+    expect(calls).toBe(2);
+  });
+  it('coalesces concurrent requests and does not cache mismatched authority', async () => {
+    const reuse = createMobileSajuReuseV1();
+    let calls = 0;
+    const load = async () => { calls++; return {...calculation, birthRevisionRef: 'other'}; };
+    await Promise.all([reuse.calculate(profile, load), reuse.calculate(profile, load)]);
+    expect(calls).toBe(1);
+    await reuse.calculate(profile, load);
+    expect(calls).toBe(2);
+  });
+});
+
+describe('retained Saju view authority',()=>{
+  it('retains only the verified same profile and exact current revision',()=>{
+    const ready={kind:'ready' as const,profile,calculation};
+    expect(isSameMobileSajuReadyProfileV1(ready,profile)).toBe(true);
+    expect(isSameMobileSajuReadyProfileV1(ready,{...profile,birthProfileId:'different-owner'})).toBe(false);
+    expect(isSameMobileSajuReadyProfileV1(ready,{...profile,currentRevision:{...profile.currentRevision,revisionId:'replaced'}})).toBe(false);
+    expect(isSameMobileSajuReadyProfileV1(ready,null)).toBe(false);
+    expect(isSameMobileSajuReadyProfileV1({kind:'loading'},profile)).toBe(false);
+    expect(isSameMobileSajuReadyProfileV1({...ready,calculation:{...calculation,birthRevisionRef:'wrong'}},profile)).toBe(false);
+  });
+  it('publishes changed Birth authority before awaiting a slow calculation',async()=>{
+    const revised={...profile,currentRevision:{...profile.currentRevision,revisionId:'revised'}};
+    let release!:()=>void;
+    const events:string[]=[];
+    const load=loadMobileCurrentSajuV1({
+      birthService:{async readCurrent(){return revised;}},
+      sajuService:{async calculateCurrent(){events.push('calculate');await new Promise<void>(resolve=>release=resolve);return {...calculation,birthRevisionRef:'revised'};}},
+      onVerifiedBirthProfile: p=>events.push(p?.currentRevision.revisionId??'none'),
+    });
+    await Promise.resolve();
+    expect(events).toEqual(['revised','calculate']);
+    release();
+    expect((await load).kind).toBe('ready');
+  });
+  it('publishes missing Birth authority and avoids a calculation',async()=>{
+    const onVerified:unknown[]=[];
+    await loadMobileCurrentSajuV1({
+      birthService:{async readCurrent(){return null;}},
+      sajuService:{async calculateCurrent(){throw Error('must not calculate');}},
+      onVerifiedBirthProfile:p=>onVerified.push(p),
+    });
+    expect(onVerified).toEqual([null]);
+  });
+  it('revokes display on real authority invalidation, not ordinary forced revalidation',async()=>{
+    const reuse=createMobileSajuReuseV1();
+    const observed:number[]=[];
+    const unsubscribe=reuse.subscribeInvalidation(()=>observed.push(reuse.getAuthorityEpoch()));
+    await reuse.calculate(profile,async()=>calculation);
+    await reuse.calculate(profile,async()=>calculation,true);
+    expect(reuse.getAuthorityEpoch()).toBe(0);
+    expect(observed).toEqual([]);
+    reuse.invalidate();
+    reuse.invalidate();
+    expect(observed).toEqual([1,2]);
+    unsubscribe();reuse.invalidate();
+    expect(observed).toEqual([1,2]);
   });
 });

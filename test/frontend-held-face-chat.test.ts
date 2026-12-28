@@ -19,11 +19,12 @@ describe('customer frontend held routes',()=>{
       expect(html).not.toMatch(/content="0; url=(?:narrative|chat|face-reading)\.html"/u);
     }
   });
-  it('keeps native entry points held and removes visible links',()=>{
+  it('keeps legacy native entry points held while exposing the canonical free chat',()=>{
     expect(read('apps/mobile/src/app/(tabs)/reading/face.tsx')).toContain('return <Redirect href="/reading" />');
-    expect(read('apps/mobile/src/app/(tabs)/chat/index.tsx')).toContain('return <Redirect href="/narrative" />');
-    expect(read('apps/mobile/src/app/(tabs)/chat/[threadId].tsx')).toContain('return <Redirect href="/narrative" />');
-    expect(read('apps/mobile/src/app/(tabs)/_layout.tsx')).toMatch(/name="chat" options=\{\{ href: null/);
+    expect(read('apps/mobile/src/app/(tabs)/chat/index.tsx')).toContain('return <NativeFreeChatScreen />');
+    expect(read('apps/mobile/src/app/(tabs)/chat/[threadId].tsx')).toContain('return <Redirect href="/chat" />');
+    expect(read('apps/mobile/src/app/(tabs)/_layout.tsx')).not.toMatch(/name="chat" options=\{\{ href: null/);
+    expect(read('apps/mobile/src/app/(tabs)/_layout.tsx')).toMatch(/name="my" options=\{\{ href: null/);
     expect(read('apps/mobile/src/features/reading/ReadingSubnav.tsx')).not.toContain("key: 'face'");
     expect(read('apps/mobile/src/features/my/MyComponents.tsx')).not.toContain("route: '/chat'");
   });

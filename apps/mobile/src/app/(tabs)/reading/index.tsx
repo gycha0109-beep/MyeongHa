@@ -1,19 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { SajuElementV1 } from '@myeongha/api-client';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { mobileBirthServiceV1 } from '@/features/birth/native-mobile-birth-service';
-import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
 import { MobileEditorialCatalog } from '@/features/reading/MobileEditorialCatalog';
-import {
-  BirthSummaryCard,
-  CalculationCompleteness,
-  DayMasterCard,
-  ElementBalance,
-  SajuPillarGrid,
-} from '@/features/saju/SajuCalculationView';
-import { loadMobileCurrentSajuV1, type MobileSajuLoadStateV1 } from '@/features/saju/mobile-saju-loader';
+import { SajuPillarMorph } from '@/features/saju/SajuPillarMorph';
+import { isSameMobileSajuReadyProfileV1, loadMobileCurrentSajuV1, type MobileSajuLoadStateV1 } from '@/features/saju/mobile-saju-loader';
+import { mobileSajuReuseV1 } from '@/features/saju/native-mobile-saju-reuse';
+import { MobileSajuLoading } from '@/features/saju/MobileSajuLoading';
 import { mobileSajuServiceV1 } from '@/features/saju/native-mobile-saju-service';
 import { mobileSajuErrorCopyV1 } from '@/features/saju/mobile-saju-error-copy';
 import { createMobileSajuViewModelV1 } from '@/features/saju/saju-view-model';
@@ -32,43 +28,77 @@ export default function SajuScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
   const params=useLocalSearchParams<{product?:string}>();
-  const [state, setState] = useState<ScreenState>({ kind: 'loading' });
-  const [expanded,setExpanded]=useState(false);
-  const [chartTab,setChartTab]=useState<'pillars'|'elements'>('pillars');
+  const authorityEpoch=useSyncExternalStore(mobileSajuReuseV1.subscribeInvalidation,mobileSajuReuseV1.getAuthorityEpoch);
+  const [published,setPublished]=useState<{authorityEpoch:number;state:ScreenState}>(()=>({
+    authorityEpoch:mobileSajuReuseV1.getAuthorityEpoch(),state:{kind:'loading'},
+  }));
+  // Never render a chart from the previous owner, even if a blurred native
+  // tab has not processed its local state update yet.
+  const state:ScreenState=published.authorityEpoch===authorityEpoch?published.state:{kind:'loading'};
+  const [orbitOpen,setOrbitOpen]=useState(false);
+  const [selectedElement,setSelectedElement]=useState<SajuElementV1|null>(null);
+  const chartRevision=state.kind==='ready'?state.calculation.birthRevisionRef:null;
+  useEffect(()=>{setOrbitOpen(false);setSelectedElement(null)},[authorityEpoch,chartRevision]);
+  const viewportRef = useRef<View>(null);
+  const carouselInteractionRef = useRef<(() => void) | null>(null);
+  const onViewportScroll = useCallback(() => carouselInteractionRef.current?.(), []);
   const focused = useRef(false);
   const requestEpoch = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     if (!focused.current) return;
     const epoch = ++requestEpoch.current;
-    // Hide previous Subject's Birth and calculated pillars before re-reading.
-    setState({ kind: 'loading' });
+    const ownerEpoch = mobileSajuReuseV1.getAuthorityEpoch();
+    const isCurrent = () => focused.current && epoch === requestEpoch.current
+      && ownerEpoch === mobileSajuReuseV1.getAuthorityEpoch();
+    // Tabs retain their last ready state. Do not blank a same-owner chart
+    // before the authenticated Birth revision is rechecked in background.
+    setPublished(previous => previous.authorityEpoch===ownerEpoch && previous.state.kind==='ready'
+      ? previous : {authorityEpoch:ownerEpoch,state:{kind:'loading'}});
     const next = await loadMobileCurrentSajuV1({
       birthService: mobileBirthServiceV1,
       sajuService: mobileSajuServiceV1,
+      reuse: mobileSajuReuseV1,
+      force,
+      onVerifiedBirthProfile: profile => {
+        if (!isCurrent()) return;
+        setPublished(previous => previous.authorityEpoch===ownerEpoch &&
+          isSameMobileSajuReadyProfileV1(previous.state,profile)
+          ? previous : {authorityEpoch:ownerEpoch,state:{kind:profile===null?'birth_required':'loading'}});
+      },
     });
-    if (focused.current && epoch === requestEpoch.current) setState(next);
+    if (isCurrent()) setPublished({authorityEpoch:ownerEpoch,state:next});
   }, []);
+
+  // Keep the authority invalidation subscription active even while this
+  // retained tab is blurred. Birth edit and verified credential changes
+  // revoke the former chart before any later focus can paint it.
+  useEffect(() => {
+    const unsubscribe = mobileSajuReuseV1.subscribeInvalidation(() => {
+      requestEpoch.current += 1;
+      setPublished({authorityEpoch:mobileSajuReuseV1.getAuthorityEpoch(),state:{kind:'loading'}});
+      if (focused.current) void load();
+    });
+    const app=AppState.addEventListener('change', status => {
+      if (status==='active' && focused.current) void load();
+    });
+    return () => {unsubscribe();app.remove();};
+  },[load]);
 
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
-      // The signal is emitted only after a verified credential-store write.
-      // Treat it as invalidation, never as Saju/Reader authorization.
-      const unsubscribe = subscribeMobileSubjectCredentialChangesV1(() => {
-        void load();
-      });
       void load();
       return () => {
-        unsubscribe();
         focused.current = false;
         requestEpoch.current += 1;
-        setState({ kind: 'loading' });
+        // No authority change: leave the last ready chart in place.
       };
     }, [load]),
   );
 
-  const { refreshing, onRefresh } = useMobilePullRefreshV1(load);
+  const refreshChart = useCallback(() => load(true), [load]);
+  const { refreshing, onRefresh } = useMobilePullRefreshV1(refreshChart);
 
   const viewModel = state.kind === 'ready'
     ? createMobileSajuViewModelV1({
@@ -81,18 +111,15 @@ export default function SajuScreen() {
     <MobileScreen
       eyebrow="READING"
       decorativeHeader="saju"
+      viewportRef={viewportRef}
+      onViewportScroll={onViewportScroll}
       title={t('사주')}
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}
       description={t('태어난 순간의 이야기를 바탕으로 나의 명식을 알아보세요.')}
     >
 
-      {state.kind === 'loading' ? (
-        <View style={styles.stateCard}>
-          <ActivityIndicator color={mobileColors.navy} />
-          <Text style={styles.muted}>{syncedMobileCopy("사주를 펼치고 있습니다…",locale)}</Text>
-        </View>
-      ) : null}
+      {state.kind === 'loading' ? <MobileSajuLoading /> : null}
 
       {state.kind === 'birth_required' ? (
         <View style={styles.stateCard}>
@@ -113,15 +140,17 @@ export default function SajuScreen() {
       {viewModel !== null ? (
         <>
           <View style={styles.stateCard}>
-            <View style={styles.chartTabs}>{(['pillars','elements'] as const).map(tab=><Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:chartTab===tab}} onPress={()=>setChartTab(tab)} style={[styles.chartTab,chartTab===tab&&styles.chartTabActive]}><MobileUiText style={styles.chartTabText}>{tab==='pillars'?'나의 명식':'오행 균형'}</MobileUiText></Pressable>)}</View>
-            {chartTab==='pillars'?<SajuPillarGrid pillars={viewModel.pillars.map(p=>({...p,emphasis:false}))} />:<ElementBalance elementBalance={viewModel.elementBalance} />}
-            <Pressable accessibilityRole="button" onPress={()=>setExpanded(v=>!v)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{syncedMobileCopy(expanded?'닫기':'출생 정보 확인',locale)}</Text></Pressable>
-            {expanded&&<><BirthSummaryCard birthInput={viewModel.birthInput} /><DayMasterCard dayMaster={viewModel.dayMaster} /><CalculationCompleteness completeness={viewModel.completeness} /></>}
+            <SajuPillarMorph pillars={viewModel.pillars} birthInput={viewModel.birthInput} expanded={orbitOpen} selected={selectedElement} onSelect={setSelectedElement} />
+            <Pressable accessibilityRole="button" accessibilityState={{expanded:orbitOpen}} onPress={()=>{setOrbitOpen(open=>!open);setSelectedElement(null)}} style={styles.orbitToggle}>
+              <Text style={styles.orbitToggleText}>{({ 'ko-KR':['자세히 보기','접기'], 'en-US':['View details','Collapse'], 'ja-JP':['詳しく見る','閉じる'], 'zh-CN':['查看详情','收起'], 'zh-TW':['查看詳情','收合'] }[locale])[orbitOpen?1:0]}</Text><Text accessible={false} style={styles.orbitToggleIcon}>{orbitOpen?'⌃':'⌄'}</Text>
+            </Pressable>
+
+
           </View>
         </>
       ) : null}
 
-      <MobileEditorialCatalog {...(typeof params.product==='string'?{initialProduct:params.product}:{})} />
+      <MobileEditorialCatalog viewportRef={viewportRef} interactionRef={carouselInteractionRef} {...(typeof params.product==='string'?{initialProduct:params.product}:{})} />
 
       {state.kind === 'auth_error' ||
       state.kind === 'saju_unavailable' ||
@@ -132,7 +161,7 @@ export default function SajuScreen() {
           {state.retryable ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => void load()}
+              onPress={() => void refreshChart()}
               style={styles.secondaryButton}
             >
               <MobileUiText style={styles.secondaryButtonText}>다시 시도</MobileUiText>
@@ -153,10 +182,9 @@ const styles = StyleSheet.create({
     padding: 15,
     gap: 12,
   },
-  chartTabs:{flexDirection:'row',gap:6,padding:3,borderWidth:1,borderColor:mobileColors.border,borderRadius:10},
-  chartTab:{flex:1,minHeight:42,alignItems:'center',justifyContent:'center',borderRadius:8},
-  chartTabActive:{backgroundColor:mobileColors.canvas,borderWidth:1,borderColor:mobileColors.gold},
-  chartTabText:{color:mobileColors.ink,fontSize:14,fontWeight:'700'},
+  orbitToggle:{minHeight:43,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,borderRadius:8,borderWidth:StyleSheet.hairlineWidth,borderColor:mobileColors.border,backgroundColor:mobileColors.surface},
+  orbitToggleText:{fontSize:14,fontWeight:'700',color:mobileColors.gold},
+  orbitToggleIcon:{fontSize:18,color:mobileColors.gold,fontWeight:'700'},
   cardTitle: { color: mobileColors.ink, fontSize: 23, fontWeight: '800' },
   muted: { color: mobileColors.muted, fontSize: 16, lineHeight: 25, fontWeight: '500' },
   error: { color: mobileColors.seal, fontSize: 14, lineHeight: 20 },

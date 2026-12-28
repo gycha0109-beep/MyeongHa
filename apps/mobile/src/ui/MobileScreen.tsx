@@ -1,6 +1,7 @@
-import type { PropsWithChildren, ReactNode } from 'react';
+import type { PropsWithChildren, ReactNode, RefObject } from 'react';
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import {MobileReportFontProvider,MobileReportText} from '@/features/records/MobileReportTypography';
 import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { mobileColors } from '@/ui/mobile-colors';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
@@ -14,17 +15,22 @@ type MobileScreenProps = PropsWithChildren<{
   decorativeHeader?: "archive"|"saju";
   refreshing?: boolean;
   onRefresh?: () => void;
+  viewportRef?: RefObject<View | null>;
+  onViewportScroll?: () => void;
 }>;
 
-export function MobileScreen({ title, eyebrow, description, banner, decorativeHeader, refreshing = false, onRefresh, children }: MobileScreenProps) {
+export function MobileScreen({ title, eyebrow, description, banner, decorativeHeader, refreshing = false, onRefresh, children, viewportRef, onViewportScroll }: MobileScreenProps) {
   const styles = useMobileThemedStyles(staticStyles);
   const { colors, theme } = useMobileTheme();
   const headerArt=decorativeHeader==='archive'?require('../../assets/brand/records-archive.webp'):decorativeHeader==='saju'?(theme==='dark'?require('../../assets/brand/saju-dark.webp'):require('../../assets/brand/saju-light.webp')):null;
   return (
-    <View style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+    <View ref={viewportRef} collapsable={false} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       {banner ? <View style={{paddingHorizontal:24,paddingTop:8}}>{banner}</View> : null}
       <ScrollView
         contentContainerStyle={styles.content}
+        onScroll={onViewportScroll}
+        onScrollBeginDrag={onViewportScroll}
+        scrollEventThrottle={onViewportScroll ? 32 : undefined}
         refreshControl={onRefresh === undefined ? undefined : (
           <RefreshControl
             refreshing={refreshing}
@@ -41,7 +47,7 @@ export function MobileScreen({ title, eyebrow, description, banner, decorativeHe
             {decorativeHeader==='archive'&&<Image source={theme==='dark'?require('../../assets/brand/portrait-fade-dark.png'):require('../../assets/brand/portrait-fade-light.png')} resizeMode="stretch" accessible={false} style={[styles.headerBottomBlend,{tintColor:colors.surface}]}/>}
           </View>}
           {eyebrow ? <Text style={[styles.eyebrow, { color: theme === 'light' ? '#89602C' : colors.gold }]}>{eyebrow}</Text> : null}
-          <MobileBrandTitle accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</MobileBrandTitle>
+          {decorativeHeader==='archive'?<MobileReportFontProvider><MobileReportText accessibilityRole="header" style={[styles.title,{color:colors.ink}]}>{title}</MobileReportText></MobileReportFontProvider>:<MobileBrandTitle accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</MobileBrandTitle>}
           {description ? <Text style={[styles.description, { color: colors.muted }]}>{description}</Text> : null}
         </View>
         {children}

@@ -13,12 +13,19 @@ import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { MobileUiText } from '@/ui/MobileUiText';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
+import { useMobileTheme } from '@/ui/mobile-theme';
 
-export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
+const homeAnimals = [require('../../../../web/assets/zodiac/horse.png'),require('../../../../web/assets/zodiac/rabbit.png'),require('../../../../web/assets/zodiac/rooster.png')];
+const homeFortuneNotes = {'ko-KR':'나의 띠로 오늘의 흐름을 살펴보세요.','en-US':'See what today holds for your zodiac sign.','ja-JP':'自分の干支から今日の流れを見てみましょう。','zh-CN':'按照你的生肖，看看今天的运势。','zh-TW':'依照你的生肖，看看今天的運勢。'} as const;
+const homeFortuneCopy = {'ko-KR':'운세 확인','en-US':'View fortune','ja-JP':'運勢を見る','zh-CN':'查看运势','zh-TW':'查看運勢'} as const;
+
+export function MobileDailyZodiacFortune({ snapshot, onRefresh, homeFeature = false }: {
   snapshot: MobileHomeControllerSnapshotV1;
   onRefresh: () => Promise<void>;
+  homeFeature?: boolean;
 }) {
   const styles = useMobileThemedStyles(staticStyles);
+  const {theme, colors} = useMobileTheme();
   const { locale, t } = useMobileUiLocale();
   const [revealed, setRevealed] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -56,7 +63,14 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
 
   return (
     <View style={styles.section}>
-      <Pressable accessibilityRole="button" onPress={openFortune} style={styles.card}>
+      {homeFeature ? <Pressable accessibilityRole="button" accessibilityLabel={t('오늘의 띠별 운세')} onPress={openFortune} style={[styles.homeCard,{backgroundColor:colors.surface,borderColor:colors.border}]}>
+        <View style={styles.homeArt} accessible={false}>{homeAnimals.map((source,i)=><Image key={i} source={source} resizeMode="contain" accessible={false} style={[styles.homeAnimal,i===0?{top:0,left:36}:i===1?{bottom:1,left:4}:{bottom:1,right:0}]}/>)}</View>
+        <View style={styles.homeCopy}>
+          <MobileBrandTitle style={[styles.homeTitle,{color:colors.ink}]}>{t('오늘의 띠별 운세')}</MobileBrandTitle>
+          <Text style={{fontSize:13,lineHeight:19,color:colors.muted}}>{homeFortuneNotes[locale]??homeFortuneNotes['ko-KR']}</Text>
+          <View style={[styles.homeAction,{borderColor:theme==='dark'?'#f2b7cb':'#762d48'}]}><Text style={{color:theme==='dark'?'#f2b7cb':'#762d48',fontWeight:'700',fontSize:14}}>{homeFortuneCopy[locale]??homeFortuneCopy['ko-KR']} →</Text></View>
+        </View>
+      </Pressable> : <Pressable accessibilityRole="button" onPress={openFortune} style={styles.card}>
         <View style={styles.symbol}>
           <Text style={styles.symbolText}>✦</Text>
         </View>
@@ -65,7 +79,7 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
           <Text style={styles.cardSub}>{syncedMobileCopy("출생 정보를 등록하면 오늘의 띠별 운세를 볼 수 있어요.",locale)}</Text>
         </View>
         <Text style={styles.arrow}>→</Text>
-      </Pressable>
+      </Pressable>}
       <Modal visible={revealed} animationType="fade" transparent onRequestClose={() => setRevealed(false)}>
         <View style={styles.overlay}>
           <View style={styles.dialog} accessibilityLabel={t('오늘의 띠별 운세')}>
@@ -108,6 +122,12 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh }: {
 
 const styles = StyleSheet.create({
   section: { gap: 11 },
+  homeCard:{minHeight:170,position:'relative',borderRadius:14,borderWidth:1,overflow:'hidden',justifyContent:'center'},
+  homeArt:{position:'absolute',right:12,bottom:11,width:110,height:110},
+  homeAnimal:{position:'absolute',width:61,height:61},
+  homeCopy:{paddingHorizontal:19,paddingVertical:18,gap:9,maxWidth:'72%'},
+  homeTitle:{fontSize:25,lineHeight:33,fontWeight:'700'},
+  homeAction:{minHeight:40,paddingHorizontal:13,borderRadius:8,borderWidth:1,alignSelf:'flex-start',justifyContent:'center'},
   head: { gap: 5 },
   kicker: { color: mobileColors.gold, fontSize: 11, letterSpacing: 1.1, fontWeight: '900' },
   title: { color: mobileColors.ink, fontSize: 23, fontWeight: '900' },

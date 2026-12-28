@@ -29,7 +29,13 @@
       ],
       "expo-secure-store",
       "expo-notifications",
-      ["expo-file-system", { "supportsOpeningDocumentsInPlace": true, "enableFileSharing": true }],
+      [
+        "expo-file-system",
+        {
+          "supportsOpeningDocumentsInPlace": true,
+          "enableFileSharing": true
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -46,6 +52,7 @@
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "icon": "./assets/brand/app-icon.png"
   }
 }

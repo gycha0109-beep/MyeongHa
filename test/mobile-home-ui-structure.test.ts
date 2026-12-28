@@ -43,3 +43,15 @@ describe('mobile M5-B Home UI structure', () => {
     expect(components).not.toContain('행운');
   });
 });
+
+  it('provides exactly the distinct Saju, zodiac and real conversation home entries', async () => {
+    const screen = await readRepoFile('apps/mobile/src/app/(tabs)/index.tsx');
+    const hero = await readRepoFile('apps/mobile/src/features/home/MobilePremiumHomeHero.tsx');
+    expect(screen).toContain('<MobilePremiumHomeHero />');
+    expect(screen).toContain('<MobileDailyZodiacFortune');
+    expect(screen).toContain("router.push('/chat')");
+    expect(hero).toContain("router.push('/reading')");
+    expect(screen).not.toContain('MobileEditorialCatalog');
+    expect(screen + hero).not.toContain("router.push('/records')");
+    expect(screen + hero).not.toContain("router.push('/my')");
+  });

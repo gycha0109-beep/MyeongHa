@@ -3,22 +3,30 @@ import { router } from 'expo-router';
 import { MobileBrandTitle } from '@/ui/MobileBrandType';
 import { useMobileTheme } from '@/ui/mobile-theme';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
-import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
-const heroArt={light:require('../../../assets/brand/home-dark.webp'),dark:require('../../../assets/brand/home-dark.webp')};
+
+const heroArt=require('../../../assets/brand/home-dark.webp');
 const fade={light:require('../../../assets/brand/hero-fade-light.png'),dark:require('../../../assets/brand/hero-fade-dark.png')};
+const copy = {
+ 'ko-KR':['나의 사주,','오늘의 이야기','내 사주 보기','기본 사주는 회원가입 없이 볼 수 있어요.'],
+ 'en-US':['My Saju,', 'Today’s story','View my Saju','View your basic chart without an account.'],
+ 'ja-JP':['私の四柱推命、','今日の物語','自分の命式を見る','基本命式は会員登録なしで確認できます。'],
+ 'zh-CN':['我的八字，','今日的故事','查看我的八字','无需注册即可查看基础命盘。'],
+ 'zh-TW':['我的八字，','今日的故事','查看我的八字','無需註冊即可查看基本命盤。'],
+} as const;
+
 export function MobilePremiumHomeHero(){
- const {theme,colors}=useMobileTheme();const {locale}=useMobileUiLocale();const tr=(s:string)=>syncedMobileCopy(s,locale);const dark=theme==='dark';
- const panel=dark?'#211b29':'#f8eee8', accent=dark?'#f2b7cb':'#8b3f63', text=dark?'#fff3ec':'#2c2030';
+ const {theme,colors}=useMobileTheme();const {locale}=useMobileUiLocale();const dark=theme==='dark';
+ const [line1,line2,action]=copy[locale]??copy['ko-KR'];
+ const panel=dark?'#211b29':'#f8eee8', accent=dark?'#f2b7cb':'#762d48', text=dark?'#fff3ec':'#2c2030';
  return <View style={[s.hero,{backgroundColor:panel,borderColor:colors.border}]}>
-  <Image source={heroArt[theme]} style={s.art} resizeMode="cover" accessible={false}/>
+  <Image source={heroArt} style={s.art} resizeMode="cover" accessible={false}/>
   <Image source={fade[theme]} resizeMode="stretch" style={s.fade} accessible={false}/>
   <View style={s.body}>
-   <Text style={[s.eyebrow,{color:accent}]}>{tr('흐르는 시간을, 더 나은 이야기로')}</Text>
-   <MobileBrandTitle accessibilityRole="header" style={[s.title,{color:text}]}>{tr('요즘, 무엇이 가장')}<Text style={{color:accent}}>{'\n'+tr('궁금하세요?')}</Text></MobileBrandTitle>
-   <Text style={[s.subtitle,{color:text}]}>{tr('내 사주를 확인하고, 궁금한 주제의 전문 해설을 찾아보세요.')}</Text>
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/reading')} style={[s.button,{backgroundColor:dark?'#f3d5df':'#762d48'}]}><Text style={[s.buttonText,{color:dark?'#3b2231':'#fff7f2'}]}>{tr('내 사주 확인하기')}</Text><Text style={{color:dark?'#3b2231':'#fff7f2',fontSize:19}}>→</Text></Pressable>
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/records')} style={[s.button,{backgroundColor:dark?'#211b29e8':'#f8eee8e8',borderWidth:1,borderColor:colors.border}]}><Text style={[s.buttonText,{color:text}]}>{tr('내 해설서 보관함')}</Text><Text style={{color:accent,fontSize:19}}>↗</Text></Pressable>
+   <MobileBrandTitle accessibilityRole="header" style={[s.title,{color:text}]}>{line1}{'\n'}{line2}</MobileBrandTitle>
+   <Pressable accessibilityRole="button" onPress={()=>router.push('/reading')} style={[s.button,{backgroundColor:dark?'#f3d5df':'#762d48'}]}>
+    <Text style={[s.buttonText,{color:dark?'#3b2231':'#fff7f2'}]}>{action}</Text><Text style={{color:dark?'#3b2231':'#fff7f2',fontSize:19}}>→</Text>
+   </Pressable>
   </View>
  </View>;
 }
-const s=StyleSheet.create({hero:{borderWidth:1,borderRadius:16,overflow:'hidden',position:'relative',minHeight:305},art:{position:'absolute',right:0,top:0,width:'83%',height:'100%'},fade:{position:'absolute',right:0,top:0,width:'100%',height:'100%'},body:{padding:20,gap:12},eyebrow:{fontSize:12,fontWeight:'700',letterSpacing:.2,maxWidth:'86%'},title:{fontSize:31,lineHeight:41,fontWeight:'700',letterSpacing:-.7,maxWidth:'95%'},subtitle:{fontSize:15,lineHeight:23,fontWeight:'600',maxWidth:'76%',paddingVertical:3},button:{alignSelf:'flex-start',minHeight:47,minWidth:'71%',maxWidth:'100%',paddingVertical:10,paddingHorizontal:14,borderRadius:8,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12},buttonText:{fontSize:15,fontWeight:'700',flexShrink:1}});
+const s=StyleSheet.create({hero:{borderWidth:1,borderRadius:14,overflow:'hidden',position:'relative',minHeight:248},art:{position:'absolute',right:0,top:0,width:'90%',height:'100%'},fade:{position:'absolute',right:0,top:0,width:'100%',height:'100%'},body:{paddingHorizontal:20,paddingVertical:24,gap:12,justifyContent:'center',flexGrow:1},title:{fontSize:31,lineHeight:40,fontWeight:'700',letterSpacing:-.6,maxWidth:'90%',marginBottom:8},note:{fontSize:13,lineHeight:19,maxWidth:'86%'},button:{alignSelf:'flex-start',minHeight:46,minWidth:'63%',maxWidth:'100%',paddingVertical:10,paddingHorizontal:14,borderRadius:8,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12},buttonText:{fontSize:15,fontWeight:'700',flexShrink:1}});

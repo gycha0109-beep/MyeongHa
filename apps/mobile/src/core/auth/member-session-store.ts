@@ -4,6 +4,8 @@ import {
   type MemberSessionV1,
 } from '@myeongha/api-client';
 
+import { mobileMemberIdentityHintV1 } from './mobile-member-identity-hint';
+
 import type { SecureKeyValueStoreV1 } from '@/core/auth/guest-credential-store';
 import { emitMobileSubjectCredentialChangedV1 } from '@/core/session/mobile-subject-credential-changes';
 
@@ -92,10 +94,11 @@ export function createMobileMemberSessionStoreV1(
     if (previousRaw !== null) {
       try {
         const previous = parseStoredMemberSessionV1(previousRaw);
-        sameSubject =
-          previous.user.id !== null && persisted.user.id !== null
-            ? previous.user.id === persisted.user.id
-            : previous.accessToken === persisted.accessToken;
+        const previousIdentity=mobileMemberIdentityHintV1(previous);
+        const nextIdentity=mobileMemberIdentityHintV1(persisted);
+        sameSubject=previousIdentity!==null&&nextIdentity!==null
+          ? previousIdentity===nextIdentity
+          : previous.accessToken===persisted.accessToken;
       } catch {
         // A corrupt prior session is not evidence that the Subject persisted.
       }

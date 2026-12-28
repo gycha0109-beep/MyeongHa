@@ -16,13 +16,15 @@ describe('mobile M3-C Saju vertical slice structure', () => {
     expect(screen).not.toContain('interpretationAuthorized: true');
   });
 
-  it('renders the four calculation-only result sections', async () => {
+  it('renders birth date and four pillars first, with an opt-in element visualization', async () => {
     const screen = await readRepoFile('apps/mobile/src/app/(tabs)/reading/index.tsx');
 
-    expect(screen).toContain('SajuPillarGrid');
-    expect(screen).toContain('DayMasterCard');
-    expect(screen).toContain('ElementBalance');
-    expect(screen).toContain('CalculationCompleteness');
+    expect(screen).toContain('SajuPillarMorph');
+    expect(screen).toContain('birthInput={viewModel.birthInput}');
+    expect(screen).toContain('expanded={orbitOpen}');
+    expect(screen).not.toContain('setExpanded');
+    expect(screen).not.toContain('orbitOpen&&<ElementBalance');
+    expect(screen).not.toContain('BirthSummaryCard');
   });
 
   it('keeps Face Reading nested under the same primary Saju tab', async () => {

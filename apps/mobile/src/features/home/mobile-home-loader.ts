@@ -87,7 +87,7 @@ export async function loadMobileHomeV1(
     saju = Object.freeze({ kind: 'not_requested', reason: 'birth_required' });
   } else {
     try {
-      const calculation = await service.calculateCurrentSaju();
+      const calculation = await service.calculateCurrentSaju(birthResult.value);
       saju =
         calculation.birthRevisionRef === birthResult.value.currentRevision.revisionId
           ? Object.freeze({ kind: 'ready', calculation })

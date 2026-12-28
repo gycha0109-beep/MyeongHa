@@ -4,6 +4,8 @@ import type { DigitalReadingWithdrawalReasonV1 } from '@myeongha/api-client';
 
 import { subscribeMobileSubjectCredentialChangesV1 } from
   '@/core/session/mobile-subject-credential-changes';
+import {useMobileUiLocale} from '@/ui/mobile-ui-locale';
+import {syncedMobileCopy} from '@/ui/mobile-synced-copy';
 import { mobileColors } from '@/ui/mobile-colors';
 import {
   nativeMobileWithdrawalClaimServiceV1,
@@ -29,6 +31,7 @@ const STATUS:Readonly<Record<string,string>>=Object.freeze({
  * The server must independently persist a claim and confirm the receipt.
  */
 export function MobileWithdrawalClaimPanel(){
+  const {locale}=useMobileUiLocale();const tr=(s:string)=>syncedMobileCopy(s,locale);
   const [reason,setReason]=useState<DigitalReadingWithdrawalReasonV1>('not_provided');
   const [purchase,setPurchase]=useState('');
   const [unit,setUnit]=useState('');
@@ -123,51 +126,51 @@ export function MobileWithdrawalClaimPanel(){
 
   return (
     <View style={styles.card}>
-      <Text style={styles.heading}>청약철회 및 환불 요청</Text>
+      <Text style={styles.heading}>{tr('청약철회 및 환불 요청')}</Text>
       <Text style={styles.explain}>
-        접수는 환불 승인이 아닙니다. 제공 여부와 환불 사유는 별도로 검토합니다.
+        {tr('접수는 환불 승인이 아닙니다. 제공 여부와 환불 사유는 별도로 검토합니다.')}
       </Text>
       {accepted?(
         <View style={styles.receipt} accessibilityLiveRegion="polite">
-          <Text style={styles.label}>접수번호: {accepted.claimId}</Text>
-          <Text style={styles.label}>접수시각: {new Date(accepted.receivedAt).toLocaleString('ko-KR')}</Text>
-          <Text style={styles.status}>{STATUS[status]??'상태 확인 필요'}</Text>
+          <Text style={styles.label}>{tr('접수번호:')} {accepted.claimId}</Text>
+          <Text style={styles.label}>{tr('접수시각:')} {new Date(accepted.receivedAt).toLocaleString(locale)}</Text>
+          <Text style={styles.status}>{tr(STATUS[status]??'상태 확인 필요')}</Text>
           <Pressable accessibilityRole="button" disabled={pending}
             style={[styles.action,pending&&styles.disabled]} onPress={()=>void refresh()}>
-            <Text style={styles.actionText}>{pending?'확인 중…':'처리 상태 새로고침'}</Text>
+            <Text style={styles.actionText}>{tr(pending?'확인 중…':'처리 상태 새로고침')}</Text>
           </Pressable>
         </View>
       ):(
         <>
-          <Text style={styles.label}>접수 사유</Text>
+          <Text style={styles.label}>{tr('접수 사유')}</Text>
           <View style={styles.options}>
             {OPTIONS.map(([key,label])=>(
               <Pressable key={key} accessibilityRole="button" disabled={pending}
                 accessibilityState={{selected:reason===key,disabled:pending}}
                 onPress={()=>{setReason(key);changed();}}
                 style={[styles.option,reason===key&&styles.selected]}>
-                <Text style={styles.optionText}>{label}</Text>
+                <Text style={styles.optionText}>{tr(label)}</Text>
               </Pressable>
             ))}
           </View>
-          <Text style={styles.label}>구매 ID (선택)</Text>
+          <Text style={styles.label}>{tr('구매 ID (선택)')}</Text>
           <TextInput style={styles.input} value={purchase} editable={!pending}
-            accessibilityLabel="구매 ID" maxLength={36} autoCapitalize="none"
-            placeholder="알고 계시면 입력" placeholderTextColor={mobileColors.muted}
+            accessibilityLabel={tr('구매 ID')} maxLength={36} autoCapitalize="none"
+            placeholder={tr('알고 계시면 입력')} placeholderTextColor={mobileColors.muted}
             onChangeText={v=>{setPurchase(v);changed();}} />
-          <Text style={styles.label}>구매 단위 ID (선택)</Text>
+          <Text style={styles.label}>{tr('구매 단위 ID (선택)')}</Text>
           <TextInput style={styles.input} value={unit} editable={!pending}
-            accessibilityLabel="구매 단위 ID" maxLength={36} autoCapitalize="none"
-            placeholder="모르면 구매 ID와 함께 빈칸 유지"
+            accessibilityLabel={tr('구매 단위 ID')} maxLength={36} autoCapitalize="none"
+            placeholder={tr('모르면 구매 ID와 함께 빈칸 유지')}
             placeholderTextColor={mobileColors.muted}
             onChangeText={v=>{setUnit(v);changed();}} />
           <Pressable accessibilityRole="button" disabled={pending}
             style={[styles.action,pending&&styles.disabled]} onPress={()=>void submit()}>
-            <Text style={styles.actionText}>{pending?'접수 중…':'청약철회 요청 접수'}</Text>
+            <Text style={styles.actionText}>{tr(pending?'접수 중…':'청약철회 요청 접수')}</Text>
           </Pressable>
         </>
       )}
-      {error?<Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>:null}
+      {error?<Text style={styles.error} accessibilityLiveRegion="polite">{tr(error)}</Text>:null}
     </View>
   );
 }

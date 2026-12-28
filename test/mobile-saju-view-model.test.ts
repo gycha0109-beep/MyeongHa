@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMobileSajuViewModelV1 } from '../apps/mobile/src/features/saju/saju-view-model.js';
+import { groupMobileSajuElementTokens } from '../apps/mobile/src/features/saju/mobile-saju-element-tokens.js';
 
 const profile = {
   birthProfileId: 'birth-1',
@@ -80,6 +81,10 @@ describe('mobile Saju view model', () => {
       수: 2,
     });
     expect(view.completeness.headline).toBe('네 기둥 계산 완료');
+    const groups=groupMobileSajuElementTokens(view.pillars);
+    expect(groups.map(g=>({element:g.element,count:g.tokens.length}))).toEqual(view.elementBalance);
+    expect(new Set(groups.flatMap(g=>g.tokens.map(t=>t.id))).size).toBe(8);
+    expect(groups.find(g=>g.element==='금')?.tokens.map(t=>t.id)).toEqual(['day-stem','day-branch']);
   });
 
   it('does not count ambiguous or unavailable pillars as confirmed element facts', () => {
@@ -105,6 +110,10 @@ describe('mobile Saju view model', () => {
     expect(view.completeness.resolvedPillarCount).toBe(3);
     expect(view.completeness.headline).toBe('3/4 기둥 확정');
     expect(view.elementBalance.reduce((sum, item) => sum + item.count, 0)).toBe(6);
+    const tokens=groupMobileSajuElementTokens(view.pillars).flatMap(g=>g.tokens);
+    expect(tokens).toHaveLength(6);
+    expect(tokens.some(t=>t.pillar==='hour')).toBe(false);
+    expect(view.pillars.find(p=>p.key==='hour')).toMatchObject({stemElement:null,branchElement:null});
   });
 
   it('rejects a calculation bound to another Birth revision', () => {

@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { MobileSajuViewModelV1 } from './saju-view-model';
+import type { SajuElementV1 } from '@myeongha/api-client';
+import { elementInk, SajuElementOrbit } from './SajuElementOrbit';
 import { mobileSajuDayNameV1, mobileSajuDayQualifiersV1 } from './mobile-saju-day-labels';
 import { MOBILE_SAJU_BIRTH_FIELDS_V1, mobileSajuBirthLabelV1, projectMobileSajuBirthFactsV1 } from './mobile-saju-birth-display';
 import { useMobileTheme } from '@/ui/mobile-theme';
-import { MobileBrandTitle } from '@/ui/MobileBrandType';
+import { MobileBrandTitle, MobileSajuGlyph } from '@/ui/MobileBrandType';
 import { mobileColors } from '@/ui/mobile-colors';
 import { MobileUiText } from '@/ui/MobileUiText';
 import { useMobileThemedStyles } from '@/ui/use-mobile-themed-styles';
@@ -27,28 +29,32 @@ export function BirthSummaryCard({ birthInput }: Pick<MobileSajuViewModelV1, 'bi
   );
 }
 
-export function SajuPillarGrid({ pillars }: Pick<MobileSajuViewModelV1, 'pillars'>) {
+export function SajuPillarGrid({ pillars, birthInput, selectedElement = null }: Pick<MobileSajuViewModelV1, 'pillars'|'birthInput'> & { selectedElement?: SajuElementV1 | null }) {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
-  const {theme}=useMobileTheme();
-  const elementColor=(h:string)=>{const k= ['甲乙寅卯','丙丁巳午','戊己辰戌丑未','庚辛申酉','壬癸亥子'].findIndex(group=>group.includes(h)&&h!=='');return (theme==='dark'?['#a8d0b1','#efb1ae','#dec28f','#e7ddd0','#a8c8e2']:['#4a7256','#a64e49','#95712f','#686b70','#4f7895'])[k]};
+  const {theme,colors}=useMobileTheme();
+  const facts=projectMobileSajuBirthFactsV1(birthInput,locale);
+  const calendar=({ 'ko-KR':['양력','음력','윤달'], 'en-US':['Solar','Lunar','Leap month'], 'ja-JP':['新暦','旧暦','閏月'], 'zh-CN':['公历','农历','闰月'], 'zh-TW':['國曆','農曆','閏月'] }[locale]);
+  const calendarLabel=calendar[birthInput.calendarType==='lunar'?1:0]+(birthInput.calendarType==='lunar'&&birthInput.isLeapMonth?' · '+calendar[2]:'');
+  const elementColor=(element:SajuElementV1|null)=>element?elementInk(theme,element):undefined;
+  const selectedStyle=(element:SajuElementV1|null,day:boolean)=>selectedElement===null?{color:day?(theme==='dark'?'#EAC0C9':'#A34A54'):colors.ink}:element===selectedElement?{color:elementColor(element),backgroundColor:colors.canvas,opacity:1}:{color:colors.muted,opacity:.57};
   const japaneseBranches: Readonly<Record<string, string>> = { 子: 'ね', 丑: 'うし', 寅: 'とら', 卯: 'う', 辰: 'たつ', 巳: 'み', 午: 'うま', 未: 'ひつじ', 申: 'さる', 酉: 'とり', 戌: 'いぬ', 亥: 'い' };
   return (
     <View style={styles.section}>
-      <MobileBrandTitle style={styles.sectionTitle}>{t("나의 명식")}</MobileBrandTitle>
+      <MobileBrandTitle style={[styles.sectionTitle,{fontSize:22}]}>{t("나의 명식")}</MobileBrandTitle>
+      <View style={styles.inlineBirth}>
+        <MobileBrandTitle style={[styles.inlineBirthDate,{color:colors.ink}]}>{facts.date}</MobileBrandTitle>
+        <Text style={[styles.inlineBirthMeta,{color:colors.muted}]}>{calendarLabel} · {facts.time}</Text>
+      </View>
       <View style={styles.pillarRow}>
-        {pillars.map((pillar) => (
+        {pillars.map((pillar,index) => (
           <View
             key={pillar.key}
-            style={[styles.pillarCard, pillar.emphasis && styles.pillarCardEmphasis]}
+            style={[styles.pillarCard,index>0&&{borderLeftWidth:StyleSheet.hairlineWidth,borderLeftColor:colors.border},pillar.emphasis&&{backgroundColor:theme==='dark'?'#251F29':'#F8EBE6'}]}
           >
             <Text style={styles.pillarLabel}>{t(pillar.label)}</Text>
-            <Text style={[styles.hanja, pillar.emphasis && styles.hanjaEmphasis,elementColor(pillar.stemHanja)?{color:elementColor(pillar.stemHanja)}:null]}>
-              {pillar.stemHanja}
-            </Text>
-            <Text style={[styles.hanja, pillar.emphasis && styles.hanjaEmphasis,elementColor(pillar.branchHanja)?{color:elementColor(pillar.branchHanja)}:null]}>
-              {pillar.branchHanja}
-            </Text>
+            <MobileSajuGlyph style={[styles.hanja,selectedStyle(pillar.stemElement,pillar.emphasis)]}>{pillar.stemHanja}</MobileSajuGlyph>
+            <MobileSajuGlyph style={[styles.hanja,selectedStyle(pillar.branchElement,pillar.emphasis)]}>{pillar.branchHanja}</MobileSajuGlyph>
             <Text style={styles.pillarHangul}>
               {pillar.status === 'resolved'
                 ? locale === 'ko-KR'
@@ -84,31 +90,8 @@ export function DayMasterCard({ dayMaster }: Pick<MobileSajuViewModelV1, 'dayMas
   );
 }
 
-export function ElementBalance({ elementBalance }: Pick<MobileSajuViewModelV1, 'elementBalance'>) {
-  const styles = useMobileThemedStyles(staticStyles);
-  const { t } = useMobileUiLocale();
-  const maximum = Math.max(1, ...elementBalance.map((item) => item.count));
-  return (
-    <View style={styles.card}>
-      <MobileUiText style={styles.sectionTitle}>오행 균형</MobileUiText>
-      <MobileUiText style={styles.caption}>확정된 기둥의 천간·지지만 집계합니다.</MobileUiText>
-      {elementBalance.map((item) => (
-        <View key={item.element} style={styles.balanceRow}>
-          <Text style={styles.elementLabel}>{t(item.element)}</Text>
-          <View style={styles.track}>
-            <View
-              style={[
-                styles.fill,
-                { flex: item.count / maximum },
-              ]}
-            />
-            <View style={{ flex: 1 - item.count / maximum }} />
-          </View>
-          <Text style={styles.count}>{item.count}</Text>
-        </View>
-      ))}
-    </View>
-  );
+export function ElementBalance({ pillars, selectedElement, onSelect }: Pick<MobileSajuViewModelV1, 'pillars'> & { selectedElement: SajuElementV1 | null; onSelect: (element:SajuElementV1)=>void }) {
+  return <SajuElementOrbit pillars={pillars} selected={selectedElement} onSelect={onSelect} />;
 }
 
 export function CalculationCompleteness({
@@ -145,22 +128,21 @@ const styles = StyleSheet.create({
   birthDetailLabel: { flex: 1, color: mobileColors.muted, fontSize: 13, lineHeight: 20 },
   birthDetailValue: { flex: 2, textAlign: 'right', color: mobileColors.navy, fontSize: 13, lineHeight: 20, fontWeight: '700' },
   sectionTitle: { color: mobileColors.ink, fontSize: 19, fontWeight: '800' },
-  pillarRow: { flexDirection: 'row', gap: 8 },
+  inlineBirth:{gap:3,paddingBottom:3},
+  inlineBirthDate:{fontSize:17,letterSpacing:-.35},
+  inlineBirthMeta:{fontSize:12,lineHeight:17,fontWeight:'500'},
+  pillarRow: { flexDirection: 'row', gap: 0, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: mobileColors.border },
   pillarCard: {
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: mobileColors.border,
-    borderRadius: 10,
-    backgroundColor: mobileColors.canvas,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 4,
-    gap: 4,
+    gap: 2,
   },
-  pillarCardEmphasis: { borderColor: mobileColors.gold, borderWidth: 2 },
-  pillarLabel: { color: mobileColors.muted, fontSize: 12, fontWeight: '700' },
-  hanja: { color: mobileColors.ink, fontSize: 31, lineHeight:40, fontWeight: '700' },
+  pillarCardEmphasis: { backgroundColor: mobileColors.canvas, borderRadius: 8 },
+  pillarLabel: { color: mobileColors.muted, fontSize: 12, fontWeight: '600',marginBottom:4 },
+  hanja: { color: mobileColors.ink, fontSize: 31, lineHeight:43, fontWeight: '600',textAlign:'center',borderRadius:5,paddingHorizontal:5 },
   hanjaEmphasis: { color: mobileColors.navy },
   pillarHangul: { color: mobileColors.muted, fontSize: 11, fontWeight: '700' },
   dayMasterHanja: { color: mobileColors.navy, fontSize: 54, fontWeight: '700', textAlign: 'center' },
