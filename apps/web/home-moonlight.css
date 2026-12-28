@@ -37,8 +37,6 @@ body.product-page .mhx-section-title {font:700 clamp(23px,2.25vw,28px)/1.35 var(
 .mhx-sale-status {font-size:13px;color:var(--home-muted);padding:6px 10px;border:1px solid var(--home-edge);border-radius:30px;white-space:nowrap}
 .mhx-home .mhx-all-link {font-size:15px;font-weight:700;color:var(--home-accent);white-space:nowrap}
 /* One equal-weight gallery, not a featured trio. No bottom controls. */
-.mhx-gallery-price{color:var(--home-price);font-size:15px;font-weight:750;white-space:nowrap}
-.mhx-gallery-price small{font-size:12px;font-weight:650}
 .mhx-topics{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:none;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;min-width:0;padding:2px 0 4px;cursor:grab}
 .mhx-topics::-webkit-scrollbar{display:none}
 .mhx-topics[data-dragging],.mhx-topics[data-edge-scroll]{scroll-snap-type:none;scroll-behavior:auto}
@@ -112,7 +110,6 @@ body.product-page .mhx-home :is(a,button):focus-visible {outline:2px solid var(-
  body.product-page .mhx-section-title {font-size:22px}
  .mhx-section-head p {font-size:14px}
  .mhx-section-actions {width:100%;flex-direction:row;flex-wrap:wrap;gap:9px;align-items:center}
- .mhx-gallery-price{font-size:13px}.mhx-gallery-price small{font-size:11px}
  .mhx-sale-status {font-size:12px}
  .mhx-home .mhx-all-link {font-size:12px;margin-left:auto}
  .mhx-topics{gap:9px;cursor:auto;scroll-snap-type:x proximity}
