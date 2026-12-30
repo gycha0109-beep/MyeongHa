@@ -1,3 +1,4 @@
+import {tryHandleKiccPgReview,serveKiccReviewPage} from '../workers/cloudflare-kicc-pg-review.mjs';
 import {tryHandleCloudflarePortOnePaidV1} from '../workers/cloudflare-portone-paid-checkout.mjs';
 import {serveSajuTrialRoute} from './saju-trial-routes.mjs';
 import {tryHandleCloudflareSajuMemberZeroV1} from '../workers/cloudflare-saju-member-zero-checkout.mjs';
@@ -188,6 +189,8 @@ export default {
       return withWorkerVersion(new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }), env);
     }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const pgReview=await tryHandleKiccPgReview(request,env);
+      if(pgReview!==null)return withWorkerVersion(pgReview,env);
       const paidCommerce=await tryHandleCloudflarePortOnePaidV1(request,env);
       if(paidCommerce!==null)return withWorkerVersion(paidCommerce,env);
       const memberZero=await tryHandleCloudflareSajuMemberZeroV1(request,env);
@@ -228,6 +231,10 @@ export default {
       return withWorkerVersion(new Response(response.body,{
         status:response.status,statusText:response.statusText,headers,
       }),env);
+    }
+    if (url.pathname === '/saju-product.html' && url.searchParams.get('review')==='1' &&
+        (request.method==='GET'||request.method==='HEAD')) {
+      return withWorkerVersion(await serveKiccReviewPage(await sealedRuntime.fetch(request,env,ctx)),env);
     }
     // Only existing readers/library bookmarks survive; the shop lives in /reading.html.
     const narrativeRedirect = standaloneNarrativeRedirectV1(request, url);
