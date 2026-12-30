@@ -43,7 +43,9 @@ async function prepare(){
    status.textContent=new URLSearchParams(location.search).has('returned')
       ?'결제창에서 돌아왔습니다. 이 심사 환경에서는 실제 청구 및 해설서 발급이 이루어지지 않습니다.'
       :'이지페이 테스트 결제입니다. 실제 청구나 해설서 발급은 이루어지지 않습니다.';
-   for(const b of buttons){b.hidden=false;b.disabled=true;}\n   try{await loadSdk();}catch(e){status.textContent='카드 결제 모듈 연결 실패. 새로고침해 다시 시도해 주세요. ('+safeCode(e)+')';}\n   finally{for(const b of buttons)b.disabled=false;}
+   for(const b of buttons){b.hidden=false;b.disabled=true;}
+   try{await loadSdk();}catch(e){status.textContent='카드 결제 모듈 연결 실패. 새로고침해 다시 시도해 주세요. ('+safeCode(e)+')';}
+   finally{for(const b of buttons)b.disabled=false;}
  }catch{
    if(explicit){panel.hidden=false;login.hidden=false;status.textContent='등록된 심사 전용 회원으로 로그인한 뒤 이 페이지를 다시 열어주세요.';}
  }
@@ -54,8 +56,11 @@ for(const b of buttons)b.addEventListener('click',async()=>{
  try{
    bearer=await getActiveBearer();
    if(bearer?.kind!=='member')throw Error('login required');
-   stage='결제 요청 생성';\n   const context=await request('/api/pg-review/checkout/'+encodeURIComponent(b.dataset.reviewProduct),'POST');
-   stage='결제 모듈 연결';\n   const sdk=await loadSdk();\n   stage='이지페이 카드창 호출';
+   stage='결제 요청 생성';
+   const context=await request('/api/pg-review/checkout/'+encodeURIComponent(b.dataset.reviewProduct),'POST');
+   stage='결제 모듈 연결';
+   const sdk=await loadSdk();
+   stage='이지페이 카드창 호출';
    status.textContent='이지페이 테스트 결제창을 열고 있습니다.';
    const outcome=await sdk.requestPayment(context.checkout);
    status.textContent=outcome?.code?'테스트 결제창이 닫혔거나 진행되지 않았습니다. '+safeCode(outcome)+' 다시 열 수 있습니다.':'테스트 결제창이 종료되었습니다. 실제 청구 및 발급은 진행되지 않습니다.';
