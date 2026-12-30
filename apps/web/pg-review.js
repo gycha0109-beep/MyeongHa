@@ -53,6 +53,7 @@ async function prepare(){
 for(const b of buttons)b.addEventListener('click',async()=>{
  if(busy||b.hidden||bearer?.kind!=='member')return;
  busy=true;for(const x of buttons)x.disabled=true;
+ let stage="회원 인증";
  try{
    bearer=await getActiveBearer();
    if(bearer?.kind!=='member')throw Error('login required');
@@ -64,8 +65,8 @@ for(const b of buttons)b.addEventListener('click',async()=>{
    status.textContent='이지페이 테스트 결제창을 열고 있습니다.';
    const outcome=await sdk.requestPayment(context.checkout);
    status.textContent=outcome?.code?'테스트 결제창이 닫혔거나 진행되지 않았습니다. '+safeCode(outcome)+' 다시 열 수 있습니다.':'테스트 결제창이 종료되었습니다. 실제 청구 및 발급은 진행되지 않습니다.';
- }catch{
-   status.textContent='테스트 결제창을 열지 못했습니다. 로그인 상태와 네트워크를 확인하고 다시 시도해 주세요.';
+ }catch(e){
+   status.textContent='테스트 결제창을 열지 못했습니다. '+stage+' 단계'+(safeCode(e)?' ('+safeCode(e)+')':'')+'.';
  }finally{busy=false;for(const x of buttons)x.disabled=false;}
 });
 prepare();
