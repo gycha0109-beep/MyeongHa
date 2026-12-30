@@ -51,7 +51,7 @@ export async function tryHandleKiccPgReview(request,env,deps={}){
    if(identity?.kind!=='member'||identity.verifiedAuthUserId!==config.user)return denied();
    if(isAccess)return response(200,{ok:true,mode:'sandbox'});
    if(request.headers.get('content-length')!==null&&request.headers.get('content-length')!=='0')return denied();
-   if(request.body!==null)return denied();
+   if(request.body!==null){const reader=request.body.getReader();try{const chunk=await reader.read();if(!chunk.done&&chunk.value?.byteLength!==0)return denied();}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}}
    const p=getEditorialProductV2(id);
    const price=getEditorialApprovedSinglePriceKrwV2(p.id);
    if(!Number.isSafeInteger(price)||price<=0)return denied();
@@ -59,7 +59,7 @@ export async function tryHandleKiccPgReview(request,env,deps={}){
    const paymentId='mha_kicc_test_'+hex(crypto.getRandomValues(new Uint8Array(12)));
    return response(200,{ok:true,mode:'sandbox',checkout:{
      storeId:config.store,channelKey:config.channel,paymentId,orderName,totalAmount:price,
-     currency:'CURRENCY_KRW',payMethod:'CARD',products:[{id:p.id,name:orderName,amount:price,quantity:1}],
+     currency:'KRW',payMethod:'CARD',products:[{id:p.id,name:orderName,amount:price,quantity:1}],
      redirectUrl:origin+'/saju-product.html?review=1&returned=1',
    }});
  }catch{return denied();}
