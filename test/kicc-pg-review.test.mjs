@@ -45,6 +45,7 @@ describe('KICC institutional review',()=>{
    expect(data.checkout.paymentId).toMatch(/^mha_kicc_test_[a-f0-9]{24}$/u);
    expect(data).not.toHaveProperty('receipt');
   }
-  expect((await tryHandleKiccPgReview(new Request(origin+'/api/pg-review/checkout/wealth.base',{method:'POST',headers:{Authorization:'Bearer a.b.c',Origin:origin},body:''}),env,deps)).status).toBe(200);\n  expect(await tryHandleKiccPgReview(request('/api/commerce/purchase-intents','POST'),env,deps)).toBeNull();
+  expect((await tryHandleKiccPgReview(new Request(origin+'/api/pg-review/checkout/wealth.base',{method:'POST',headers:{Authorization:'Bearer a.b.c',Origin:origin},body:''}),env,deps)).status).toBe(200);
+  expect(await tryHandleKiccPgReview(request('/api/commerce/purchase-intents','POST'),env,deps)).toBeNull();
  });
 });
