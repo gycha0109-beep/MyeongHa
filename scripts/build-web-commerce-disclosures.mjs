@@ -22,6 +22,12 @@ const fullRefund = '결제한 해설이 제공되지 않았거나 명하의 시�
 const product = getEditorialProductV2('wealth.base');
 const price = getEditorialApprovedSinglePriceKrwV2(product.id);
 if (!Number.isSafeInteger(price) || price <= 0) throw new Error('Approved product price unavailable');
+const reviewProducts=['wealth.base','career.base','romance.base'].map(id=>{
+  const p=getEditorialProductV2(id);
+  const amount=getEditorialApprovedSinglePriceKrwV2(id);
+  if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Approved price unavailable');
+  return '<section><h2>'+esc(p.title)+' 해설서</h2><p><strong>'+amount.toLocaleString('ko-KR')+'원</strong> · 1회 결제</p><ol>'+p.sections.map(x=>'<li>'+esc(x.title)+'</li>').join('')+'</ol><button type="button" hidden data-review-product="'+esc(id)+'">신용카드 결제창 열기</button></section>';
+}).join('');
 const help = '<a href="/contact.html">온라인 문의</a> 또는 ' + contact;
 const pages = {
   'terms.html': page('이용약관',
@@ -41,11 +47,13 @@ const pages = {
     '<li>고객지원: 회신 이메일, 문의 내용 및 처리 이력을 답변에 사용합니다. 소비자 불만·분쟁 처리 기록은 3년 보관합니다.</li></ul>' +
     '<h2>개인정보 처리 위탁</h2><ul><li>포트원(주식회사 코리아포트원): 결제 연동, 결제 결과 확인, 취소·환불 처리 지원. 운영 결제 기능 이용 시 적용됩니다.</li><li>Supabase: 회원 인증과 서비스 DB 운영. Cloudflare: 웹 서비스 운영 및 보안. Google Cloud: 사주 계산·해설 발급 서버 운영.</li></ul>' +
     '<h2>파기와 권리 행사</h2><p>처리 목적이 끝난 정보는 법령에 따라 파기하며, 법정 보존이 필요한 기록은 해당 목적에 한하여 보관합니다. 열람·정정·삭제·처리정지 요청은 ' + help + '로 접수할 수 있습니다. 개인정보 관련 문의도 같은 창구로 받습니다.</p>'),
-  'saju-product.html': page(product.title + ' · 분야별 해설',
-    '<p>명하의 ' + esc(product.title) + ' 해설은 개인의 출생정보를 바탕으로 재물을 얻고 지키는 흐름과 자산 관리 방향을 풀이하는 디지털 해설서입니다.</p><h2>정상가</h2><p><strong>' + price.toLocaleString('ko-KR') + '원</strong> · 1회 결제</p>' +
-    '<h2>해설 구성</h2><ol>' + product.sections.map(s => '<li>' + esc(s.title) + '</li>').join('') + '</ol><h2>제공 방식과 기간</h2><p>' + supply + '</p>' +
-    '<h2 id="payment">결제 안내</h2><ol><li>사주 해설 목록에서 상품과 정상가를 확인합니다.</li><li>본인 계정 로그인과 사주 입력 후 주문 내용을 확인합니다.</li><li>일반 결제가 가능한 경우 포트원 결제창에서 결제합니다.</li><li>발급 완료 후 본인 계정 보관함에서 해설을 열람합니다.</li></ol><p>현재 온라인 주문은 받지 않습니다.</p>' +
-    '<p>' + fullRefund + ' <a href="/refund.html">환불·취소 정책 전문 보기</a></p><p><a href="/reading.html">사주 해설 상품 목록</a></p>'),
+  'saju-product.html': page('사주 해설 상품 안내',
+    '<p>명하의 분야별 사주 해설은 출생정보를 기반으로 생성하는 개인 맞춤형 디지털 해설서입니다. 실운영 주문은 현재 받지 않습니다.</p>'+
+    '<section id="pg-review-panel" hidden><h2>심사 전용 결제 검수</h2><p id="pg-review-status" role="status"></p><p id="pg-review-login" hidden><a href="/auth.html">로그인</a> 후 이 페이지를 다시 열어주세요.</p></section>'+
+    reviewProducts+'<h2>제공 방식과 기간</h2><p>'+supply+'</p>'+
+    '<h2 id="payment">결제 안내</h2><ol><li>상품과 정상가를 확인합니다.</li><li>본인 계정 로그인과 사주 입력 후 주문 내용을 확인합니다.</li><li>일반 결제가 가능한 경우 포트원 결제창에서 결제합니다.</li><li>발급 완료 후 본인 계정 보관함에서 해설을 열람합니다.</li></ol>'+
+    '<p>'+fullRefund+' <a href="/refund.html">환불·취소 정책 전문 보기</a></p><p><a href="/reading.html">전체 사주 해설 목록</a></p><script type="module" src="/pg-review.js"></script>'),
+
 };
 
 for (const [file, content] of Object.entries(pages)) await writeFile(join(out, file), content);
