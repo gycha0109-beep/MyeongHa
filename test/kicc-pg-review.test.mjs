@@ -41,10 +41,10 @@ describe('KICC institutional review',()=>{
    const r=await tryHandleKiccPgReview(request('/api/pg-review/checkout/'+product,'POST'),env,deps);
    expect(r.status).toBe(200);
    const data=await r.json();
-   expect(data).toMatchObject({ok:true,mode:'sandbox',checkout:{channelKey:sandbox,totalAmount:8900,payMethod:'CARD',products:[{id:product,amount:8900,quantity:1}]}});
+   expect(data).toMatchObject({ok:true,mode:'sandbox',checkout:{channelKey:sandbox,totalAmount:8900,currency:'KRW',payMethod:'CARD',products:[{id:product,amount:8900,quantity:1}]}});
    expect(data.checkout.paymentId).toMatch(/^mha_kicc_test_[a-f0-9]{24}$/u);
    expect(data).not.toHaveProperty('receipt');
   }
-  expect(await tryHandleKiccPgReview(request('/api/commerce/purchase-intents','POST'),env,deps)).toBeNull();
+  expect((await tryHandleKiccPgReview(new Request(origin+'/api/pg-review/checkout/wealth.base',{method:'POST',headers:{Authorization:'Bearer a.b.c',Origin:origin},body:''}),env,deps)).status).toBe(200);\n  expect(await tryHandleKiccPgReview(request('/api/commerce/purchase-intents','POST'),env,deps)).toBeNull();
  });
 });
