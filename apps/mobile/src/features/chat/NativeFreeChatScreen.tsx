@@ -2,6 +2,7 @@ import {MobileChatCoachmark,MobileChatPeopleGuide,MobileChatCoachControls,type C
 import {useMobileChatGuideLayer} from './MobileChatGuideHost';
 import {chatIntroGate} from './native-chat-intro-gate';
 import {MobileChatGuestInvite} from './MobileChatGuestInvite';
+import {MobileChatHistoryExample} from './MobileChatHistoryExample';
 import {MobileFadeModal,useMobileReducedMotion} from '@/ui/MobileFadeModal';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,16 +45,18 @@ export default function FreeChatScreen(){
  useFocusEffect(useCallback(()=>{setGuestDismissed(false);setCoachFocused(true);return()=>{setCoachFocused(false);if(introVisible.current)dismissIntro()}},[dismissIntro]));
  useEffect(()=>{if(coachFocused&&!loading&&owner&&state&&!sessionError&&chatIntroGate.begin('chat')){introVisible.current=true;setCoach('character')}},[coachFocused,loading,owner,state,sessionError]);
  const guestInvite=coachFocused&&!loading&&!owner&&!sessionError&&!guestDismissed;
- const [dialog,setDialog]=useState<'people'|'history'|'credits'|'rename'|null>(null),[edit,setEdit]=useState<FreeChatThread|null>(null),[title,setTitle]=useState('');
+ const [dialog,setDialog]=useState<'people'|'history'|'history-demo'|'credits'|'rename'|null>(null),[edit,setEdit]=useState<FreeChatThread|null>(null),[title,setTitle]=useState('');
  const guideLayer=useMobileChatGuideLayer();
  const personRef=useRef<View>(null),creditsRef=useRef<View>(null),historyRef=useRef<View>(null),inputRef=useRef<TextInput>(null);
  const [targetRect,setTargetRect]=useState<LayoutRectangle|null>(null);
  const frame=guideLayer?.frame;
- const measureTarget=useCallback(()=>{if(!frame||!coach||coach==='people')return;const target=coach==='character'?personRef.current:coach==='credits'?creditsRef.current:coach==='history'?historyRef.current:inputRef.current;target?.measureInWindow((x,y,width,height)=>{if(width>0&&height>0)setTargetRect({x:x-frame.x,y:y-frame.y,width,height})})},[frame,coach,state!==null]);
+ const measureTarget=useCallback(()=>{if(!frame||!coach||coach==='people'||coach==='historyDemo')return;const target=coach==='character'?personRef.current:coach==='credits'?creditsRef.current:coach==='history'?historyRef.current:inputRef.current;target?.measureInWindow((x,y,width,height)=>{if(width>0&&height>0)setTargetRect({x:x-frame.x,y:y-frame.y,width,height})})},[frame,coach,state!==null]);
  useEffect(()=>{setTargetRect(null);const timer=setTimeout(measureTarget,90);return()=>clearTimeout(timer)},[measureTarget,dialog,coachFocused]);
  const peopleScroll=useRef<ScrollView>(null),peopleTouched=useRef(false),reducedMotion=useMobileReducedMotion();
  const openPeople=useCallback(()=>{if(coach==='character'){peopleTouched.current=false;setCoach('people')}setDialog('people')},[coach]);
  const advancePeople=useCallback(()=>{setDialog(null);if(coach==='people')setCoach('credits')},[coach]);
+ const openHistoryDemo=useCallback(()=>{setCoach('historyDemo');setDialog('history-demo')},[]);
+ const advanceHistoryDemo=useCallback(()=>{setDialog(null);setCoach('composer')},[]);
  const skipPeople=useCallback(()=>{setDialog(null);dismissIntro()},[dismissIntro]);
  useEffect(()=>{if(!coach||dialog!==null)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{dismissIntro();return true});return()=>sub.remove()},[coach,dialog,dismissIntro]);
  useEffect(()=>{if(coach!=='people'||dialog!=='people'||reducedMotion)return;let first:ReturnType<typeof setTimeout>|undefined,second:ReturnType<typeof setTimeout>|undefined;first=setTimeout(()=>{if(peopleTouched.current)return;peopleScroll.current?.scrollTo({y:70,animated:true});second=setTimeout(()=>{if(!peopleTouched.current)peopleScroll.current?.scrollTo({y:0,animated:true})},720)},520);return()=>{clearTimeout(first);clearTimeout(second)}},[coach,dialog,reducedMotion]);
@@ -78,9 +81,9 @@ export default function FreeChatScreen(){
  const thread=state?.threads.find(x=>x.id===active)??noThread;
  const blocked=busy||loading||pending!==null;
  const openLogin=useCallback(()=>{setGuestDismissed(true);router.push('/my')},[]);
- const advanceCoach=useCallback(()=>{if(coach==='character'){if(!blocked)openPeople()}else if(coach==='credits')setCoach('history');else if(coach==='history'){setCoach('composer')}else if(coach==='composer'&&state){dismissIntro();inputRef.current?.focus()}},[coach,blocked,openPeople,state!==null,dismissIntro]);
+ const advanceCoach=useCallback(()=>{if(coach==='character'){if(!blocked)openPeople()}else if(coach==='credits')setCoach('history');else if(coach==='history'){openHistoryDemo()}else if(coach==='composer'&&state){dismissIntro();inputRef.current?.focus()}},[coach,blocked,openPeople,openHistoryDemo,state!==null,dismissIntro]);
  const setGlobalOverlay=guideLayer?.setOverlay;
- const overlay=useMemo(()=>coachFocused&&state!==null&&coach!==null&&coach!=='people'&&dialog===null&&frame?<MobileChatCoachmark stage={coach} viewport={frame} target={targetRect} answerCredits={state?.creditPolicy.answerCredits??10} hasComposer={state!==null} onNext={advanceCoach} onSkip={dismissIntro}/>:null,[coachFocused,coach,dialog,frame,targetRect,state?.creditPolicy.answerCredits,state!==null,advanceCoach,dismissIntro]);
+ const overlay=useMemo(()=>coachFocused&&state!==null&&coach!==null&&coach!=='people'&&coach!=='historyDemo'&&dialog===null&&frame?<MobileChatCoachmark stage={coach} viewport={frame} target={targetRect} answerCredits={state?.creditPolicy.answerCredits??10} hasComposer={state!==null} onNext={advanceCoach} onSkip={dismissIntro}/>:null,[coachFocused,coach,dialog,frame,targetRect,state?.creditPolicy.answerCredits,state!==null,advanceCoach,dismissIntro]);
  useEffect(()=>{setGlobalOverlay?.(overlay);return()=>setGlobalOverlay?.(null)},[setGlobalOverlay,overlay]);
  const send=async()=>{
   if(!owner||!state||lock.current||loading)return;
@@ -107,9 +110,9 @@ export default function FreeChatScreen(){
  return <KeyboardAvoidingView style={[styles.root,{backgroundColor:colors.canvas}]} behavior={Platform.OS==='ios'?'padding':undefined}>
   <View style={[styles.bar,{borderColor:colors.border,backgroundColor:colors.surface}]}>
    <Pressable accessibilityRole="button" accessibilityLabel={t('캐릭터 변경')} ref={personRef} onLayout={measureTarget} disabled={!state||blocked} onPress={openPeople} style={styles.person}>{avatar(selected,42)}<View><MobileBrandTitle style={{fontSize:19,color:colors.ink}}>{name(selected)} ▾</MobileBrandTitle><Text style={{color:colors.muted,fontSize:11}}>{t('캐릭터 변경')}</Text></View></Pressable>
-   <Pressable accessibilityRole="button" ref={creditsRef} onLayout={measureTarget} disabled={!state||blocked} onPress={()=>setDialog('credits')} style={[styles.button,{borderColor:colors.border}]}><Text style={{color:colors.gold,fontWeight:'800'}}>{state?state.balance.toLocaleString(locale)+' '+t('크레딧'):'—'}</Text></Pressable>
+   <Pressable accessibilityRole="button" ref={creditsRef} onLayout={measureTarget} disabled={!state||blocked||coach==='credits'} onPress={()=>{if(coach!=='credits')setDialog('credits')}} style={[styles.button,{borderColor:colors.border}]}><Text style={{color:colors.gold,fontWeight:'800'}}>{state?state.balance.toLocaleString(locale)+' '+t('크레딧'):'—'}</Text></Pressable>
   </View>
-  <View style={[styles.actions,{borderColor:colors.border}]}>{button(t('대화 기록'),()=>setDialog('history'),!state||blocked,measureTarget,historyRef)}{button('+ '+t('새 대화'),()=>selectThread(newId()),!state||blocked)}</View>
+  <View style={[styles.actions,{borderColor:colors.border}]}>{button(t('대화 기록'),()=>{if(coach==='history')openHistoryDemo();else setDialog('history')},!state||blocked,measureTarget,historyRef)}{button('+ '+t('새 대화'),()=>selectThread(newId()),!state||blocked)}</View>
   <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={styles.content} onContentSizeChange={()=>scroll.current?.scrollToEnd({animated:false})} keyboardShouldPersistTaps="handled">
    {loading?<ActivityIndicator color={colors.navy}/>:!owner&&!sessionError?<View style={styles.empty}><MobileBrandTitle style={{fontSize:23,color:colors.ink}}>{t('로그인 후 대화하기')}</MobileBrandTitle><Text style={{color:colors.muted,textAlign:'center'}}>{t('대화 기록과 크레딧은 계정에 저장됩니다.')}</Text>{button(t('로그인'),openLogin)}</View>:!state?<View style={styles.empty}><Text style={{color:colors.seal,textAlign:'center'}}>{t(notice)}</Text>{button(t('다시 시도'),()=>void reload())}</View>:null}
    {state&&!thread.messages.length&&!pending&&<View style={styles.empty}>{avatar(selected,88)}<MobileBrandTitle style={{color:colors.ink,fontSize:22,textAlign:'center'}}>{name(selected)}{locale==='ko-KR'?'에게 무엇이든 물어보세요':' · '+t('대화')}</MobileBrandTitle><Text style={{color:colors.muted,textAlign:'center',lineHeight:22}}>{t('궁금한 점을 편하게 이야기해 주세요.')}</Text></View>}
@@ -122,13 +125,15 @@ export default function FreeChatScreen(){
    {pending&&!busy?button(t('같은 요청 다시 확인'),()=>void send()):<><TextInput ref={inputRef} onLayout={measureTarget} onFocus={()=>{if(coach==='composer')dismissIntro()}} editable={!busy&&!pending&&!loading} value={draft} onChangeText={setDraft} multiline maxLength={2000} placeholder={t('궁금한 이야기를 입력하세요')} placeholderTextColor={colors.muted} style={[styles.input,{color:colors.ink,borderColor:colors.border}]}/><Pressable accessibilityRole="button" accessibilityLabel={t('보내기')} disabled={!draft.trim()||blocked} onPress={()=>void send()} style={[styles.send,{backgroundColor:colors.navy,opacity:!draft.trim()||blocked?.45:1}]}><Text style={{color:colors.canvas,fontSize:20,fontWeight:'800'}}>↑</Text></Pressable></>}
   </View>}
   <MobileChatGuestInvite visible={guestInvite} onDismiss={()=>setGuestDismissed(true)} onLogin={openLogin}/>
-  <MobileFadeModal retainOnClose transparent visible={dialog!==null} animationType="fade" onRequestClose={()=>{if(busy)return;if(coach==='people')skipPeople();else setDialog(null)}}>
-   <View style={styles.overlay}>{coach==='people'&&dialog==='people'&&<MobileChatCoachControls onNext={advancePeople} onSkip={skipPeople}/>}
-    {dialog==='credits'&&<Pressable testID="credits-backdrop" accessibilityRole="button" accessibilityLabel={t('닫기')} disabled={busy} onPress={()=>setDialog(null)} style={StyleSheet.absoluteFill}/>}<View style={[styles.sheet,coach==='people'&&dialog==='people'&&{marginTop:44},dialog==='credits'&&styles.creditSheet,{backgroundColor:colors.surface,borderColor:colors.border}]}>
-   <View style={styles.sheetHead}><MobileBrandTitle style={{fontSize:22,color:colors.ink}}>{t(dialog==='people'?'캐릭터 변경':dialog==='history'?'대화 기록':dialog==='rename'?'대화 제목 수정':'크레딧')}</MobileBrandTitle>{button(t('닫기'),dialog==='people'?advancePeople:()=>setDialog(null),busy)}</View>
+  <MobileFadeModal retainOnClose transparent visible={dialog!==null} animationType="fade" onRequestClose={()=>{if(busy)return;if(coach==='people'||coach==='historyDemo')skipPeople();else setDialog(null)}}>
+   <View style={styles.overlay}>{coach==='people'&&dialog==='people'&&<MobileChatCoachControls top={8} onNext={advancePeople} onSkip={skipPeople}/>}
+   {coach==='historyDemo'&&dialog==='history-demo'&&<MobileChatCoachControls top={8} onNext={advanceHistoryDemo} onSkip={skipPeople}/>}
+    {dialog==='credits'&&<Pressable testID="credits-backdrop" accessibilityRole="button" accessibilityLabel={t('닫기')} disabled={busy} onPress={()=>setDialog(null)} style={StyleSheet.absoluteFill}/>}<View style={[styles.sheet,(coach==='people'&&dialog==='people'||coach==='historyDemo'&&dialog==='history-demo')&&{marginTop:44},dialog==='credits'&&styles.creditSheet,{backgroundColor:colors.surface,borderColor:colors.border}]}>
+   <View style={styles.sheetHead}><MobileBrandTitle style={{fontSize:22,color:colors.ink}}>{t(dialog==='people'?'캐릭터 변경':(dialog==='history'||dialog==='history-demo')?'대화 기록':dialog==='rename'?'대화 제목 수정':'크레딧')}</MobileBrandTitle>{button(t('닫기'),dialog==='people'?advancePeople:dialog==='history-demo'?advanceHistoryDemo:()=>setDialog(null),busy)}</View>
    {coach==='people'&&dialog==='people'&&<MobileChatPeopleGuide/>}
    <ScrollView ref={peopleScroll} onTouchStart={()=>{peopleTouched.current=true}} onScrollBeginDrag={()=>{peopleTouched.current=true}} keyboardShouldPersistTaps="handled" style={{maxHeight:coach==='people'&&dialog==='people'?300:480}}>
    {dialog==='people'&&FREE_CHAT_PEOPLE.map(p=><Pressable key={p} onPress={()=>{setSelected(p);advancePeople()}} accessibilityRole="button" accessibilityState={{selected:p===selected}} style={[styles.row,{borderColor:colors.border}]}>{avatar(p,44)}<Text style={{flex:1,color:colors.ink,fontSize:17}}>{name(p)}</Text><Text style={{color:colors.gold}}>{p===selected?'✓':''}</Text></Pressable>)}
+   {dialog==='history-demo'&&<MobileChatHistoryExample onAdvance={advanceHistoryDemo}/>}
    {dialog==='history'&&state?.threads.map(th=><View key={th.id} style={[styles.row,{borderColor:colors.border}]}><Pressable style={{flex:1,minHeight:42,justifyContent:'center'}} onPress={()=>{selectThread(th.id);setDialog(null)}}><Text style={{color:colors.ink,fontWeight:th.id===active?'800':'500'}} numberOfLines={2}>{th.label}</Text></Pressable>{button(t('수정'),()=>{setEdit(th);setTitle(th.label);setDialog('rename')},busy)}{button(t('삭제'),()=>Alert.alert(t('대화 삭제'),t('삭제한 대화는 복구할 수 없습니다.'),[{text:t('취소'),style:'cancel'},{text:t('삭제'),style:'destructive',onPress:()=>void change('delete',th)}]),busy)}</View>)}
    {dialog==='history'&&!state?.threads.length&&<Text style={{color:colors.muted,padding:15}}>{t('저장된 대화가 없습니다.')}</Text>}
    {dialog==='rename'&&edit&&<View style={{gap:12}}><TextInput value={title} onChangeText={setTitle} maxLength={80} style={[styles.input,{color:colors.ink,borderColor:colors.border}]}/>{button(t('저장'),()=>void change('rename',edit,title),!title.trim()||busy)}</View>}

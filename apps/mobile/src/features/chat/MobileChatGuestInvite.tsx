@@ -5,7 +5,7 @@ import {useMobileTheme} from '@/ui/mobile-theme';
 import {useMobileUiLocale} from '@/ui/mobile-ui-locale';
 
 const copy={
- 'ko-KR':{title:'명하의 대리인에게 사주를 물어보세요!',body:'로그인하고 궁금한 이야기를 나눠보세요.',login:'로그인 / 회원가입',later:'나중에'},
+ 'ko-KR':{title:'로그인하고 명하의 캐릭터에게 직접 사주를 물어보세요.',body:'로그인하고 궁금한 이야기를 나눠보세요.',login:'로그인 / 회원가입',later:'나중에'},
  'en-US':{title:'Ask MyeongHa’s guides about your Saju!',body:'Sign in to start a conversation about what matters to you.',login:'Sign in / sign up',later:'Not now'},
  'ja-JP':{title:'命河の案内人に四柱推命を聞いてみましょう！',body:'ログインして気になることを話してみましょう。',login:'ログイン / 新規登録',later:'あとで'},
  'zh-CN':{title:'向命河的向导询问四柱命理吧！',body:'登录后聊聊你想了解的事。',login:'登录 / 注册',later:'稍后'},
