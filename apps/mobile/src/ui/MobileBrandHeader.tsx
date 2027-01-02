@@ -1,5 +1,6 @@
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import { useState } from 'react';
-import { Image, ImageBackground, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMobileTheme } from './mobile-theme';
 import { useMobileUiLocale } from './mobile-ui-locale';
@@ -21,7 +22,7 @@ export function MobileBrandHeader(){
    <Pressable accessibilityRole="button" accessibilityLabel={t('언어 선택')} onPress={()=>setShow(true)} style={[s.control,{borderColor:colors.border}]}><Image source={icons.language} style={[s.icon,{tintColor:iconColor}]} accessible={false}/></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={t('마이페이지')} onPress={()=>router.push('/my')} style={[s.control,{borderColor:colors.border}]}><Image source={icons.my} style={[s.icon,{tintColor:iconColor}]} accessible={false}/></Pressable>
   </View>
-  <Modal visible={show} animationType="fade" transparent onRequestClose={()=>setShow(false)}><Pressable onPress={()=>setShow(false)} style={s.scrim}><View style={[s.sheet,{backgroundColor:colors.surface,borderColor:colors.border}]}>{options.map(o=><Pressable key={o.value} accessibilityRole="radio" accessibilityState={{selected:locale===o.value}} onPress={()=>{setLocale(o.value);setShow(false)}} style={s.locale}><Text numberOfLines={1} style={{color:colors.ink,fontSize:16,fontWeight:locale===o.value?'700':'500',flex:1}}>{o.label}</Text><Text style={{color:colors.gold}}>{locale===o.value?'✓':''}</Text></Pressable>)}</View></Pressable></Modal>
+  <MobileFadeModal visible={show} animationType="fade" transparent onRequestClose={()=>setShow(false)}><Pressable onPress={()=>setShow(false)} style={s.scrim}><View style={[s.sheet,{backgroundColor:colors.surface,borderColor:colors.border}]}>{options.map(o=><Pressable key={o.value} accessibilityRole="radio" accessibilityState={{selected:locale===o.value}} onPress={()=>{setLocale(o.value);setShow(false)}} style={s.locale}><Text numberOfLines={1} style={{color:colors.ink,fontSize:16,fontWeight:locale===o.value?'700':'500',flex:1}}>{o.label}</Text><Text style={{color:colors.gold}}>{locale===o.value?'✓':''}</Text></Pressable>)}</View></Pressable></MobileFadeModal>
  </ImageBackground>
 }
 const s=StyleSheet.create({header:{minHeight:70,paddingHorizontal:16,paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},brand:{flexDirection:'row',alignItems:'center',gap:8,minHeight:44},word:{fontSize:26,lineHeight:32,letterSpacing:1},englishWord:{fontSize:24,lineHeight:32,letterSpacing:0.2},roman:{fontSize:10,letterSpacing:1.4,marginTop:1},seal:{borderWidth:1,borderRadius:3,minWidth:21,paddingVertical:3,paddingHorizontal:4,alignItems:'center'},sealText:{fontSize:11,lineHeight:14,fontWeight:'600',textAlign:'center'},buttons:{flexDirection:'row',gap:7},control:{width:40,height:40,borderWidth:1,borderRadius:24,alignItems:'center',justifyContent:'center'},icon:{width:25,height:25,resizeMode:'contain'},scrim:{flex:1,backgroundColor:'#11151c88',justifyContent:'center',padding:32},sheet:{borderWidth:1,borderRadius:16,padding:12},locale:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:15}});

@@ -1,8 +1,9 @@
-import {AccessibilityInfo, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
+import {Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import {useEffect,useState,useRef} from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useMobileTheme} from '@/ui/mobile-theme';
 import {useMobileUiLocale} from '@/ui/mobile-ui-locale';
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import {MobileBrandTitle,MobileSajuGlyph} from '@/ui/MobileBrandType';
 
 const portraits=[require('../../../../web/assets/characters/baekheon-portrait-v2.webp'),require('../../../../web/assets/characters/doyoon-portrait-v2.webp'),require('../../../../web/assets/characters/yunho-portrait-v2.webp')];
@@ -19,15 +20,14 @@ const glyphs=[['甲','子'],['乙','丑'],['丙','寅'],['丁','卯']] as const;
 export function MobileSajuFirstVisit({visible,onDismiss}:{visible:boolean;onDismiss:()=>void}){
  const {colors,theme}=useMobileTheme(),{locale}=useMobileUiLocale(),{height,width,fontScale}=useWindowDimensions(),insets=useSafeAreaInsets();
  const c=copy[locale]??copy['ko-KR'];
- const [page,setPage]=useState(0),[reduced,setReduced]=useState(true);
+ const [page,setPage]=useState(0);
  const bodyScroll=useRef<ScrollView>(null);
- useEffect(()=>{let alive=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(alive)setReduced(v)}).catch(()=>{});const s=AccessibilityInfo.addEventListener('reduceMotionChanged',setReduced);return()=>{alive=false;s.remove()}},[]);
  useEffect(()=>{if(visible)setPage(0)},[visible]);
  useEffect(()=>{bodyScroll.current?.scrollTo({y:0,animated:false})},[page]);
  const last=page===1,dark=theme==='dark',buttonBg=colors.navy,buttonInk=dark?'#172838':'#FFFBF6';
  const compact=width<350||height<710||fontScale>1.3;
  const softBorder=dark?'#3E4D55':'#E4D7C7';
- return <Modal visible={visible} transparent animationType={reduced?'none':'fade'} statusBarTranslucent onRequestClose={onDismiss}>
+ return <MobileFadeModal visible={visible} transparent statusBarTranslucent onRequestClose={onDismiss}>
   <View style={[s.backdrop,{paddingTop:Math.max(insets.top,12),paddingBottom:Math.max(insets.bottom,12),paddingHorizontal:compact?12:18}]}>
    <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onDismiss}/>
    <View accessibilityViewIsModal style={[s.panel,{maxHeight:Math.max(250,height-insets.top-insets.bottom-24),backgroundColor:colors.surface,borderColor:colors.border,paddingHorizontal:compact?18:24}]}>
@@ -66,7 +66,7 @@ export function MobileSajuFirstVisit({visible,onDismiss}:{visible:boolean;onDism
     </View>
    </View>
   </View>
- </Modal>;
+ </MobileFadeModal>;
 }
 const s=StyleSheet.create({
  backdrop:{flex:1,backgroundColor:'rgba(11,21,26,0.72)',alignItems:'center',justifyContent:'center'},

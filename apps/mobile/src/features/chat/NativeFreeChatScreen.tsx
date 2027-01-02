@@ -1,6 +1,9 @@
+import {MobileChatFirstVisit} from './MobileChatFirstVisit';
+import {chatIntroGate} from './native-chat-intro-gate';
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { nativeMobileRuntimeV1 as runtime } from '@/core/runtime/native-mobile-runtime';
 import { subscribeMobileSubjectCredentialChangesV1 } from '@/core/session/mobile-subject-credential-changes';
 import { useMobileTheme } from '@/ui/mobile-theme';
@@ -31,6 +34,10 @@ export default function FreeChatScreen(){
  const name=(p:FreeChatPerson)=>resolveCharacterDisplayNameV1(p==='doyoon'?'doyun':p,locale)??tone[p];
  const [state,setState]=useState<FreeChatState|null>(null),[owner,setOwner]=useState<string|null>(null),[loading,setLoading]=useState(true),[sessionError,setSessionError]=useState(false),[busy,setBusy]=useState(false);
  const [selected,setSelected]=useState<FreeChatPerson>('seyeon'),[active,setActive]=useState(newId),[draft,setDraft]=useState(''),[pending,setPending]=useState<FreeChatRequest|null>(null),[notice,setNotice]=useState('');
+ const [introOpen,setIntroOpen]=useState(false);
+ const introVisible=useRef(false);
+ const dismissIntro=useCallback(()=>{if(chatIntroGate.dismiss()){introVisible.current=false;setIntroOpen(false)}},[]);
+ useFocusEffect(useCallback(()=>{if(chatIntroGate.begin('chat')){introVisible.current=true;setIntroOpen(true)}return()=>{if(introVisible.current)dismissIntro()}},[dismissIntro]));
  const [dialog,setDialog]=useState<'people'|'history'|'credits'|'rename'|null>(null),[edit,setEdit]=useState<FreeChatThread|null>(null),[title,setTitle]=useState('');
  const epoch=useRef(0),lock=useRef(false),ownerRef=useRef<string|null>(null),pendingRef=useRef<FreeChatRequest|null>(null),activeRef=useRef(active),scroll=useRef<ScrollView>(null);
  const selectThread=(id:string)=>{activeRef.current=id;setActive(id);setDraft('');setNotice('')};
@@ -91,7 +98,7 @@ export default function FreeChatScreen(){
   {state&&<View style={[styles.composer,{borderColor:colors.border,backgroundColor:colors.surface}]}>
    {pending&&!busy?button(t('같은 요청 다시 확인'),()=>void send()):<><TextInput editable={!busy&&!pending&&!loading} value={draft} onChangeText={setDraft} multiline maxLength={2000} placeholder={t('궁금한 이야기를 입력하세요')} placeholderTextColor={colors.muted} style={[styles.input,{color:colors.ink,borderColor:colors.border}]}/><Pressable accessibilityRole="button" accessibilityLabel={t('보내기')} disabled={!draft.trim()||blocked} onPress={()=>void send()} style={[styles.send,{backgroundColor:colors.navy,opacity:!draft.trim()||blocked?.45:1}]}><Text style={{color:colors.canvas,fontSize:20,fontWeight:'800'}}>↑</Text></Pressable></>}
   </View>}
-  <Modal transparent visible={dialog!==null} animationType="fade" onRequestClose={()=>!busy&&setDialog(null)}>
+  <MobileFadeModal retainOnClose transparent visible={dialog!==null} animationType="fade" onRequestClose={()=>!busy&&setDialog(null)}>
    <View style={styles.overlay}>{dialog==='credits'&&<Pressable testID="credits-backdrop" accessibilityRole="button" accessibilityLabel={t('닫기')} disabled={busy} onPress={()=>setDialog(null)} style={StyleSheet.absoluteFill}/>}<View style={[styles.sheet,dialog==='credits'&&styles.creditSheet,{backgroundColor:colors.surface,borderColor:colors.border}]}>
    <View style={styles.sheetHead}><MobileBrandTitle style={{fontSize:22,color:colors.ink}}>{t(dialog==='people'?'캐릭터 변경':dialog==='history'?'대화 기록':dialog==='rename'?'대화 제목 수정':'크레딧')}</MobileBrandTitle>{button(t('닫기'),()=>setDialog(null),busy)}</View>
    <ScrollView keyboardShouldPersistTaps="handled" style={{maxHeight:480}}>
@@ -112,7 +119,8 @@ export default function FreeChatScreen(){
    </ScrollView>
    {dialog&&(dialog==='rename'||dialog==='history')&&notice!==''&&<Text style={{color:colors.seal}}>{t(notice)}</Text>}
    </View></View>
-  </Modal>
+  </MobileFadeModal>
+  <MobileChatFirstVisit visible={introOpen} onDismiss={dismissIntro} answerCredits={state?.creditPolicy.answerCredits??10}/>
  </KeyboardAvoidingView>
 }
 const styles=StyleSheet.create({root:{flex:1},bar:{paddingHorizontal:16,paddingVertical:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:StyleSheet.hairlineWidth},person:{flexDirection:'row',alignItems:'center',gap:10},button:{minHeight:40,justifyContent:'center',paddingHorizontal:10,borderRadius:9,borderWidth:1},actions:{flexDirection:'row',gap:8,alignItems:'center',paddingHorizontal:12,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth},content:{flexGrow:1,padding:16,gap:18},empty:{alignItems:'center',justifyContent:'center',flex:1,padding:20,gap:15},replyRow:{flexDirection:'row',gap:10,alignItems:'flex-start'},userRow:{alignItems:'flex-end'},bubble:{maxWidth:'87%',paddingHorizontal:12,paddingVertical:10,borderRadius:13,flexShrink:1},composer:{flexDirection:'row',alignItems:'flex-end',gap:10,padding:12,borderTopWidth:1},input:{flex:1,minHeight:46,maxHeight:135,borderRadius:12,borderWidth:1,paddingHorizontal:12,paddingVertical:10,fontSize:16,fontWeight:'500'},send:{width:46,height:46,borderRadius:12,alignItems:'center',justifyContent:'center'},overlay:{flex:1,backgroundColor:'#0008',alignItems:'center',justifyContent:'center',padding:18},sheet:{width:'100%',maxWidth:500,borderRadius:15,borderWidth:1,padding:16,gap:12},sheetHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},creditSheet:{borderRadius:19,padding:20,gap:15},creditBody:{gap:14},creditBalance:{borderWidth:1,borderRadius:12,padding:15,gap:6},creditEyebrow:{fontSize:13,fontWeight:'700'},creditBalanceLine:{flexDirection:'row',alignItems:'baseline',gap:6},creditNumber:{fontSize:30,lineHeight:38,fontWeight:'800',letterSpacing:-.7,flexShrink:1,fontVariant:['tabular-nums']},creditUnit:{fontSize:13,fontWeight:'600'},creditRate:{fontSize:13,lineHeight:19,fontWeight:'500'},creditSectionTitle:{fontSize:15,fontWeight:'700',marginTop:1},creditOptions:{borderRadius:12,borderWidth:1,overflow:'hidden'},creditOption:{minHeight:54,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,gap:10},creditOptionLabel:{flexDirection:'row',alignItems:'baseline',gap:5,flex:1},creditOptionAmount:{fontSize:18,fontWeight:'700',fontVariant:['tabular-nums']},creditOptionPrice:{fontSize:16,fontWeight:'700',fontVariant:['tabular-nums']},creditUnavailable:{paddingVertical:11,paddingHorizontal:12,borderRadius:9,alignItems:'center'},creditUnavailableText:{fontSize:13,lineHeight:19,fontWeight:'600',textAlign:'center'},row:{minHeight:62,borderBottomWidth:StyleSheet.hairlineWidth,flexDirection:'row',alignItems:'center',gap:9,paddingVertical:8}});

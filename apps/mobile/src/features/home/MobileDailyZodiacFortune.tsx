@@ -1,5 +1,6 @@
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, AppState, Image } from 'react-native';
+import { Pressable, StyleSheet, Text, View, AppState, Image } from 'react-native';
 import { router } from 'expo-router';
 
 import { dailyZodiacFortuneV1 } from '../../../../../packages/domain/src/daily-zodiac';
@@ -80,7 +81,7 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh, homeFeature = fa
         </View>
         <Text style={styles.arrow}>→</Text>
       </Pressable>}
-      <Modal visible={revealed} animationType="fade" transparent onRequestClose={() => setRevealed(false)}>
+      <MobileFadeModal visible={revealed} animationType="fade" transparent onRequestClose={() => setRevealed(false)}>
         <View style={styles.overlay}>
           <View style={styles.dialog} accessibilityLabel={t('오늘의 띠별 운세')}>
             <View style={styles.dialogTop}>
@@ -115,7 +116,7 @@ export function MobileDailyZodiacFortune({ snapshot, onRefresh, homeFeature = fa
             </Pressable>}
           </View>
         </View>
-      </Modal>
+      </MobileFadeModal>
     </View>
   );
 }

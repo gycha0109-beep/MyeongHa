@@ -1,7 +1,8 @@
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import type { SocialAuthProviderV1 } from '@myeongha/api-client';
 import { mobileLastLoginLabel, type MobileLastLoginMethod } from '@/core/auth/mobile-last-login-method';
 import { router, type Href } from 'expo-router';
-import { Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MOBILE_PRODUCTION_API_ORIGIN_V1 } from '@/core/config/mobile-runtime-config';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MobileBrandTitle } from '@/ui/MobileBrandType';
@@ -262,7 +263,7 @@ export function MyMemberAuthCard({
           </View>
       </>
     </View>
-        <Modal visible={signupOpen || verificationRequired !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeSignup}>
+        <MobileFadeModal nativeFadeOnly visible={signupOpen || verificationRequired !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeSignup}>
           <SafeAreaView style={signupStyles.screen}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={signupStyles.content}>
               <Pressable accessibilityRole="button" testID="signup-back" disabled={pending} onPress={closeSignup} style={signupStyles.back}>
@@ -305,7 +306,7 @@ export function MyMemberAuthCard({
               )}
             </ScrollView>
           </SafeAreaView>
-        </Modal>
+        </MobileFadeModal>
     </>
   );
 }

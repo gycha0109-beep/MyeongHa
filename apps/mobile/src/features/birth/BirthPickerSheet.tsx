@@ -1,5 +1,6 @@
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import type {ReactNode} from 'react';
-import {Modal,Pressable,SafeAreaView,StyleSheet,Text,View} from 'react-native';
+import {Pressable,SafeAreaView,StyleSheet,Text,View} from 'react-native';
 import {mobileColors} from '@/ui/mobile-colors';
 import {MobileBrandTitle} from '@/ui/MobileBrandType';
 import {MobileUiText} from '@/ui/MobileUiText';
@@ -7,7 +8,7 @@ import {useMobileThemedStyles} from '@/ui/use-mobile-themed-styles';
 
 export function BirthPickerSheet({visible,onClose,title,kicker,closeAccessibilityLabel,children}:{visible:boolean;onClose:()=>void;title:string;kicker?:string;closeAccessibilityLabel:string;children:ReactNode}){
  const styles=useMobileThemedStyles(staticStyles);
- return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+ return <MobileFadeModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
   <SafeAreaView style={styles.overlay}>
    <Pressable accessibilityRole="button" accessibilityLabel={closeAccessibilityLabel} onPress={onClose} style={styles.scrim}/>
    <View style={styles.sheet}>
@@ -18,7 +19,7 @@ export function BirthPickerSheet({visible,onClose,title,kicker,closeAccessibilit
     {children}
    </View>
   </SafeAreaView>
- </Modal>
+ </MobileFadeModal>
 }
 const staticStyles=StyleSheet.create({
  overlay:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(6,15,26,0.6)'},
