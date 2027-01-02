@@ -52,7 +52,7 @@ function ReaderPortraitHero({asset,backgroundColor,children}:{asset:number;backg
   <View style={styles.heroCopy}>{children}</View>
  </View>;
 }
-export function MobileEditorialCatalog({home=false,initialProduct,viewportRef,interactionRef}:{home?:boolean;initialProduct?:string;viewportRef?:RefObject<View|null>;interactionRef?:RefObject<(()=>void)|null>}){
+export function MobileEditorialCatalog({home=false,initialProduct,viewportRef,interactionRef,tutorialOpen=false,tutorialNudge=false}:{home?:boolean;initialProduct?:string;viewportRef?:RefObject<View|null>;interactionRef?:RefObject<(()=>void)|null>;tutorialOpen?:boolean;tutorialNudge?:boolean}){
  const {colors,theme}=useMobileTheme();const {locale}=useMobileUiLocale();const insets=useSafeAreaInsets();
  const tr=(s:string)=>syncedMobileCopy(s,locale);
  const carouselRef=useRef<View>(null),scrollRef=useRef<ScrollView>(null),scrollOffset=useRef(0);
@@ -62,7 +62,7 @@ export function MobileEditorialCatalog({home=false,initialProduct,viewportRef,in
  const maxOffset=Math.max(0,primary.length*(cardWidth+12)-12-carouselWidth);
  const thumbWidth=carouselWidth>0?Math.min(100,Math.max(14,100*carouselWidth/(maxOffset+carouselWidth))):24;
  const [chosen,setChosen]=useState<EditorialProductV2|null>(null);
- const hint=useCatalogSwipeHint(carouselRef,viewportRef,interactionRef,chosen===null);
+ const hint=useCatalogSwipeHint(carouselRef,viewportRef,interactionRef,chosen===null&&!tutorialOpen,tutorialNudge);
  const stepCarousel=(direction:number)=>{
   hint.interact();
   const target=Math.max(0,Math.min(maxOffset,scrollOffset.current+direction*(cardWidth+12)));

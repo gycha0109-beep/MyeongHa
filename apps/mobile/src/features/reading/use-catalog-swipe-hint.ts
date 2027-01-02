@@ -2,23 +2,27 @@ import {File,Paths} from 'expo-file-system';
 import {AccessibilityInfo,Animated,AppState,View} from 'react-native';
 import {useFocusEffect} from 'expo-router';
 import {useCallback,useRef,type RefObject} from 'react';
-import {createSwipeHintClaim,SWIPE_NUDGE_MARKER,visibleCarousel,type WindowRect} from './mobile-carousel-hint';
+import {createSwipeHintClaim,SWIPE_NUDGE_MARKER,TUTORIAL_NUDGE_MARKER,visibleCarousel,type WindowRect} from './mobile-carousel-hint';
 
-const marker = () => new File(Paths.document,SWIPE_NUDGE_MARKER);
+const marker = (name=SWIPE_NUDGE_MARKER) => new File(Paths.document,name);
 const claim = createSwipeHintClaim({
  exists:() => marker().exists,
  save:() => {const file=marker();file.create({overwrite:false});file.write('1');},
 });
+
+const guidedClaim=createSwipeHintClaim({exists:()=>marker(TUTORIAL_NUDGE_MARKER).exists,save:()=>{const file=marker(TUTORIAL_NUDGE_MARKER);file.create({overwrite:false});file.write('1');}});
 
 const measure = (view:View|null):Promise<WindowRect|null>=>new Promise(resolve=>{
  if(!view){resolve(null);return;}
  view.measureInWindow((x,y,width,height)=>resolve({x,y,width,height}));
 });
 
-export function useCatalogSwipeHint(carouselRef:RefObject<View|null>,viewportRef:RefObject<View|null>|undefined,interactionRef:RefObject<(()=>void)|null>|undefined,enabled:boolean){
+export function useCatalogSwipeHint(carouselRef:RefObject<View|null>,viewportRef:RefObject<View|null>|undefined,interactionRef:RefObject<(()=>void)|null>|undefined,enabled:boolean,guided=false){
  const shift = useRef(new Animated.Value(0)).current;
  const animation=useRef<Animated.CompositeAnimation|null>(null);
- const consumed=useRef(false);
+ const automaticConsumed=useRef(false),guidedConsumed=useRef(false);
+ const consumed=guided?guidedConsumed:automaticConsumed;
+ const takeClaim=useCallback(()=>{if(!guided)return claim();automaticConsumed.current=true;claim();return guidedClaim();},[guided]);
  const lastParentMotion=useRef(0);
  const stop = useCallback(()=>{
   animation.current?.stop();
@@ -27,9 +31,9 @@ export function useCatalogSwipeHint(carouselRef:RefObject<View|null>,viewportRef
   shift.setValue(0);
  },[shift]);
  const interact = useCallback(()=>{
-  if(!consumed.current){consumed.current=true;claim();}
+  if(!consumed.current){consumed.current=true;takeClaim();}
   stop();
- },[stop]);
+ },[stop,consumed,takeClaim]);
 
  useFocusEffect(useCallback(()=>{
   if(consumed.current||!viewportRef||!enabled)return;
@@ -52,7 +56,7 @@ export function useCatalogSwipeHint(carouselRef:RefObject<View|null>,viewportRef
     const reduceMotion=await AccessibilityInfo.isReduceMotionEnabled().catch(()=>true);
     if(!active||consumed.current||Date.now()-lastParentMotion.current<400||AppState.currentState!=='active')return;
     consumed.current=true;
-    if(!claim()||reduceMotion)return;
+    if(!takeClaim()||reduceMotion)return;
     const reduceSubscription=AccessibilityInfo.addEventListener('reduceMotionChanged',enabled=>{if(enabled)stop();});
     animation.current=Animated.sequence([
      Animated.timing(shift,{toValue:-24,duration:280,useNativeDriver:true,isInteraction:false}),
@@ -64,7 +68,7 @@ export function useCatalogSwipeHint(carouselRef:RefObject<View|null>,viewportRef
   const timer=setInterval(()=>{if(consumed.current)clearInterval(timer);else void check();},250);
   void check();
   return()=>{active=false;clearInterval(timer);onBackground.remove();if(interactionRef?.current===onParentMotion)interactionRef.current=null;stop();};
- },[carouselRef,viewportRef,interactionRef,enabled,shift,stop]));
+ },[carouselRef,viewportRef,interactionRef,enabled,shift,stop,consumed,takeClaim]));
 
  return {shift,interact};
 }

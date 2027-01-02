@@ -23,7 +23,7 @@ export function MobilePremiumHomeHero(){
   <Image source={fade[theme]} resizeMode="stretch" style={s.fade} accessible={false}/>
   <View style={s.body}>
    <MobileBrandTitle accessibilityRole="header" style={[s.title,{color:text}]}>{line1}{'\n'}{line2}</MobileBrandTitle>
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/reading')} style={[s.button,{backgroundColor:dark?'#f3d5df':'#762d48'}]}>
+   <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/reading',params:{intro:'home'}})} style={[s.button,{backgroundColor:dark?'#f3d5df':'#762d48'}]}>
     <Text style={[s.buttonText,{color:dark?'#3b2231':'#fff7f2'}]}>{action}</Text><Text style={{color:dark?'#3b2231':'#fff7f2',fontSize:19}}>→</Text>
    </Pressable>
   </View>
