@@ -10,7 +10,7 @@ export function useMobileReducedMotion(){
  return reduced;
 }
 
-export function MobileFadeModal({visible=true,nativeFadeOnly=false,retainOnClose=false,animationType,children,onShow,onRequestClose,...props}:Props){
+export function MobileFadeModal({visible=true,nativeFadeOnly=false,retainOnClose=false,animationType,presentationStyle,children,onShow,onRequestClose,...props}:Props){
  const reduced=useMobileReducedMotion();
  const custom=Platform.OS==='android'&&!nativeFadeOnly;
  const opacity=useRef(new Animated.Value(0)).current;
@@ -41,8 +41,8 @@ export function MobileFadeModal({visible=true,nativeFadeOnly=false,retainOnClose
   // A credential change invalidates any retained presentation immediately.
   last.current=null;if(!requested.current){epoch.current++;opacity.stopAnimation();showing.current=false;setInteractive(false);setPresented(false);}
  }),[custom,opacity,retainOnClose]);
- if(!custom)return <Modal {...props} visible={visible} animationType={reduced?'none':Platform.OS==='android'?'fade':animationType??'fade'} onShow={onShow} onRequestClose={onRequestClose}>{children}</Modal>;
- return <Modal {...props} transparent visible={visible||presented} animationType="none" onShow={event=>{
+ if(!custom)return <Modal {...props} presentationStyle={presentationStyle} visible={visible} animationType={reduced?'none':Platform.OS==='android'?'fade':animationType??'fade'} onShow={onShow} onRequestClose={onRequestClose}>{children}</Modal>;
+ return <Modal {...props} presentationStyle="overFullScreen" transparent visible={visible||presented} animationType="none" onShow={event=>{
    showing.current=true;
    if(requested.current)animate(true);else animate(false);
    onShow?.(event);
