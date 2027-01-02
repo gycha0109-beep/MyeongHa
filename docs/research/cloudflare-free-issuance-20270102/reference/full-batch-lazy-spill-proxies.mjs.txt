@@ -1,0 +1,19 @@
+export const GRAPH_KEY=Symbol.for('myeongha.native.graph-key');
+export function lazyDecoder(getNode){
+ const objects=new Map(),common=new Map();
+ function decode(t){
+ if(!t)return undefined;if(t[0]==='scalar')return t[1];if(t[0]==='number')return Number(t[1]);if(t[0]==='undefined'||t[0]==='hole')return undefined;if(t[0]!=='ref')throw Error('bad token');
+ const id=t[1], n=getNode(id);if(common.has(id))return common.get(id);if(id.startsWith('C:')||!(/^[LHRD]:[0-9]/.test(id))){const obj=n[0]==='array'?new Array(n[1].length):n[0]==='date'?new Date(n[1]):{};Object.defineProperty(obj,GRAPH_KEY,{value:id,enumerable:false});common.set(id,obj);if(n[0]==='array'){for(let i=0;i<n[1].length;i++){if(n[1][i][0]!=='hole')obj[i]=decode(n[1][i])}}else if(n[0]==='object'){for(const [k,t] of n[1])obj[k]=decode(t)}return obj;}if(n[0]==='date'){const obj=new Date(n[1]);Object.defineProperty(obj,GRAPH_KEY,{value:id});return obj}const current=objects.get(id);if(current){objects.delete(id);objects.set(id,current);return current;}
+ const arr=n[0]==='array',target=arr?new Array(n[1].length):Object.create(Object.prototype);
+ const token=(n,p)=>{if(typeof p!=='string')return undefined;if(arr){if(!/^(0|[1-9]\d*)$/.test(p))return undefined;return n[1][Number(p)];}return n[1].find(x=>x[0]===p)?.[1]};
+ const handler={
+ get(o,p,r){if(p===GRAPH_KEY)return id;if(arr&&p==='length')return o.length;const t=token(getNode(id),p);return t?decode(t):Reflect.get(o,p,r)},
+ has(o,p){const t=token(getNode(id),p);return (t&&t[0]!=='hole')||Reflect.has(o,p)},
+ ownKeys(o){const node=getNode(id);return arr?[...node[1].flatMap((t,i)=>t[0]==='hole'?[]:[String(i)]),'length']:node[1].map(x=>x[0])},
+ getOwnPropertyDescriptor(o,p){if(arr&&p==='length')return Reflect.getOwnPropertyDescriptor(o,p);const t=token(getNode(id),p);return t&&t[0]!=='hole'?{value:decode(t),enumerable:true,configurable:true,writable:false}:undefined},
+ set(){throw Error('native source mutation');},deleteProperty(){throw Error('native source mutation');}
+ };
+ const obj=new Proxy(target,handler);objects.set(id,obj);while(objects.size>2048)objects.delete(objects.keys().next().value);return obj;
+ }
+ return decode;
+}
