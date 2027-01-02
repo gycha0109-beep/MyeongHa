@@ -1,0 +1,14 @@
+import {createHash} from 'node:crypto';
+export function streamHybridGraph(getNode,root,{header='graph',emit=()=>{}}={}){
+ const reverse=new Uint32Array(800000),groups=Array.from({length:20},()=>new Uint32Array(200000)),special=new Map(),specialKeys=[];let count=0;
+ function code(k){let m;if((m=/^L:(\d+):(\d+)$/.exec(k)))return Number(m[1])*1000000+Number(m[2]);if((m=/^C:(\d+)$/.exec(k)))return Number(m[1]);if((m=/^H:(\d+)$/.exec(k)))return 13000000+Number(m[1]);if((m=/^D:(\d+)$/.exec(k)))return 14000000+Number(m[1]);if((m=/^E:(\d+)$/.exec(k)))return 15000000+Number(m[1]);if((m=/^F:(\d+)$/.exec(k)))return 16000000+Number(m[1]);if((m=/^G:(\d+)$/.exec(k)))return 17000000+Number(m[1]);if(!special.has(k)){special.set(k,specialKeys.length);specialKeys.push(k)}return 18000000+special.get(k)}
+ function key(code){let g=Math.floor(code/1000000),n=code%1000000;return g===0?'C:'+n:g<=12?'L:'+g+':'+n:g===13?'H:'+n:g===14?'D:'+n:g===15?'E:'+n:g===16?'F:'+n:g===17?'G:'+n:specialKeys[n]}
+ function slot(c){const g=Math.floor(c/1000000),n=c%1000000;if(g>=groups.length||n>=groups[g].length)throw Error('graph index bounds');return [groups[g],n]}
+ function children(n){return n[0]==='object'?n[1].map(x=>x[1]):n[0]==='array'?n[1]:[]}
+ function assign(t){if(t[0]!=='ref')return;const c=code(t[1]),[s,n]=slot(c);if(s[n])return;if(count>=reverse.length)throw Error('graph count bounds');s[n]=++count;reverse[count-1]=c;for(const child of children(getNode(t[1])))assign(child)}
+ assign(root);
+ const h=createHash('sha256'),update=s=>{h.update(s);emit(s)};const numbered=t=>{if(t[0]!=='ref')return t;const [s,n]=slot(code(t[1]));if(!s[n])throw Error('unassigned reference');return ['ref',s[n]-1]};
+ if(header==='ndjson')update(JSON.stringify({encoding:'native-object-graph-ndjson-v1',version:'native-object-graph-v1',root:numbered(root),nodeCount:count})+'\n');else update('{"version":"native-object-graph-v1","root":'+JSON.stringify(numbered(root))+',"nodes":[');
+ for(let i=0;i<count;i++){const node=getNode(key(reverse[i]));const n=node[0]==='array'?['array',node[1].map(numbered)]:node[0]==='object'?['object',node[1].map(([k,t])=>[k,numbered(t)])]:node;const s=JSON.stringify(n);if(header==='ndjson')update(s+'\n');else{if(i)update(',');update(s)}}if(header!=='ndjson')update(']}');
+ return {nodes:count,sha256:h.digest('hex')};
+}

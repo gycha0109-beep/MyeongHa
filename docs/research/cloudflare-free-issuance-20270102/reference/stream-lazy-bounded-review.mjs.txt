@@ -1,0 +1,18 @@
+export function lazyDecoder(getNode){
+ const objects=new Map();
+ function decode(t){
+ if(!t)return undefined;if(t[0]==='scalar')return t[1];if(t[0]==='number')return Number(t[1]);if(t[0]==='undefined'||t[0]==='hole')return undefined;if(t[0]!=='ref')throw Error('bad token');
+ const id=t[1], n=getNode(id);if(n[0]==='date')return new Date(n[1]);const current=objects.get(id);if(current)return current;
+ const arr=n[0]==='array',target=arr?new Array(n[1].length):Object.create(null);
+ const token=(n,p)=>{if(typeof p!=='string')return undefined;if(arr){if(!/^(0|[1-9]\d*)$/.test(p))return undefined;return n[1][Number(p)];}return n[1].find(x=>x[0]===p)?.[1]};
+ const handler={
+ get(o,p,r){if(arr&&p==='length')return o.length;const t=token(getNode(id),p);return t?decode(t):Reflect.get(o,p,r)},
+ has(o,p){const t=token(getNode(id),p);return (t&&t[0]!=='hole')||Reflect.has(o,p)},
+ ownKeys(o){const node=getNode(id);return arr?[...node[1].flatMap((t,i)=>t[0]==='hole'?[]:[String(i)]),'length']:node[1].map(x=>x[0])},
+ getOwnPropertyDescriptor(o,p){if(arr&&p==='length')return Reflect.getOwnPropertyDescriptor(o,p);const t=token(getNode(id),p);return t&&t[0]!=='hole'?{value:decode(t),enumerable:true,configurable:true,writable:false}:undefined},
+ set(){throw Error('native source mutation');},deleteProperty(){throw Error('native source mutation');}
+ };
+ const obj=new Proxy(target,handler);objects.set(id,obj);while(objects.size>512)objects.delete(objects.keys().next().value);return obj;
+ }
+ return decode;
+}

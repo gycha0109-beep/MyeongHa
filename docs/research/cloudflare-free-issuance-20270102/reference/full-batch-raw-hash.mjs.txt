@@ -1,0 +1,5 @@
+export function installRawChronologyHash(getNode){
+ const index=k=>{const n=Number(k);return Number.isInteger(n)&&n>=0&&n<4294967295&&String(n)===k?n:undefined};
+ function emit(hash,t){const kind=t[0];if(kind==='undefined'){hash.update('{"$undefined":true}');return}if(kind==='hole'){hash.update('null');return}if(kind==='scalar'){hash.update(JSON.stringify(t[1]));return}if(kind==='number'){const n=Number(t[1]);hash.update(Number.isFinite(n)?JSON.stringify(n):'{"$number":'+JSON.stringify(String(n))+'}');return}if(kind!=='ref')throw Error('bad token');const n=getNode(t[1]);if(n[0]==='date'){hash.update('{}');return}if(n[0]==='array'){hash.update('[');for(let i=0;i<n[1].length;i++){if(i)hash.update(',');emit(hash,n[1][i])}hash.update(']');return}if(n[0]!=='object')throw Error('bad node');const rows=[...n[1]].sort(([a],[b])=>{const x=index(a),y=index(b);return x!==undefined?y!==undefined?x-y:-1:y!==undefined?1:a<b?-1:a>b?1:0});hash.update('{');for(let i=0;i<rows.length;i++){if(i)hash.update(',');hash.update(JSON.stringify(rows[i][0]));hash.update(':');emit(hash,rows[i][1]);}hash.update('}');}
+ globalThis.__myeonghaStreamChronologyHash=emit;
+}

@@ -1,0 +1,10 @@
+import {createHash} from 'node:crypto';import {installRawChronologyHash} from './full-batch-raw-hash.mjs';
+export function installContentHash(getNode){
+ installRawChronologyHash(getNode);
+ const index=k=>{const n=Number(k);return Number.isInteger(n)&&n>=0&&n<4294967295&&String(n)===k?n:undefined};
+ function emit(h,v){const ext=v&&typeof v==='object'&&v[Symbol.for('myeongha.native.graph-key')];if(ext){globalThis.__myeonghaStreamChronologyHash(h,['ref',ext]);return;}
+ if(v===undefined){h.update('{"$undefined":true}');return}if(typeof v==='number'&&!Number.isFinite(v)){h.update('{"$number":'+JSON.stringify(String(v))+'}');return}if(v===null||typeof v!=='object'){const s=JSON.stringify(v);if(s===undefined)throw Error('invalid hash value');h.update(s);return}
+ if(Array.isArray(v)){h.update('[');for(let i=0;i<v.length;i++){if(i)h.update(',');if(!(i in v)||typeof v[i]==='function'||typeof v[i]==='symbol')h.update('null');else emit(h,v[i])}h.update(']');return}
+ const keys=Object.keys(v).filter(k=>typeof v[k]!=='function'&&typeof v[k]!=='symbol').sort((a,b)=>{const x=index(a),y=index(b);return x!==undefined?y!==undefined?x-y:-1:y!==undefined?1:a<b?-1:a>b?1:0});h.update('{');for(let i=0;i<keys.length;i++){const k=keys[i];if(i)h.update(',');h.update(JSON.stringify(k));h.update(':');emit(h,v[k])}h.update('}');}
+ globalThis.__myeonghaStreamContentHash=v=>{const h=createHash('sha256');emit(h,v);return h.digest('hex')};
+}
