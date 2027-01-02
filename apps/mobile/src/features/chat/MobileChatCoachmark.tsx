@@ -25,7 +25,7 @@ export function MobileChatCoachmark({stage,target,viewport,answerCredits,hasComp
  const rects=[{left:0,top:0,width:viewport.width,height:y},{left:0,top:bottom,width:viewport.width,height:Math.max(0,viewport.height-bottom)},{left:0,top:y,width:x,height:bottom-y},{left:right,top:y,width:Math.max(0,viewport.width-right),height:bottom-y}];
  return <View testID="chat-coachmark" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
   {rects.map((r,i)=><View key={i} pointerEvents="none" style={[s.dim,r]}/>)}
-  {stage==='credits'&&<Pressable accessibilityRole="text" accessibilityLabel={heading} testID="chat-coach-credit-information" onPress={()=>{}} style={{position:'absolute',left:x,top:y,width:right-x,height:bottom-y}}/>}
+  {stage==='credits'&&<Pressable accessibilityRole="button" accessibilityLabel={heading} testID="chat-coach-credit-information" onPress={onNext} style={{position:'absolute',left:x,top:y,width:right-x,height:bottom-y}}/>}
   {(stage==='character'||stage==='history'||stage==='composer')&&<Pressable accessibilityRole="button" accessibilityLabel={heading} testID="chat-coach-target" onPress={onNext} style={{position:'absolute',left:x,top:y,width:right-x,height:bottom-y}}/>}
    <View pointerEvents="none" style={[s.highlight,{left:x,top:y,width:right-x,height:bottom-y,borderColor:theme==='dark'?'#F7EFE5':'#FFFFFF'}]}/>
   <View pointerEvents="auto" style={[s.callout,{top:stage==='composer'&&hasComposer?Math.max(8,y-145):Math.min(bottom+13,Math.max(8,viewport.height-180)),backgroundColor:colors.surface,borderColor:colors.gold}]}>
