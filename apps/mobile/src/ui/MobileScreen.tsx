@@ -16,10 +16,11 @@ type MobileScreenProps = PropsWithChildren<{
   refreshing?: boolean;
   onRefresh?: () => void;
   viewportRef?: RefObject<View | null>;
+  scrollRef?: RefObject<ScrollView | null>;
   onViewportScroll?: () => void;
 }>;
 
-export function MobileScreen({ title, eyebrow, description, banner, decorativeHeader, refreshing = false, onRefresh, children, viewportRef, onViewportScroll }: MobileScreenProps) {
+export function MobileScreen({ title, eyebrow, description, banner, decorativeHeader, refreshing = false, onRefresh, children, viewportRef, scrollRef, onViewportScroll }: MobileScreenProps) {
   const styles = useMobileThemedStyles(staticStyles);
   const { colors, theme } = useMobileTheme();
   const headerArt=decorativeHeader==='archive'?require('../../assets/brand/records-archive.webp'):decorativeHeader==='saju'?(theme==='dark'?require('../../assets/brand/saju-dark.webp'):require('../../assets/brand/saju-light.webp')):null;
@@ -27,6 +28,7 @@ export function MobileScreen({ title, eyebrow, description, banner, decorativeHe
     <View ref={viewportRef} collapsable={false} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       {banner ? <View style={{paddingHorizontal:24,paddingTop:8}}>{banner}</View> : null}
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         onScroll={onViewportScroll}
         onScrollBeginDrag={onViewportScroll}

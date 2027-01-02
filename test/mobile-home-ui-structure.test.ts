@@ -50,7 +50,7 @@ describe('mobile M5-B Home UI structure', () => {
     expect(screen).toContain('<MobilePremiumHomeHero />');
     expect(screen).toContain('<MobileDailyZodiacFortune');
     expect(screen).toContain("router.push('/chat')");
-    expect(hero).toContain("router.push('/reading')");
+    expect(hero).toContain("router.push({pathname:'/reading',params:{intro:'home'}})");
     expect(screen).not.toContain('MobileEditorialCatalog');
     expect(screen + hero).not.toContain("router.push('/records')");
     expect(screen + hero).not.toContain("router.push('/my')");

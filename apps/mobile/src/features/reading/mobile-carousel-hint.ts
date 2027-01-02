@@ -1,4 +1,5 @@
 export const SWIPE_NUDGE_MARKER='myeongha-catalog-swipe-v1.seen';
+export const TUTORIAL_NUDGE_MARKER='myeongha-saju-tutorial-swipe-v1.seen';
 
 export interface WindowRect {x:number;y:number;width:number;height:number}
 export function visibleCarousel(card:WindowRect, viewport:WindowRect):boolean {

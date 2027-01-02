@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SajuElementV1 } from '@myeongha/api-client';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { mobileBirthServiceV1 } from '@/features/birth/native-mobile-birth-service';
 import { syncedMobileCopy } from '@/ui/mobile-synced-copy';
@@ -10,6 +10,9 @@ import { SajuPillarMorph } from '@/features/saju/SajuPillarMorph';
 import { isSameMobileSajuReadyProfileV1, loadMobileCurrentSajuV1, type MobileSajuLoadStateV1 } from '@/features/saju/mobile-saju-loader';
 import { mobileSajuReuseV1 } from '@/features/saju/native-mobile-saju-reuse';
 import { MobileSajuLoading } from '@/features/saju/MobileSajuLoading';
+import { MobileSajuFirstVisit } from '@/features/saju/MobileSajuFirstVisit';
+import { sajuIntroGate } from '@/features/saju/native-saju-intro-gate';
+import { SAJU_HOME_INTRO, tutorialScrollTarget } from '@/features/saju/mobile-saju-intro';
 import { mobileSajuServiceV1 } from '@/features/saju/native-mobile-saju-service';
 import { mobileSajuErrorCopyV1 } from '@/features/saju/mobile-saju-error-copy';
 import { createMobileSajuViewModelV1 } from '@/features/saju/saju-view-model';
@@ -27,7 +30,7 @@ type ScreenState =
 export default function SajuScreen() {
   const styles = useMobileThemedStyles(staticStyles);
   const { t, locale } = useMobileUiLocale();
-  const params=useLocalSearchParams<{product?:string}>();
+  const params=useLocalSearchParams<{product?:string;intro?:string}>();
   const authorityEpoch=useSyncExternalStore(mobileSajuReuseV1.subscribeInvalidation,mobileSajuReuseV1.getAuthorityEpoch);
   const [published,setPublished]=useState<{authorityEpoch:number;state:ScreenState}>(()=>({
     authorityEpoch:mobileSajuReuseV1.getAuthorityEpoch(),state:{kind:'loading'},
@@ -40,6 +43,19 @@ export default function SajuScreen() {
   const chartRevision=state.kind==='ready'?state.calculation.birthRevisionRef:null;
   useEffect(()=>{setOrbitOpen(false);setSelectedElement(null)},[authorityEpoch,chartRevision]);
   const viewportRef = useRef<View>(null);
+  const verticalScrollRef=useRef<ScrollView>(null);
+  const introVisibleRef=useRef(false);
+  const [introOpen,setIntroOpen]=useState(false);
+  const [pendingScroll,setPendingScroll]=useState(false);
+  const [appActive,setAppActive]=useState(AppState.currentState==='active');
+  const [tutorialNudge,setTutorialNudge]=useState(false);
+  const [catalogY,setCatalogY]=useState<number|null>(null);
+  const dismissIntro=useCallback(()=>{
+    if(!sajuIntroGate.dismiss())return;
+    introVisibleRef.current=false;
+    setIntroOpen(false);
+    setPendingScroll(true);
+  },[]);
   const carouselInteractionRef = useRef<(() => void) | null>(null);
   const onViewportScroll = useCallback(() => carouselInteractionRef.current?.(), []);
   const focused = useRef(false);
@@ -80,6 +96,7 @@ export default function SajuScreen() {
       if (focused.current) void load();
     });
     const app=AppState.addEventListener('change', status => {
+      setAppActive(status==='active');
       if (status==='active' && focused.current) void load();
     });
     return () => {unsubscribe();app.remove();};
@@ -92,10 +109,34 @@ export default function SajuScreen() {
       return () => {
         focused.current = false;
         requestEpoch.current += 1;
+        if(introVisibleRef.current){sajuIntroGate.dismiss();introVisibleRef.current=false;setIntroOpen(false);}
+        setPendingScroll(false);setTutorialNudge(false);
         // No authority change: leave the last ready chart in place.
       };
     }, [load]),
   );
+
+  useFocusEffect(useCallback(()=>{
+    if(params.intro!==SAJU_HOME_INTRO)return;
+    router.setParams({intro:''});
+    if(sajuIntroGate.begin(SAJU_HOME_INTRO)){
+      introVisibleRef.current=true;
+      setIntroOpen(true);
+    }
+  },[params.intro]));
+
+  useEffect(()=>{
+    if(!pendingScroll||introOpen||!appActive||catalogY===null||state.kind==='loading')return;
+    let active=true;
+    const timer=setTimeout(async()=>{
+      const reduced=await AccessibilityInfo.isReduceMotionEnabled().catch(()=>true);
+      if(!active||!focused.current||AppState.currentState!=='active')return;
+      verticalScrollRef.current?.scrollTo({y:tutorialScrollTarget(catalogY),animated:!reduced});
+      setTutorialNudge(true);
+      setPendingScroll(false);
+    },220);
+    return()=>{active=false;clearTimeout(timer)};
+  },[pendingScroll,introOpen,appActive,catalogY,state.kind]);
 
   const refreshChart = useCallback(() => load(true), [load]);
   const { refreshing, onRefresh } = useMobilePullRefreshV1(refreshChart);
@@ -108,10 +149,12 @@ export default function SajuScreen() {
     : null;
 
   return (
+    <>
     <MobileScreen
       eyebrow="READING"
       decorativeHeader="saju"
       viewportRef={viewportRef}
+      scrollRef={verticalScrollRef}
       onViewportScroll={onViewportScroll}
       title={t('사주')}
       refreshing={refreshing}
@@ -150,7 +193,9 @@ export default function SajuScreen() {
         </>
       ) : null}
 
-      <MobileEditorialCatalog viewportRef={viewportRef} interactionRef={carouselInteractionRef} {...(typeof params.product==='string'?{initialProduct:params.product}:{})} />
+      <View onLayout={event=>setCatalogY(event.nativeEvent.layout.y)} testID='saju-product-section'>
+        <MobileEditorialCatalog viewportRef={viewportRef} interactionRef={carouselInteractionRef} tutorialOpen={introOpen||pendingScroll} tutorialNudge={tutorialNudge} {...(typeof params.product==='string'?{initialProduct:params.product}:{})} />
+      </View>
 
       {state.kind === 'auth_error' ||
       state.kind === 'saju_unavailable' ||
@@ -170,6 +215,8 @@ export default function SajuScreen() {
         </View>
       ) : null}
     </MobileScreen>
+    <MobileSajuFirstVisit visible={introOpen} onDismiss={dismissIntro}/>
+    </>
   );
 }
 
