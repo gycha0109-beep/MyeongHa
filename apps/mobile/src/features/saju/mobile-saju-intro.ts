@@ -11,6 +11,7 @@ export function createOneTimeIntroGate(marker:{exists():boolean;save():void},ent
    try{if(marker.exists()){finished=true;return false;}}catch{finished=true;return false;}
    open=true;return true;
   },
+  pause(){if(!open||finished)return false;open=false;return true;},
   dismiss(){
    if(!open||finished)return false;
    open=false;finished=true;
