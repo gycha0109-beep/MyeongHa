@@ -1,3 +1,4 @@
+import {MobileFadeModal} from '@/ui/MobileFadeModal';
 import { MobileUiText } from '@/ui/MobileUiText';
 import { useMobileUiLocale } from '@/ui/mobile-ui-locale';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -5,7 +6,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
-  Modal,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -71,7 +71,7 @@ export function MobileFrontCameraV1({
   }
 
   return (
-    <Modal
+    <MobileFadeModal nativeFadeOnly
       visible
       animationType="slide"
       onRequestClose={onClose}
@@ -144,7 +144,7 @@ export function MobileFrontCameraV1({
           <Text style={styles.shutterText}>{t(capturing ? '촬영 중…' : '사진 촬영')}</Text>
         </Pressable>
       </SafeAreaView>
-    </Modal>
+    </MobileFadeModal>
   );
 }
 

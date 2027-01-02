@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Image, StyleSheet, View, type ColorValue } from 'react-native';
+import { MobileChatGuideHost } from '@/features/chat/MobileChatGuideHost';
 import { MobileBrandHeader } from '@/ui/MobileBrandHeader';
 
 import { useMobileTheme } from '@/ui/mobile-theme';
@@ -20,7 +21,7 @@ export default function TabLayout() {
   const { colors } = useMobileTheme();
   const { t } = useMobileUiLocale();
   return (
-    <Tabs
+    <MobileChatGuideHost><Tabs
       screenOptions={{
         headerShown: true,
         header: () => <MobileBrandHeader />,
@@ -35,7 +36,7 @@ export default function TabLayout() {
       <Tabs.Screen name="chat" options={{ title: t('대화'), tabBarIcon: ({ color,focused }) => <TabIcon route="chat" color={color} focused={focused} /> }} />
       <Tabs.Screen name="records" options={{ title: t('기록'), tabBarIcon: ({ color,focused }) => <TabIcon route="records" color={color} focused={focused} /> }} />
       <Tabs.Screen name="my" options={{ href: null, title: t('마이'), tabBarIcon: ({ color,focused }) => <TabIcon route="my" color={color} focused={focused} /> }} />
-    </Tabs>
+    </Tabs></MobileChatGuideHost>
   );
 }
 

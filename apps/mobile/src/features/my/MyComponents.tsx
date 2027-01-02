@@ -262,7 +262,7 @@ export function MyMemberAuthCard({
           </View>
       </>
     </View>
-        <Modal visible={signupOpen || verificationRequired !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeSignup}>
+        <Modal visible={signupOpen || verificationRequired !== null} animationType="none" presentationStyle="fullScreen" onRequestClose={closeSignup}>
           <SafeAreaView style={signupStyles.screen}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={signupStyles.content}>
               <Pressable accessibilityRole="button" testID="signup-back" disabled={pending} onPress={closeSignup} style={signupStyles.back}>
